@@ -1,0 +1,72 @@
+"""Coordinate managed keyfiles with NetworkManager."""
+
+import subprocess
+from collections.abc import Callable
+from pathlib import Path
+
+from .profile_store import ProfileStore
+from .provisioning import profile_uuid
+from .router_config import RouterConfig
+
+
+class LifecycleError(RuntimeError):
+    """NetworkManager could not safely complete an operation."""
+
+
+def run_nmcli(arguments: list[str]) -> str:
+    """Execute nmcli without logging potentially sensitive output."""
+    result = subprocess.run(
+        ["nmcli", "--wait", "20", *arguments],
+        capture_output=True,
+        text=True,
+        timeout=25,
+        check=False,
+    )
+    if result.returncode:
+        raise LifecycleError("NetworkManager command failed")
+    return result.stdout
+
+
+class ProfileLifecycle:
+    """Load and remove managed profiles without activating them."""
+
+    def __init__(
+        self,
+        store: ProfileStore,
+        runner: Callable[[list[str]], str] = run_nmcli,
+    ) -> None:
+        self.store = store
+        self._run = runner
+
+    def _uuids(self, *, active: bool = False) -> set[str]:
+        arguments = ["-t", "-f", "UUID", "connection", "show"]
+        if active:
+            arguments.append("--active")
+        return set(self._run(arguments).splitlines())
+
+    def install(self, config: RouterConfig) -> Path:
+        """Install and load a profile, leaving activation explicit."""
+        identifier = profile_uuid(config)
+        if identifier in self._uuids(active=True):
+            raise LifecycleError("Managed connection is active")
+        if identifier in self._uuids():
+            raise LifecycleError(
+                "Connection UUID already loaded; refusing replacement"
+            )
+        path = self.store.install(config)
+        self._run(["connection", "load", str(path)])
+        if identifier not in self._uuids():
+            raise LifecycleError("Managed connection was not loaded")
+        return path
+
+    def remove(self, config: RouterConfig) -> bool:
+        """Remove an inactive profile and refresh NetworkManager."""
+        identifier = profile_uuid(config)
+        if identifier in self._uuids(active=True):
+            raise LifecycleError("Stop the managed connection before removal")
+        removed = self.store.remove(config)
+        if removed:
+            self._run(["connection", "reload"])
+            if identifier in self._uuids():
+                raise LifecycleError("Connection remains loaded after removal")
+        return removed
