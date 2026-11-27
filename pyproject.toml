@@ -8,7 +8,7 @@ version = "0.1.0"
 requires-python = ">=3.11"
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff", "mypy"]
+dev = ["pytest>=8", "ruff==0.17.6", "mypy>=1.11"]
 
 [project.scripts]
 networkforge-probe = "networkforge.component_test.interface_probe_cli:main"
@@ -22,6 +22,7 @@ testpaths = ["tests"]
 pythonpath = ["src"]
 
 [tool.mypy]
+python_version = "3.11"
 strict = true
 files = ["src/networkforge"]
 

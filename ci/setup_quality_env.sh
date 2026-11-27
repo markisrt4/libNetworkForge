@@ -8,3 +8,4 @@ if [[ -n "${TERMUX_VERSION:-}" || "${PREFIX:-}" == */com.termux/files/usr ]]; th
 else
     .venv-quality/bin/python -m pip install -e '.[dev]'
 fi
+.venv-quality/bin/python ci/check_termux_quality_packages.py
