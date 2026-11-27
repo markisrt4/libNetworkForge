@@ -36,7 +36,7 @@ class RouterManager:
         *,
         interface_probe: InterfaceProbe | None = None,
         router: RouterIf | None = None,
-    ) -> "RouterManager":
+    ) -> RouterManager:
         """Create a manager from a TOML configuration file."""
 
         return cls(
@@ -110,8 +110,7 @@ class RouterManager:
 
             if not wifi_config.password_file.is_file():
                 raise RouterManagerError(
-                    "Wi-Fi password file does not exist: "
-                    f"{wifi_config.password_file}"
+                    f"Wi-Fi password file does not exist: {wifi_config.password_file}"
                 )
 
         if self._config.lan_ethernet.enabled:
@@ -156,8 +155,7 @@ class RouterManager:
     def _create_router(config: RouterConfig) -> RouterIf:
         if config.wan.connection_type != "ethernet":
             raise RouterManagerError(
-                "Unsupported WAN connection type: "
-                f"{config.wan.connection_type}"
+                f"Unsupported WAN connection type: {config.wan.connection_type}"
             )
 
         if not config.lan_wifi.enabled:

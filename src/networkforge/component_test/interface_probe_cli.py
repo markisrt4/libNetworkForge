@@ -47,28 +47,12 @@ def _print_interface(interface: NetworkInterface) -> None:
         capabilities = interface.capabilities
 
         print("  Wi-Fi capabilities:")
-        print(
-            f"    Managed:       {_yes_no(capabilities.managed)}"
-        )
-        print(
-            f"    Access point:  "
-            f"{_yes_no(capabilities.access_point)}"
-        )
-        print(
-            f"    AP/VLAN:       "
-            f"{_yes_no(capabilities.access_point_vlan)}"
-        )
-        print(
-            f"    Monitor:       {_yes_no(capabilities.monitor)}"
-        )
-        print(
-            f"    P2P client:    "
-            f"{_yes_no(capabilities.p2p_client)}"
-        )
-        print(
-            f"    P2P GO:        "
-            f"{_yes_no(capabilities.p2p_group_owner)}"
-        )
+        print(f"    Managed:       {_yes_no(capabilities.managed)}")
+        print(f"    Access point:  {_yes_no(capabilities.access_point)}")
+        print(f"    AP/VLAN:       {_yes_no(capabilities.access_point_vlan)}")
+        print(f"    Monitor:       {_yes_no(capabilities.monitor)}")
+        print(f"    P2P client:    {_yes_no(capabilities.p2p_client)}")
+        print(f"    P2P GO:        {_yes_no(capabilities.p2p_group_owner)}")
 
     roles: list[str] = []
 
@@ -78,18 +62,14 @@ def _print_interface(interface: NetworkInterface) -> None:
     if interface.is_access_point_candidate:
         roles.append("wireless LAN access point")
 
-    print(
-        "  Candidate roles: "
-        + (", ".join(roles) if roles else "-")
-    )
+    print("  Candidate roles: " + (", ".join(roles) if roles else "-"))
     print()
 
 
 def _parse_arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Discover Linux network interfaces and display "
-            "their capabilities."
+            "Discover Linux network interfaces and display their capabilities."
         )
     )
 

@@ -7,7 +7,6 @@ from enum import Enum
 from ipaddress import IPv4Interface, IPv6Interface
 from typing import TypeAlias
 
-
 IpInterface: TypeAlias = IPv4Interface | IPv6Interface
 
 
@@ -79,9 +78,7 @@ class NetworkInterface:
     addresses: tuple[IpInterface, ...] = field(default_factory=tuple)
     is_default_route: bool = False
 
-    capabilities: InterfaceCapabilities = field(
-        default_factory=InterfaceCapabilities
-    )
+    capabilities: InterfaceCapabilities = field(default_factory=InterfaceCapabilities)
 
     @property
     def is_wireless(self) -> bool:
@@ -103,7 +100,4 @@ class NetworkInterface:
     def is_access_point_candidate(self) -> bool:
         """Return whether the interface can host a Wi-Fi access point."""
 
-        return (
-            self.kind == InterfaceKind.WIFI
-            and self.capabilities.access_point
-        )
+        return self.kind == InterfaceKind.WIFI and self.capabilities.access_point

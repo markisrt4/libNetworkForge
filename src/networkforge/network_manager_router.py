@@ -100,20 +100,15 @@ class NetworkManagerRouter(RouterIf):
 
         if not connection_exists:
             raise NetworkManagerRouterError(
-                "NetworkManager connection does not exist: "
-                f"{self._connection_name}"
+                f"NetworkManager connection does not exist: {self._connection_name}"
             )
 
         active_connection = self._find_active_connection()
         running = active_connection is not None
 
         ssid = self._read_connection_ssid()
-        addresses = self._read_interface_addresses(
-            self._lan_interface
-        )
-        internet_connected = self._has_default_route(
-            self._wan_interface
-        )
+        addresses = self._read_interface_addresses(self._lan_interface)
+        internet_connected = self._has_default_route(self._wan_interface)
 
         return RouterStatus(
             running=running,
@@ -174,10 +169,7 @@ class NetworkManagerRouter(RouterIf):
 
             name, device, connection_type = fields
 
-            if (
-                name == self._connection_name
-                and device == self._lan_interface
-            ):
+            if name == self._connection_name and device == self._lan_interface:
                 return {
                     "name": name,
                     "device": device,
@@ -222,12 +214,12 @@ class NetworkManagerRouter(RouterIf):
         )
 
         if result.returncode != 0 or not result.stdout.strip():
-            return tuple()
+            return ()
 
         try:
             interface_data = json.loads(result.stdout)
         except json.JSONDecodeError:
-            return tuple()
+            return ()
 
         addresses = []
 
@@ -240,11 +232,7 @@ class NetworkManagerRouter(RouterIf):
                     continue
 
                 try:
-                    addresses.append(
-                        ip_interface(
-                            f"{local}/{prefix_length}"
-                        )
-                    )
+                    addresses.append(ip_interface(f"{local}/{prefix_length}"))
                 except ValueError:
                     continue
 
@@ -270,10 +258,7 @@ class NetworkManagerRouter(RouterIf):
         except json.JSONDecodeError:
             return False
 
-        return any(
-            route.get("dev") == interface_name
-            for route in routes
-        )
+        return any(route.get("dev") == interface_name for route in routes)
 
     @staticmethod
     def _split_nmcli_line(line: str) -> list[str]:
@@ -349,8 +334,7 @@ class NetworkManagerRouter(RouterIf):
             stderr = exc.stderr.strip() if exc.stderr else ""
 
             message = (
-                f"Command failed with exit code "
-                f"{exc.returncode}: {' '.join(command)}"
+                f"Command failed with exit code {exc.returncode}: {' '.join(command)}"
             )
 
             if stderr:

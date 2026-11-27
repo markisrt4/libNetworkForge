@@ -47,7 +47,9 @@ def main() -> int:
     print("Python modules exceed the NetworkForge architecture limit:")
     for path, count, limit in sorted(oversized):
         print(f"  {path}: {count} lines (limit {limit})")
-    print("Split responsibilities into smaller modules instead of extending these files.")
+    print(
+        "Split responsibilities into smaller modules instead of extending these files."
+    )
     return 1
 
 

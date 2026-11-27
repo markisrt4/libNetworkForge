@@ -83,7 +83,7 @@ class RouterConfig:
     vpn: VpnConfig
 
     @classmethod
-    def load(cls, path: str | Path) -> "RouterConfig":
+    def load(cls, path: str | Path) -> RouterConfig:
         """Load and validate a router configuration file."""
 
         config_path = Path(path).expanduser().resolve()
@@ -96,14 +96,12 @@ class RouterConfig:
                 f"Router configuration not found: {config_path}"
             ) from exc
         except tomllib.TOMLDecodeError as exc:
-            raise RouterConfigError(
-                f"Invalid TOML in {config_path}: {exc}"
-            ) from exc
+            raise RouterConfigError(f"Invalid TOML in {config_path}: {exc}") from exc
 
         return cls.from_mapping(data)
 
     @classmethod
-    def from_mapping(cls, data: dict[str, Any]) -> "RouterConfig":
+    def from_mapping(cls, data: dict[str, Any]) -> RouterConfig:
         """Build a validated configuration from a dictionary."""
 
         router_data = cls._require_table(data, "router")
@@ -133,8 +131,7 @@ class RouterConfig:
 
         if band not in {"2.4ghz", "5ghz", "6ghz", "auto"}:
             raise RouterConfigError(
-                "lan_wifi.band must be one of: "
-                "2.4ghz, 5ghz, 6ghz, auto"
+                "lan_wifi.band must be one of: 2.4ghz, 5ghz, 6ghz, auto"
             )
 
         security = cls._require_string(
@@ -144,26 +141,20 @@ class RouterConfig:
 
         if security not in {"wpa2", "wpa3", "wpa2-wpa3"}:
             raise RouterConfigError(
-                "lan_wifi.security must be one of: "
-                "wpa2, wpa3, wpa2-wpa3"
+                "lan_wifi.security must be one of: wpa2, wpa3, wpa2-wpa3"
             )
 
         channel = cls._require_integer(wifi_data, "channel")
 
         if channel < 0:
-            raise RouterConfigError(
-                "lan_wifi.channel cannot be negative"
-            )
+            raise RouterConfigError("lan_wifi.channel cannot be negative")
 
         dns_servers = dns_data.get("servers", [])
 
         if not isinstance(dns_servers, list) or not all(
-            isinstance(server, str)
-            for server in dns_servers
+            isinstance(server, str) for server in dns_servers
         ):
-            raise RouterConfigError(
-                "dns.servers must be an array of strings"
-            )
+            raise RouterConfigError("dns.servers must be an array of strings")
 
         return cls(
             router=RouterIdentityConfig(
@@ -255,9 +246,7 @@ class RouterConfig:
         value = data.get(key)
 
         if not isinstance(value, dict):
-            raise RouterConfigError(
-                f"Missing or invalid [{key}] table"
-            )
+            raise RouterConfigError(f"Missing or invalid [{key}] table")
 
         return value
 
@@ -271,14 +260,10 @@ class RouterConfig:
         value = data.get(key)
 
         if not isinstance(value, str):
-            raise RouterConfigError(
-                f"{key} must be a string"
-            )
+            raise RouterConfigError(f"{key} must be a string")
 
         if not allow_empty and not value.strip():
-            raise RouterConfigError(
-                f"{key} cannot be empty"
-            )
+            raise RouterConfigError(f"{key} cannot be empty")
 
         return value.strip()
 
@@ -293,9 +278,7 @@ class RouterConfig:
             return None
 
         if not isinstance(value, str):
-            raise RouterConfigError(
-                f"{key} must be a string"
-            )
+            raise RouterConfigError(f"{key} must be a string")
 
         value = value.strip()
         return value or None
@@ -308,9 +291,7 @@ class RouterConfig:
         value = data.get(key)
 
         if not isinstance(value, bool):
-            raise RouterConfigError(
-                f"{key} must be a boolean"
-            )
+            raise RouterConfigError(f"{key} must be a boolean")
 
         return value
 
@@ -322,8 +303,6 @@ class RouterConfig:
         value = data.get(key)
 
         if not isinstance(value, int) or isinstance(value, bool):
-            raise RouterConfigError(
-                f"{key} must be an integer"
-            )
+            raise RouterConfigError(f"{key} must be an integer")
 
         return value

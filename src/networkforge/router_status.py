@@ -4,10 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from ipaddress import IPv4Interface, IPv6Interface
-from typing import Union
 
-
-IpInterface = Union[IPv4Interface, IPv6Interface]
+IpInterface = IPv4Interface | IPv6Interface
 
 
 @dataclass(frozen=True, slots=True)

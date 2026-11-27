@@ -11,7 +11,6 @@ from networkforge.network_manager_router import (
 )
 from networkforge.router_status import RouterStatus
 
-
 DEFAULT_CONNECTION_NAME = "networkforge-bench-router"
 DEFAULT_WAN_INTERFACE = "ens33"
 DEFAULT_LAN_INTERFACE = "wlx7419f81758ca"
@@ -19,10 +18,7 @@ DEFAULT_LAN_INTERFACE = "wlx7419f81758ca"
 
 def _create_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description=(
-            "Control an existing NetworkManager router "
-            "or hotspot connection."
-        )
+        description=("Control an existing NetworkManager router or hotspot connection.")
     )
 
     parser.add_argument(
@@ -39,28 +35,19 @@ def _create_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--connection",
         default=DEFAULT_CONNECTION_NAME,
-        help=(
-            "NetworkManager connection name. "
-            f"Default: {DEFAULT_CONNECTION_NAME}"
-        ),
+        help=(f"NetworkManager connection name. Default: {DEFAULT_CONNECTION_NAME}"),
     )
 
     parser.add_argument(
         "--wan-interface",
         default=DEFAULT_WAN_INTERFACE,
-        help=(
-            "WAN network interface. "
-            f"Default: {DEFAULT_WAN_INTERFACE}"
-        ),
+        help=(f"WAN network interface. Default: {DEFAULT_WAN_INTERFACE}"),
     )
 
     parser.add_argument(
         "--lan-interface",
         default=DEFAULT_LAN_INTERFACE,
-        help=(
-            "LAN or hotspot network interface. "
-            f"Default: {DEFAULT_LAN_INTERFACE}"
-        ),
+        help=(f"LAN or hotspot network interface. Default: {DEFAULT_LAN_INTERFACE}"),
     )
 
     return parser
@@ -75,10 +62,7 @@ def _print_status(status: RouterStatus) -> None:
     print(f"WAN interface:       {status.wan_interface}")
     print(f"LAN interface:       {status.lan_interface}")
     print(f"SSID:                {status.ssid or '-'}")
-    print(
-        "WAN default route: "
-        f"{'yes' if status.internet_connected else 'no'}"
-    )
+    print(f"WAN default route: {'yes' if status.internet_connected else 'no'}")
 
     if status.addresses:
         print("LAN addresses:")
@@ -104,24 +88,15 @@ def main() -> int:
     try:
         if arguments.command == "start":
             router.start_router()
-            print(
-                f"Router connection started: "
-                f"{router.connection_name}"
-            )
+            print(f"Router connection started: {router.connection_name}")
 
         elif arguments.command == "stop":
             router.stop_router()
-            print(
-                f"Router connection stopped: "
-                f"{router.connection_name}"
-            )
+            print(f"Router connection stopped: {router.connection_name}")
 
         elif arguments.command == "restart":
             router.restart_router()
-            print(
-                f"Router connection restarted: "
-                f"{router.connection_name}"
-            )
+            print(f"Router connection restarted: {router.connection_name}")
 
         status = router.get_status()
         _print_status(status)

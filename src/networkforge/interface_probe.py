@@ -62,9 +62,7 @@ class InterfaceProbe:
                     nm_entry.get("state"),
                     link_entry.get("operstate"),
                 ),
-                mac_address=self._read_text(
-                    interface_path / "address"
-                ),
+                mac_address=self._read_text(interface_path / "address"),
                 driver=driver_data.get("driver"),
                 driver_version=driver_data.get("version"),
                 firmware_version=driver_data.get("firmware-version"),
@@ -98,21 +96,13 @@ class InterfaceProbe:
         result = self._run(["ip", "-json", "link", "show"])
         parsed = json.loads(result.stdout)
 
-        return {
-            entry["ifname"]: entry
-            for entry in parsed
-            if "ifname" in entry
-        }
+        return {entry["ifname"]: entry for entry in parsed if "ifname" in entry}
 
     def _read_ip_address_data(self) -> dict[str, dict[str, Any]]:
         result = self._run(["ip", "-json", "address", "show"])
         parsed = json.loads(result.stdout)
 
-        return {
-            entry["ifname"]: entry
-            for entry in parsed
-            if "ifname" in entry
-        }
+        return {entry["ifname"]: entry for entry in parsed if "ifname" in entry}
 
     def _read_default_route_interfaces(self) -> set[str]:
         result = self._run(
@@ -128,11 +118,7 @@ class InterfaceProbe:
         except json.JSONDecodeError:
             return set()
 
-        return {
-            route["dev"]
-            for route in routes
-            if route.get("dev")
-        }
+        return {route["dev"] for route in routes if route.get("dev")}
 
     def _read_network_manager_state(
         self,
@@ -165,9 +151,7 @@ class InterfaceProbe:
             interfaces[device] = {
                 "type": device_type or None,
                 "state": state or None,
-                "connection": (
-                    None if connection in {"", "--"} else connection
-                ),
+                "connection": (None if connection in {"", "--"} else connection),
             }
 
         return interfaces
@@ -372,9 +356,7 @@ class InterfaceProbe:
                 continue
 
             try:
-                addresses.append(
-                    ip_interface(f"{local}/{prefix_length}")
-                )
+                addresses.append(ip_interface(f"{local}/{prefix_length}"))
             except ValueError:
                 continue
 
