@@ -1,0 +1,88 @@
+"""Install and remove exclusively managed NetworkManager keyfiles."""
+
+import os
+import stat
+import tempfile
+from pathlib import Path
+
+from .provisioning import ProvisioningError, profile_uuid, read_password, render_hotspot
+from .router_config import RouterConfig
+
+DEFAULT_DIRECTORY = Path("/etc/NetworkManager/system-connections")
+MARKER = "# Managed by libNetworkForge\n"
+
+
+class ProfileStore:
+    """Manage inactive hotspot keyfiles in a trusted directory."""
+
+    def __init__(self, directory: Path = DEFAULT_DIRECTORY) -> None:
+        self.directory = directory
+
+    def path_for(self, config: RouterConfig) -> Path:
+        """Return the dedicated managed profile path."""
+        return self.directory / f"networkforge-{profile_uuid(config)}.nmconnection"
+
+    def _check_directory(self) -> None:
+        info = self.directory.lstat()
+        if (
+            not stat.S_ISDIR(info.st_mode)
+            or info.st_uid != os.geteuid()
+            or info.st_mode & 0o022
+        ):
+            raise ProvisioningError(
+                "Profile directory must be trusted and writable only by its owner"
+            )
+
+    def _existing(self, path: Path) -> str | None:
+        try:
+            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        except FileNotFoundError:
+            return None
+        with os.fdopen(fd) as stream:
+            info = os.fstat(stream.fileno())
+            if (
+                not stat.S_ISREG(info.st_mode)
+                or info.st_uid != os.geteuid()
+                or info.st_mode & 0o077
+            ):
+                raise ProvisioningError("Existing profile is not a private owned file")
+            content = stream.read()
+        if not content.startswith(MARKER):
+            raise ProvisioningError("Refusing to modify an unmanaged profile")
+        return content
+
+    def install(self, config: RouterConfig) -> Path:
+        """Write a new profile atomically; reject changes to existing profiles."""
+        self._check_directory()
+        path = self.path_for(config)
+        content = MARKER + render_hotspot(
+            config, read_password(config.lan_wifi.password_file)
+        )
+        existing = self._existing(path)
+        if existing == content:
+            return path
+        if existing is not None:
+            raise ProvisioningError(
+                "Remove the inactive managed profile before replacing it"
+            )
+        fd, name = tempfile.mkstemp(prefix=".networkforge-", dir=self.directory)
+        temporary = Path(name)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                stream.write(content)
+                stream.flush()
+                os.fsync(stream.fileno())
+            # Publish without replacing any file created concurrently.
+            os.link(temporary, path)
+        finally:
+            temporary.unlink(missing_ok=True)
+        return path
+
+    def remove(self, config: RouterConfig) -> bool:
+        """Remove an owned keyfile; caller must first ensure it is inactive."""
+        self._check_directory()
+        path = self.path_for(config)
+        if self._existing(path) is None:
+            return False
+        path.unlink()
+        return True
