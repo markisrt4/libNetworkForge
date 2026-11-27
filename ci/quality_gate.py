@@ -7,8 +7,10 @@ import sys
 
 def main() -> int:
     mypy_command = [sys.executable, "-m", "mypy"]
-    if sys.platform == "android" or os.environ.get("TERMUX_VERSION") or (
-        os.environ.get("PREFIX", "").endswith("/com.termux/files/usr")
+    if (
+        sys.platform == "android"
+        or os.environ.get("TERMUX_VERSION")
+        or (os.environ.get("PREFIX", "").endswith("/com.termux/files/usr"))
     ):
         mypy_command.append("--no-native-parser")
     commands = [
