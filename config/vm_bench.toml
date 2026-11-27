@@ -1,0 +1,35 @@
+[router]
+name = "networkforge-bench-router"
+profile = "vm-bench"
+
+[wan]
+connection_type = "ethernet"
+interface = "ens33"
+
+[lan_wifi]
+enabled = true
+interface = "wlan0"
+driver = "mt7921u"
+usb_id = "0e8d:7961"
+
+ssid = "NetworkForge-Bench"
+country = "US"
+band = "5ghz"
+channel = 0
+
+address = "192.168.8.1/24"
+security = "wpa2"
+password_file = "/etc/networkforge/wifi-password"
+
+[lan_ethernet]
+enabled = false
+interface = ""
+
+[dns]
+mode = "automatic"
+servers = []
+
+[vpn]
+enabled = false
+interface = "wg0"
+kill_switch = false
