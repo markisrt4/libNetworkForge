@@ -27,7 +27,9 @@ def test_profile_is_inactive_and_shared():
 
 def test_reject_same_interface():
     config = RouterConfig.load(CONFIG)
-    config = replace(config, wan=replace(config.wan, interface=config.lan_wifi.interface))
+    config = replace(
+        config, wan=replace(config.wan, interface=config.lan_wifi.interface)
+    )
     with pytest.raises(ProvisioningError):
         render_hotspot(config, "test-password")
 

@@ -43,12 +43,15 @@ def discover(source_root: Path) -> list[dict[str, str]]:
     if docs.is_dir():
         paths.update(path for path in docs.rglob("*.md") if path.name != "README.md")
     paths.update(root / path for path in CURATED_GUIDES if (root / path).is_file())
-    paths.update(root / name for name in ("CONTRIBUTING.md",) if (root / name).is_file())
+    paths.update(
+        root / name for name in ("CONTRIBUTING.md",) if (root / name).is_file()
+    )
     result = []
     for path in sorted(paths):
         relative = path.relative_to(root)
         if not path.is_file() or any(
-            part in IGNORED_DIRECTORIES or part.startswith(".venv-") for part in relative.parts
+            part in IGNORED_DIRECTORIES or part.startswith(".venv-")
+            for part in relative.parts
         ):
             continue
         if path.name == "README.md":
@@ -120,11 +123,19 @@ def update_index(markdown: str, catalog: str) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", type=Path, default=Path(__file__).resolve().parents[1])
-    parser.add_argument("--manifest", type=Path, help="Write the shared JSON document inventory")
+    parser.add_argument(
+        "--source", type=Path, default=Path(__file__).resolve().parents[1]
+    )
+    parser.add_argument(
+        "--manifest", type=Path, help="Write the shared JSON document inventory"
+    )
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--write", action="store_true", help="Update the generated README catalog")
-    mode.add_argument("--check", action="store_true", help="Fail if the README catalog is stale")
+    mode.add_argument(
+        "--write", action="store_true", help="Update the generated README catalog"
+    )
+    mode.add_argument(
+        "--check", action="store_true", help="Fail if the README catalog is stale"
+    )
     args = parser.parse_args(argv)
     root = args.source.resolve()
     records = discover(root)
