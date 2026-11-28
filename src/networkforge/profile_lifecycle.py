@@ -1,6 +1,8 @@
 """Coordinate managed keyfiles with NetworkManager."""
 
 import subprocess
+from functools import wraps
+from typing import Concatenate, ParamSpec, TypeVar
 from collections.abc import Callable
 from pathlib import Path
 
@@ -27,6 +29,21 @@ def run_nmcli(arguments: list[str]) -> str:
     return result.stdout
 
 
+P = ParamSpec("P")
+T = TypeVar("T")
+
+
+def _serialized(
+    method: Callable[Concatenate["ProfileLifecycle", P], T],
+) -> Callable[Concatenate["ProfileLifecycle", P], T]:
+    @wraps(method)
+    def wrapped(self: "ProfileLifecycle", *args: P.args, **kwargs: P.kwargs) -> T:
+        with self._lock():
+            return method(self, *args, **kwargs)
+
+    return wrapped
+
+
 class ProfileLifecycle:
     """Load and remove managed profiles without activating them."""
 
@@ -37,6 +54,7 @@ class ProfileLifecycle:
     ) -> None:
         self.store = store
         self._run = runner
+        self._lock = store.lifecycle_lock
 
     def _uuids(self, *, active: bool = False) -> set[str]:
         arguments = ["-t", "-f", "UUID", "connection", "show"]
@@ -44,6 +62,7 @@ class ProfileLifecycle:
             arguments.append("--active")
         return set(self._run(arguments).splitlines())
 
+    @_serialized
     def install(self, config: RouterConfig) -> Path:
         """Install and load a profile, leaving activation explicit."""
         identifier = profile_uuid(config)
@@ -75,6 +94,7 @@ class ProfileLifecycle:
             raise
         return path
 
+    @_serialized
     def remove(self, config: RouterConfig) -> bool:
         """Remove an inactive profile and refresh NetworkManager."""
         identifier = profile_uuid(config)
@@ -97,6 +117,7 @@ class ProfileLifecycle:
             raise LifecycleError("Connection is not a managed profile")
         return identifier
 
+    @_serialized
     def start(self, config: RouterConfig) -> None:
         """Activate the managed profile and verify its active UUID."""
         identifier = self._verify_owned(config)
@@ -111,6 +132,7 @@ class ProfileLifecycle:
                 self._run(["connection", "down", "uuid", identifier])
             raise
 
+    @_serialized
     def stop(self, config: RouterConfig) -> None:
         """Deactivate only the managed connection."""
         identifier = self._verify_owned(config)

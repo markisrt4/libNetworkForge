@@ -1,11 +1,13 @@
 """Install and remove exclusively managed NetworkManager keyfiles."""
 
 import ctypes
+from contextlib import AbstractContextManager
 import os
 import stat
 import tempfile
 from pathlib import Path
 
+from .lifecycle_lock import lifecycle_lock
 from .provisioning import ProvisioningError, profile_uuid, read_password, render_hotspot
 from .router_config import RouterConfig
 
@@ -44,6 +46,11 @@ class ProfileStore:
 
     def __init__(self, directory: Path = DEFAULT_DIRECTORY) -> None:
         self.directory = directory
+
+    def lifecycle_lock(self) -> AbstractContextManager[None]:
+        """Serialize lifecycle operations in the trusted profile directory."""
+        self._check_directory()
+        return lifecycle_lock(self.directory)
 
     def path_for(self, config: RouterConfig) -> Path:
         """Return the dedicated managed profile path."""

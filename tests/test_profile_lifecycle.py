@@ -1,5 +1,6 @@
 """Test lifecycle orchestration without NetworkManager."""
 
+from contextlib import nullcontext
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -15,6 +16,7 @@ CONFIG = Path(__file__).resolve().parents[1] / "config" / "renegade.toml"
 def test_install_loads_without_activation():
     config = RouterConfig.load(CONFIG)
     store = Mock()
+    store.lifecycle_lock.return_value = nullcontext()
     path = Path("/example/profile.nmconnection")
     store.install.return_value = path
     store.path_for.return_value = path
@@ -27,6 +29,7 @@ def test_install_loads_without_activation():
 def test_active_profile_cannot_be_removed():
     config = RouterConfig.load(CONFIG)
     store = Mock()
+    store.lifecycle_lock.return_value = nullcontext()
     runner = Mock(return_value=profile_uuid(config))
     with pytest.raises(LifecycleError, match="Stop"):
         ProfileLifecycle(store, runner).remove(config)
@@ -36,6 +39,7 @@ def test_active_profile_cannot_be_removed():
 def test_remove_reloads_profiles():
     config = RouterConfig.load(CONFIG)
     store = Mock()
+    store.lifecycle_lock.return_value = nullcontext()
     store.remove.return_value = True
     runner = Mock(return_value="")
     assert ProfileLifecycle(store, runner).remove(config)
@@ -45,6 +49,7 @@ def test_remove_reloads_profiles():
 def test_install_rejects_loaded_uuid():
     config = RouterConfig.load(CONFIG)
     store = Mock()
+    store.lifecycle_lock.return_value = nullcontext()
     store.path_for.return_value = Path("/example/profile.nmconnection")
     runner = Mock(side_effect=["", profile_uuid(config), "/other/profile"])
     with pytest.raises(LifecycleError, match="already loaded"):
@@ -57,6 +62,7 @@ def test_loaded_managed_profile_is_idempotent(tmp_path):
     path = tmp_path / "profile.nmconnection"
     path.touch()
     store = Mock()
+    store.lifecycle_lock.return_value = nullcontext()
     store.path_for.return_value = path
     store.install.return_value = path
     runner = Mock(side_effect=["", profile_uuid(config), str(path)])
@@ -71,6 +77,7 @@ def test_failed_load_preserves_existing_file(tmp_path, existed):
     if existed:
         path.touch()
     store = Mock()
+    store.lifecycle_lock.return_value = nullcontext()
     store.path_for.return_value = path
     store.install.return_value = path
     runner = Mock(side_effect=["", "", LifecycleError("load failed"), ""])
@@ -83,6 +90,7 @@ def test_start_verifies_active_uuid():
     config = RouterConfig.load(CONFIG)
     identifier = profile_uuid(config)
     store = Mock()
+    store.lifecycle_lock.return_value = nullcontext()
     path = Path("/example/profile.nmconnection")
     store.path_for.return_value = path
     runner = Mock(side_effect=[str(path), "", "", identifier])
@@ -94,6 +102,7 @@ def test_start_failure_deactivates_partial_connection():
     config = RouterConfig.load(CONFIG)
     identifier = profile_uuid(config)
     store = Mock()
+    store.lifecycle_lock.return_value = nullcontext()
     path = Path("/example/profile.nmconnection")
     store.path_for.return_value = path
     runner = Mock(
@@ -108,6 +117,7 @@ def test_stop_verifies_inactive_uuid():
     config = RouterConfig.load(CONFIG)
     identifier = profile_uuid(config)
     store = Mock()
+    store.lifecycle_lock.return_value = nullcontext()
     path = Path("/example/profile.nmconnection")
     store.path_for.return_value = path
     runner = Mock(side_effect=[str(path), identifier, "", ""])
@@ -118,6 +128,7 @@ def test_stop_verifies_inactive_uuid():
 def test_start_rejects_unmanaged_connection():
     config = RouterConfig.load(CONFIG)
     store = Mock()
+    store.lifecycle_lock.return_value = nullcontext()
     store.path_for.return_value = Path("/example/profile.nmconnection")
     runner = Mock(return_value="/other/profile")
     with pytest.raises(LifecycleError, match="not a managed"):
