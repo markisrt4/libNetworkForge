@@ -1,0 +1,29 @@
+# Repository instructions
+
+## Track every development branch in Linear
+
+- Every feature, fix, or other task-specific development branch must have a
+  corresponding Linear issue in the appropriate project. Search for an existing
+  issue first; create one if none exists and the task scope is clear.
+- Before creating an approved branch or starting work on an existing branch,
+  record the repository name, exact branch name, objective, and acceptance
+  criteria in its Linear issue. Link the pull request when available.
+- Keep one authoritative issue per branch's primary task; link related issues
+  rather than duplicating them. Multiple branches may support one issue when
+  their repository and branch references are explicitly recorded.
+- Keep implementation progress, blockers, validation evidence, and branch
+  retirement or merge status current at meaningful milestones. Mark Done only
+  after verification and user approval.
+- This tracking requirement does not authorize creating or switching branches.
+  Obtain explicit user approval first. Long-lived default branches are not
+  separate tasks; track substantive work on them in the relevant Linear issue.
+- If Linear is unavailable, report the missing tracking information at handoff
+  and reconcile it when access returns. Do not invent issue identifiers.
+
+## Development workflow
+
+- Continue on the established branch; obtain explicit approval before creating or switching to a new working branch.
+- Use `ruff check`, `ruff format`, and `python -m pytest`. Preserve strict typing and documentation gates.
+- Prefer GitHub Actions for automated validation; reserve hardware-dependent checks for local devices.
+- Provide user-facing test commands with `git fetch origin`, `git switch <existing-branch>`, and `git pull --ff-only` before testing. Use Termux `$TMPDIR` for temporary diagnostics and display and copy output with `termux-clipboard-set`.
+- Keep changes focused and distinguish actual validation from pending checks.
