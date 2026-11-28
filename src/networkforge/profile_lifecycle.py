@@ -120,8 +120,14 @@ class ProfileLifecycle:
     def _active_devices(self) -> dict[str, set[str]]:
         output = self._run(
             [
-                "-t", "--escape", "no", "-f", "UUID,DEVICE",
-                "connection", "show", "--active",
+                "-t",
+                "--escape",
+                "no",
+                "-f",
+                "UUID,DEVICE",
+                "connection",
+                "show",
+                "--active",
             ]
         )
         devices: dict[str, set[str]] = {}
@@ -135,7 +141,9 @@ class ProfileLifecycle:
     def _verify_runtime(self, config: RouterConfig, identifier: str) -> None:
         interface = config.lan_wifi.interface
         if self._active_devices().get(identifier) != {interface}:
-            raise LifecycleError("Managed connection is not active on the LAN interface")
+            raise LifecycleError(
+                "Managed connection is not active on the LAN interface"
+            )
         addresses = self._run(
             ["-g", "IP4.ADDRESS", "device", "show", interface]
         ).splitlines()
@@ -149,7 +157,9 @@ class ProfileLifecycle:
         active = self._active_devices()
         interface = config.lan_wifi.interface
         if any(
-            interface in devices for uuid, devices in active.items() if uuid != identifier
+            interface in devices
+            for uuid, devices in active.items()
+            if uuid != identifier
         ):
             raise LifecycleError("LAN interface is occupied by another connection")
         if identifier in active:

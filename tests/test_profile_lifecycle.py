@@ -95,7 +95,10 @@ def test_start_verifies_active_uuid():
     store.path_for.return_value = path
     runner = Mock(
         side_effect=[
-            str(path), "", "", f"{identifier}:{config.lan_wifi.interface}",
+            str(path),
+            "",
+            "",
+            f"{identifier}:{config.lan_wifi.interface}",
             str(config.lan_wifi.address),
         ]
     )
