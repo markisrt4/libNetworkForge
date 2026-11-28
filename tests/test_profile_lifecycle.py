@@ -93,9 +93,16 @@ def test_start_verifies_active_uuid():
     store.lifecycle_lock.return_value = nullcontext()
     path = Path("/example/profile.nmconnection")
     store.path_for.return_value = path
-    runner = Mock(side_effect=[str(path), "", "", identifier])
+    runner = Mock(
+        side_effect=[
+            str(path), "", "", f"{identifier}:{config.lan_wifi.interface}",
+            str(config.lan_wifi.address),
+        ]
+    )
     ProfileLifecycle(store, runner).start(config)
-    runner.assert_any_call(["connection", "up", "uuid", identifier])
+    runner.assert_any_call(
+        ["connection", "up", "uuid", identifier, "ifname", config.lan_wifi.interface]
+    )
 
 
 def test_start_failure_deactivates_partial_connection():
@@ -106,7 +113,7 @@ def test_start_failure_deactivates_partial_connection():
     path = Path("/example/profile.nmconnection")
     store.path_for.return_value = path
     runner = Mock(
-        side_effect=[str(path), "", LifecycleError("up failed"), identifier, ""]
+        side_effect=[str(path), "", LifecycleError("up failed"), identifier, "", ""]
     )
     with pytest.raises(LifecycleError, match="up failed"):
         ProfileLifecycle(store, runner).start(config)
@@ -134,3 +141,47 @@ def test_start_rejects_unmanaged_connection():
     with pytest.raises(LifecycleError, match="not a managed"):
         ProfileLifecycle(store, runner).start(config)
     assert runner.call_count == 1
+
+
+def test_start_rejects_occupied_interface():
+    config = RouterConfig.load(CONFIG)
+    store = Mock()
+    store.lifecycle_lock.return_value = nullcontext()
+    path = Path("/example/profile.nmconnection")
+    store.path_for.return_value = path
+    runner = Mock(side_effect=[str(path), f"other:{config.lan_wifi.interface}"])
+    with pytest.raises(LifecycleError, match="occupied"):
+        ProfileLifecycle(store, runner).start(config)
+    assert runner.call_count == 2
+
+
+@pytest.mark.parametrize("wrong_interface", [False, True])
+def test_start_rolls_back_invalid_runtime(wrong_interface):
+    config = RouterConfig.load(CONFIG)
+    identifier = profile_uuid(config)
+    store = Mock()
+    store.lifecycle_lock.return_value = nullcontext()
+    path = Path("/example/profile.nmconnection")
+    store.path_for.return_value = path
+    interface = "wrong0" if wrong_interface else config.lan_wifi.interface
+    responses = [str(path), "", "", f"{identifier}:{interface}"]
+    if not wrong_interface:
+        responses.append("192.0.2.1/24")
+    runner = Mock(side_effect=[*responses, identifier, "", ""])
+    with pytest.raises(LifecycleError, match="LAN"):
+        ProfileLifecycle(store, runner).start(config)
+    runner.assert_any_call(["connection", "down", "uuid", identifier])
+
+
+def test_existing_active_profile_is_not_rolled_back():
+    config = RouterConfig.load(CONFIG)
+    identifier = profile_uuid(config)
+    store = Mock()
+    store.lifecycle_lock.return_value = nullcontext()
+    path = Path("/example/profile.nmconnection")
+    store.path_for.return_value = path
+    active = f"{identifier}:{config.lan_wifi.interface}"
+    runner = Mock(side_effect=[str(path), active, active, "192.0.2.1/24"])
+    with pytest.raises(LifecycleError, match="IPv4"):
+        ProfileLifecycle(store, runner).start(config)
+    assert runner.call_count == 4

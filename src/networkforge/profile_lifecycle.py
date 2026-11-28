@@ -117,19 +117,54 @@ class ProfileLifecycle:
             raise LifecycleError("Connection is not a managed profile")
         return identifier
 
+    def _active_devices(self) -> dict[str, set[str]]:
+        output = self._run(
+            [
+                "-t", "--escape", "no", "-f", "UUID,DEVICE",
+                "connection", "show", "--active",
+            ]
+        )
+        devices: dict[str, set[str]] = {}
+        for line in output.splitlines():
+            identifier, separator, device = line.partition(":")
+            if not separator or not identifier:
+                raise LifecycleError("Invalid active connection response")
+            devices.setdefault(identifier, set()).update(device.split(","))
+        return devices
+
+    def _verify_runtime(self, config: RouterConfig, identifier: str) -> None:
+        interface = config.lan_wifi.interface
+        if self._active_devices().get(identifier) != {interface}:
+            raise LifecycleError("Managed connection is not active on the LAN interface")
+        addresses = self._run(
+            ["-g", "IP4.ADDRESS", "device", "show", interface]
+        ).splitlines()
+        if str(config.lan_wifi.address) not in addresses:
+            raise LifecycleError("Configured LAN IPv4 address is missing")
+
     @_serialized
     def start(self, config: RouterConfig) -> None:
         """Activate the managed profile and verify its active UUID."""
         identifier = self._verify_owned(config)
-        if identifier in self._uuids(active=True):
+        active = self._active_devices()
+        interface = config.lan_wifi.interface
+        if any(
+            interface in devices for uuid, devices in active.items() if uuid != identifier
+        ):
+            raise LifecycleError("LAN interface is occupied by another connection")
+        if identifier in active:
+            self._verify_runtime(config, identifier)
             return
         try:
-            self._run(["connection", "up", "uuid", identifier])
-            if identifier not in self._uuids(active=True):
-                raise LifecycleError("Managed connection did not become active")
+            self._run(["connection", "up", "uuid", identifier, "ifname", interface])
+            self._verify_runtime(config, identifier)
         except (LifecycleError, OSError, subprocess.SubprocessError):
             if identifier in self._uuids(active=True):
                 self._run(["connection", "down", "uuid", identifier])
+                if identifier in self._uuids(active=True):
+                    raise LifecycleError(
+                        "Activation rollback did not complete"
+                    ) from None
             raise
 
     @_serialized
