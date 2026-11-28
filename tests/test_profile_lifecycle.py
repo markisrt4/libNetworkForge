@@ -17,6 +17,7 @@ def test_install_loads_without_activation():
     store = Mock()
     path = Path("/example/profile.nmconnection")
     store.install.return_value = path
+    store.path_for.return_value = path
     runner = Mock(side_effect=["", "", "", profile_uuid(config)])
     assert ProfileLifecycle(store, runner).install(config) == path
     runner.assert_any_call(["connection", "load", str(path)])
@@ -44,7 +45,35 @@ def test_remove_reloads_profiles():
 def test_install_rejects_loaded_uuid():
     config = RouterConfig.load(CONFIG)
     store = Mock()
-    runner = Mock(side_effect=["", profile_uuid(config)])
+    store.path_for.return_value = Path("/example/profile.nmconnection")
+    runner = Mock(side_effect=["", profile_uuid(config), "/other/profile"])
     with pytest.raises(LifecycleError, match="already loaded"):
         ProfileLifecycle(store, runner).install(config)
     store.install.assert_not_called()
+
+
+def test_loaded_managed_profile_is_idempotent(tmp_path):
+    config = RouterConfig.load(CONFIG)
+    path = tmp_path / "profile.nmconnection"
+    path.touch()
+    store = Mock()
+    store.path_for.return_value = path
+    store.install.return_value = path
+    runner = Mock(side_effect=["", profile_uuid(config), str(path)])
+    assert ProfileLifecycle(store, runner).install(config) == path
+    assert runner.call_count == 3
+
+
+@pytest.mark.parametrize("existed", [False, True])
+def test_failed_load_preserves_existing_file(tmp_path, existed):
+    config = RouterConfig.load(CONFIG)
+    path = tmp_path / "profile.nmconnection"
+    if existed:
+        path.touch()
+    store = Mock()
+    store.path_for.return_value = path
+    store.install.return_value = path
+    runner = Mock(side_effect=["", "", LifecycleError("load failed"), ""])
+    with pytest.raises(LifecycleError, match="load failed"):
+        ProfileLifecycle(store, runner).install(config)
+    assert store.remove.call_count == int(not existed)

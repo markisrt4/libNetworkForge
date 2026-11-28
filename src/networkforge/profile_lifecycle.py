@@ -49,14 +49,30 @@ class ProfileLifecycle:
         identifier = profile_uuid(config)
         if identifier in self._uuids(active=True):
             raise LifecycleError("Managed connection is active")
-        if identifier in self._uuids():
-            raise LifecycleError(
-                "Connection UUID already loaded; refusing replacement"
-            )
+        path = self.store.path_for(config)
+        loaded = identifier in self._uuids()
+        if loaded:
+            # Verify the loaded connection points at our exact managed keyfile.
+            filenames = self._run(
+                ["-g", "FILENAME", "connection", "show", "uuid", identifier]
+            ).splitlines()
+            if filenames != [str(path)] or not path.is_file():
+                raise LifecycleError(
+                    "Connection UUID already loaded from another profile"
+                )
+            return self.store.install(config)
+        existed = path.exists()
         path = self.store.install(config)
-        self._run(["connection", "load", str(path)])
-        if identifier not in self._uuids():
-            raise LifecycleError("Managed connection was not loaded")
+        try:
+            self._run(["connection", "load", str(path)])
+            if identifier not in self._uuids():
+                raise LifecycleError("Managed connection was not loaded")
+        except (LifecycleError, OSError, subprocess.SubprocessError):
+            # Only undo a new file if NetworkManager confirms it is not loaded.
+            # If state cannot be determined, preserve the file for recovery.
+            if not existed and identifier not in self._uuids():
+                self.store.remove(config)
+            raise
         return path
 
     def remove(self, config: RouterConfig) -> bool:
