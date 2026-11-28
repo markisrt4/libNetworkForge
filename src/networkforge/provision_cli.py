@@ -1,4 +1,4 @@
-"""Explicit, non-activating router provisioning commands."""
+"""Explicit router provisioning and activation commands."""
 
 import argparse
 import os
@@ -16,12 +16,12 @@ from .router_manager import RouterManager, RouterManagerError
 def main(argv: list[str] | None = None) -> int:
     """Validate, install or remove a managed router profile."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("validate", "install", "remove"))
+    parser.add_argument("action", choices=("validate", "install", "remove", "start", "stop"))
     parser.add_argument("--config", required=True, type=Path)
     args = parser.parse_args(argv)
     try:
         config = RouterConfig.load(args.config)
-        if args.action in {"validate", "install"}:
+        if args.action in {"validate", "install", "start"}:
             RouterManager(config).validate()
         if args.action == "validate":
             print("Configured interfaces and password file validated")
@@ -32,6 +32,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.action == "install":
             lifecycle.install(config)
             print("Profile installed; activation is not automatic")
+        elif args.action == "start":
+            lifecycle.start(config)
+            print("Managed connection active")
+        elif args.action == "stop":
+            lifecycle.stop(config)
+            print("Managed connection inactive")
         else:
             removed = lifecycle.remove(config)
             print("Profile removed" if removed else "No managed profile found")

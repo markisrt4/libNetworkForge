@@ -86,3 +86,35 @@ class ProfileLifecycle:
             if identifier in self._uuids():
                 raise LifecycleError("Connection remains loaded after removal")
         return removed
+
+    def _verify_owned(self, config: RouterConfig) -> str:
+        identifier = profile_uuid(config)
+        path = self.store.path_for(config)
+        filenames = self._run(
+            ["-g", "FILENAME", "connection", "show", "uuid", identifier]
+        ).splitlines()
+        if filenames != [str(path)] or self.store._existing(path) is None:
+            raise LifecycleError("Connection is not a managed profile")
+        return identifier
+
+    def start(self, config: RouterConfig) -> None:
+        """Activate the managed profile and verify its active UUID."""
+        identifier = self._verify_owned(config)
+        if identifier in self._uuids(active=True):
+            return
+        try:
+            self._run(["connection", "up", "uuid", identifier])
+            if identifier not in self._uuids(active=True):
+                raise LifecycleError("Managed connection did not become active")
+        except (LifecycleError, OSError, subprocess.SubprocessError):
+            if identifier in self._uuids(active=True):
+                self._run(["connection", "down", "uuid", identifier])
+            raise
+
+    def stop(self, config: RouterConfig) -> None:
+        """Deactivate only the managed connection."""
+        identifier = self._verify_owned(config)
+        if identifier in self._uuids(active=True):
+            self._run(["connection", "down", "uuid", identifier])
+            if identifier in self._uuids(active=True):
+                raise LifecycleError("Managed connection remains active")

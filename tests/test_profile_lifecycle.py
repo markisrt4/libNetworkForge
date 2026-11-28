@@ -77,3 +77,49 @@ def test_failed_load_preserves_existing_file(tmp_path, existed):
     with pytest.raises(LifecycleError, match="load failed"):
         ProfileLifecycle(store, runner).install(config)
     assert store.remove.call_count == int(not existed)
+
+
+def test_start_verifies_active_uuid():
+    config = RouterConfig.load(CONFIG)
+    identifier = profile_uuid(config)
+    store = Mock()
+    path = Path("/example/profile.nmconnection")
+    store.path_for.return_value = path
+    runner = Mock(side_effect=[str(path), "", "", identifier])
+    ProfileLifecycle(store, runner).start(config)
+    runner.assert_any_call(["connection", "up", "uuid", identifier])
+
+
+def test_start_failure_deactivates_partial_connection():
+    config = RouterConfig.load(CONFIG)
+    identifier = profile_uuid(config)
+    store = Mock()
+    path = Path("/example/profile.nmconnection")
+    store.path_for.return_value = path
+    runner = Mock(
+        side_effect=[str(path), "", LifecycleError("up failed"), identifier, ""]
+    )
+    with pytest.raises(LifecycleError, match="up failed"):
+        ProfileLifecycle(store, runner).start(config)
+    runner.assert_any_call(["connection", "down", "uuid", identifier])
+
+
+def test_stop_verifies_inactive_uuid():
+    config = RouterConfig.load(CONFIG)
+    identifier = profile_uuid(config)
+    store = Mock()
+    path = Path("/example/profile.nmconnection")
+    store.path_for.return_value = path
+    runner = Mock(side_effect=[str(path), identifier, "", ""])
+    ProfileLifecycle(store, runner).stop(config)
+    runner.assert_any_call(["connection", "down", "uuid", identifier])
+
+
+def test_start_rejects_unmanaged_connection():
+    config = RouterConfig.load(CONFIG)
+    store = Mock()
+    store.path_for.return_value = Path("/example/profile.nmconnection")
+    runner = Mock(return_value="/other/profile")
+    with pytest.raises(LifecycleError, match="not a managed"):
+        ProfileLifecycle(store, runner).start(config)
+    assert runner.call_count == 1
