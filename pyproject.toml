@@ -11,6 +11,7 @@ requires-python = ">=3.11"
 dev = ["pytest>=8", "ruff==0.17.6", "mypy>=1.11"]
 
 [project.scripts]
+networkforge-provision = "networkforge.provision_cli:main"
 networkforge-probe = "networkforge.component_test.interface_probe_cli:main"
 networkforge-router = "networkforge.component_test.network_manager_router_cli:main"
 
