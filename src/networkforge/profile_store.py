@@ -1,10 +1,10 @@
 """Install and remove exclusively managed NetworkManager keyfiles."""
 
 import ctypes
-from contextlib import AbstractContextManager
 import os
 import stat
 import tempfile
+from contextlib import AbstractContextManager
 from pathlib import Path
 
 from .lifecycle_lock import lifecycle_lock

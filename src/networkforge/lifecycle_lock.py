@@ -14,9 +14,7 @@ from .provisioning import ProvisioningError
 def lifecycle_lock(directory: Path) -> Iterator[None]:
     """Acquire a private nonblocking lock; retain the inode after release."""
     path = directory / ".networkforge-lifecycle.lock"
-    fd = os.open(
-        path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600
-    )
+    fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
     try:
         info = os.fstat(fd)
         if (

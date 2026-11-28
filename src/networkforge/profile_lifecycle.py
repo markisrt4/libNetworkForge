@@ -1,10 +1,10 @@
 """Coordinate managed keyfiles with NetworkManager."""
 
 import subprocess
-from functools import wraps
-from typing import Concatenate, ParamSpec, TypeVar
 from collections.abc import Callable
+from functools import wraps
 from pathlib import Path
+from typing import Concatenate, ParamSpec, TypeVar
 
 from .profile_store import ProfileStore
 from .provisioning import profile_uuid
