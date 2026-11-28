@@ -36,7 +36,10 @@ def main() -> int:
             missing.append(path.relative_to(root))
 
     if missing:
-        print("Mermaid documents missing the NetworkForge diagram legend:", file=sys.stderr)
+        print(
+            "Mermaid documents missing the NetworkForge diagram legend:",
+            file=sys.stderr,
+        )
         for path in missing:
             print(f"  {path}", file=sys.stderr)
         return 1
