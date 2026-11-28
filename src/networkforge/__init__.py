@@ -8,6 +8,9 @@ from .network_interface import (
     InterfaceState,
     NetworkInterface,
 )
+from .profile_lifecycle import LifecycleError, ProfileLifecycle
+from .profile_store import ProfileStore
+from .provisioning import ProvisioningError
 from .router_config import RouterConfig, RouterConfigError
 from .router_if import RouterIf
 from .router_manager import RouterManager, RouterManagerError
@@ -19,7 +22,11 @@ __all__ = [
     "InterfaceKind",
     "InterfaceProbe",
     "InterfaceState",
+    "LifecycleError",
     "NetworkInterface",
+    "ProfileLifecycle",
+    "ProfileStore",
+    "ProvisioningError",
     "RouterConfig",
     "RouterConfigError",
     "RouterIf",

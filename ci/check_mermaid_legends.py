@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Require the ORC diagram legend in Markdown documents that use Mermaid."""
+"""Require the NetworkForge diagram legend in Markdown documents that use Mermaid."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ EXCLUDED_PARTS = {
 }
 
 MERMAID_FENCE = "```mermaid"
-LEGEND_MARKER = 'class="orc-diagram-legend"'
+LEGEND_MARKER = 'class="networkforge-diagram-legend"'
 
 
 def iter_markdown(root: Path):
@@ -36,7 +36,7 @@ def main() -> int:
             missing.append(path.relative_to(root))
 
     if missing:
-        print("Mermaid documents missing the ORC diagram legend:", file=sys.stderr)
+        print("Mermaid documents missing the NetworkForge diagram legend:", file=sys.stderr)
         for path in missing:
             print(f"  {path}", file=sys.stderr)
         return 1

@@ -35,7 +35,7 @@ flowchart TD
     I --> J[Remove inactive profile]
 ```
 
-<div class="orc-diagram-legend">
+<div class="networkforge-diagram-legend">
 
 **Diagram legend**
 
