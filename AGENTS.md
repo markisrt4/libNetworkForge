@@ -8,9 +8,12 @@
 - Before creating an approved branch or starting work on an existing branch,
   record the repository name, exact branch name, objective, and acceptance
   criteria in its Linear issue. Link the pull request when available.
-- Keep one authoritative issue per branch's primary task; link related issues
-  rather than duplicating them. Multiple branches may support one issue when
-  their repository and branch references are explicitly recorded.
+- Maintain exactly one Linear task per task-specific development branch by
+  default. Track additional work within that issue's checklist rather than
+  creating separate tasks for the same branch. Any exception requires explicit
+  user approval and a documented rationale in the affected Linear issues.
+  Multiple branches may support one issue when their repository and branch
+  references are explicitly recorded.
 - Keep implementation progress, blockers, validation evidence, and branch
   retirement or merge status current at meaningful milestones. Mark Done only
   after verification and user approval.
