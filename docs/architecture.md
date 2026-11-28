@@ -35,6 +35,17 @@ flowchart TD
     I --> J[Remove inactive profile]
 ```
 
+<div class="orc-diagram-legend">
+
+**Diagram legend**
+
+- Rectangles: lifecycle operations or resulting states.
+- Diamond: runtime verification decision.
+- Directed arrows: operation sequence.
+- Yes / No branches: successful verification or rollback attempt.
+
+</div>
+
 Installation uses a deterministic UUID derived from router name and a dedicated
 keyfile with an ownership marker. Password and profile files must be private.
 Publication refuses replacement of existing files. Changing a profile requires
