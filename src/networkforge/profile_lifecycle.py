@@ -37,7 +37,7 @@ def _serialized(
     method: Callable[Concatenate["ProfileLifecycle", P], T],
 ) -> Callable[Concatenate["ProfileLifecycle", P], T]:
     @wraps(method)
-    def wrapped(self: "ProfileLifecycle", *args: P.args, **kwargs: P.kwargs) -> T:
+    def wrapped(self: "ProfileLifecycle", /, *args: P.args, **kwargs: P.kwargs) -> T:
         with self._lock():
             return method(self, *args, **kwargs)
 
