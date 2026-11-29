@@ -16,7 +16,7 @@ EXCLUDED_PARTS = {
 }
 
 MERMAID_FENCE = "```mermaid"
-LEGEND_MARKER = 'class="networkforge-diagram-legend"'
+LEGEND_MARKER = 'class="forge-diagram-legend"'
 
 
 def iter_markdown(root: Path):
