@@ -76,9 +76,7 @@ class ProfileLifecycle:
                 ["-g", "FILENAME", "connection", "show", "uuid", identifier]
             ).splitlines()
             if filenames != [str(path)] or not path.is_file():
-                raise LifecycleError(
-                    "Connection UUID already loaded from another profile"
-                )
+                raise LifecycleError("Connection UUID already loaded from another profile")
             return self.store.install(config)
         existed = path.exists()
         path = self.store.install(config)
@@ -141,12 +139,8 @@ class ProfileLifecycle:
     def _verify_runtime(self, config: RouterConfig, identifier: str) -> None:
         interface = config.lan_wifi.interface
         if self._active_devices().get(identifier) != {interface}:
-            raise LifecycleError(
-                "Managed connection is not active on the LAN interface"
-            )
-        addresses = self._run(
-            ["-g", "IP4.ADDRESS", "device", "show", interface]
-        ).splitlines()
+            raise LifecycleError("Managed connection is not active on the LAN interface")
+        addresses = self._run(["-g", "IP4.ADDRESS", "device", "show", interface]).splitlines()
         if str(config.lan_wifi.address) not in addresses:
             raise LifecycleError("Configured LAN IPv4 address is missing")
 
@@ -156,11 +150,7 @@ class ProfileLifecycle:
         identifier = self._verify_owned(config)
         active = self._active_devices()
         interface = config.lan_wifi.interface
-        if any(
-            interface in devices
-            for uuid, devices in active.items()
-            if uuid != identifier
-        ):
+        if any(interface in devices for uuid, devices in active.items() if uuid != identifier):
             raise LifecycleError("LAN interface is occupied by another connection")
         if identifier in active:
             self._verify_runtime(config, identifier)
@@ -172,9 +162,7 @@ class ProfileLifecycle:
             if identifier in self._uuids(active=True):
                 self._run(["connection", "down", "uuid", identifier])
                 if identifier in self._uuids(active=True):
-                    raise LifecycleError(
-                        "Activation rollback did not complete"
-                    ) from None
+                    raise LifecycleError("Activation rollback did not complete") from None
             raise
 
     @_serialized

@@ -20,9 +20,7 @@ else:
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run(
-    command: list[str], root: Path, *, capture: bool = False
-) -> subprocess.CompletedProcess:
+def run(command: list[str], root: Path, *, capture: bool = False) -> subprocess.CompletedProcess:
     return subprocess.run(command, cwd=root, capture_output=capture, check=False)
 
 
@@ -67,9 +65,7 @@ def publish(root: Path, report: dict, after: dict[str, str], message: str) -> No
     actual = set(git(root, "diff", "--name-only", "-z", "HEAD").split("\0")) - {""}
     untracked = git(root, "ls-files", "--others", "--exclude-standard", "-z")
     if actual != expected or untracked or git(root, "diff", "--cached", "--name-only"):
-        raise RuntimeError(
-            "Other work appeared during checks; changes were not committed"
-        )
+        raise RuntimeError("Other work appeared during checks; changes were not committed")
     if snapshot(root) != after:
         raise RuntimeError("Files changed after Ruff ran; changes were not committed")
     git(root, "add", "--", *files)
@@ -82,9 +78,7 @@ def main(argv: list[str] | None = None, *, root: Path = ROOT) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checks-only", action="store_true")
     parser.add_argument("--format-only", action="store_true")
-    parser.add_argument(
-        "--fix", action="store_true", help="Apply safe Ruff fixes and formatting"
-    )
+    parser.add_argument("--fix", action="store_true", help="Apply safe Ruff fixes and formatting")
     parser.add_argument(
         "--publish",
         action="store_true",
@@ -109,29 +103,15 @@ def main(argv: list[str] | None = None, *, root: Path = ROOT) -> int:
             if not report["branch"]:
                 raise RuntimeError("Automatic publishing requires a named branch")
             if git(root, "status", "--porcelain", "--untracked-files=all"):
-                raise RuntimeError(
-                    "Commit or stash existing changes before using --publish"
-                )
+                raise RuntimeError("Commit or stash existing changes before using --publish")
             try:
-                report["remote"] = git(
-                    root, "config", "--get", f"branch.{report['branch']}.remote"
-                )
-                report["target"] = git(
-                    root, "config", "--get", f"branch.{report['branch']}.merge"
-                )
+                report["remote"] = git(root, "config", "--get", f"branch.{report['branch']}.remote")
+                report["target"] = git(root, "config", "--get", f"branch.{report['branch']}.merge")
             except RuntimeError as error:
-                raise RuntimeError(
-                    "Configure a branch upstream before using --publish"
-                ) from error
-            if report["remote"] == "." or not report["target"].startswith(
-                "refs/heads/"
-            ):
-                raise RuntimeError(
-                    "Automatic publishing requires a remote branch upstream"
-                )
-        report_path = Path(
-            git(root, "rev-parse", "--git-path", "dev-check-last-run.json")
-        )
+                raise RuntimeError("Configure a branch upstream before using --publish") from error
+            if report["remote"] == "." or not report["target"].startswith("refs/heads/"):
+                raise RuntimeError("Automatic publishing requires a remote branch upstream")
+        report_path = Path(git(root, "rev-parse", "--git-path", "dev-check-last-run.json"))
         if not report_path.is_absolute():
             report_path = root / report_path
         save_report(report_path, report)
@@ -144,9 +124,7 @@ def main(argv: list[str] | None = None, *, root: Path = ROOT) -> int:
         formatting = run([ruff, "format", "--", *paths], root).returncode
         after = snapshot(root)
         report["files"] = sorted(
-            name
-            for name in before.keys() | after.keys()
-            if before.get(name) != after.get(name)
+            name for name in before.keys() | after.keys() if before.get(name) != after.get(name)
         )
         report["status"] = "fixed" if not (lint or formatting) else "fix_failed"
         save_report(report_path, report)
