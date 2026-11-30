@@ -146,8 +146,8 @@ def matches_guard(raw: str, policy: VpnForwardPolicy, owner: UUID) -> bool:
                 continue
             right = comparison.get("right")
             if comparison.get("left") == {"ct": {"key": "state"}} and right in (
-                {"|": [2, 4]},
-                {"|": [4, 2]},
+                {"set": [2, 4]},
+                {"set": [4, 2]},
             ):
                 comparison["right"] = {"set": ["established", "related"]}
                 continue
@@ -157,7 +157,7 @@ def matches_guard(raw: str, policy: VpnForwardPolicy, owner: UUID) -> bool:
                     right["set"] = sorted(members)
 
     # Kernel lists all chains before rules; preserve order within each chain.
-    def inventory(entries: list[tuple[str, dict[str, Any]]]) -> list[tuple[str, dict]]:
+    def inventory(entries: list[tuple[str, dict[str, Any]]]) -> list[tuple[str, dict[str, Any]]]:
         return sorted(
             entries, key=lambda entry: (entry[0], entry[1].get("chain", entry[1].get("name", "")))
         )
