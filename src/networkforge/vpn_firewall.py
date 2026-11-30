@@ -50,7 +50,7 @@ def render_forward_guard(policy: VpnForwardPolicy) -> str:
         "        type filter hook forward priority -10; policy accept;\n"
         f'        iifname "{lan}" oifname != "{tunnel}" drop\n'
         f'        oifname "{lan}" iifname != "{tunnel}" drop\n'
-        f'        oifname "{lan}" ct state != established,related drop\n'
+        f'        oifname "{lan}" ct state != {{ established, related }} drop\n'
         "    }\n"
         f"{dns}}}\n"
     )
