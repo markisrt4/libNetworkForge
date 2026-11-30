@@ -62,7 +62,10 @@ def test_kernel_policy_routes() -> None:
     def run(command: tuple[str, ...]) -> str:
         return subprocess.run(
             ["ip", "netns", "exec", namespace, *command],
-            capture_output=True, text=True, check=True, timeout=15,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=15,
         ).stdout
 
     subprocess.run(["ip", "netns", "add", namespace], check=True, timeout=15)
@@ -97,32 +100,66 @@ def test_kernel_packet_guard(family: str) -> None:
     def run(namespace: str, *args: str, rules: str | None = None) -> str:
         return subprocess.run(
             ["ip", "netns", "exec", namespace, *args],
-            input=rules, capture_output=True, text=True, check=True, timeout=15,
+            input=rules,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=15,
         ).stdout
 
     def ping(address: str, source: str = lan) -> bool:
-        return subprocess.run(
-            ["ip", "netns", "exec", source, "ping", family, "-c", "1", "-W", "1", address],
-            capture_output=True, check=False, timeout=5,
-        ).returncode == 0
+        return (
+            subprocess.run(
+                ["ip", "netns", "exec", source, "ping", family, "-c", "1", "-W", "1", address],
+                capture_output=True,
+                check=False,
+                timeout=5,
+            ).returncode
+            == 0
+        )
 
     try:
         for namespace in (router, lan, wan, vpn):
             subprocess.run(["ip", "netns", "add", namespace], check=True, timeout=15)
             created.append(namespace)
-        for index, (interface, peer, subnet) in enumerate((
-            ("lan0", lan, "192.0.2"),
-            ("wan0", wan, "198.51.100"),
-            ("wg0", vpn, "203.0.113"),
-        ), start=1):
-            run(router, "ip", "link", "add", interface, "type", "veth",
-                "peer", "name", "eth0", "netns", peer)
+        for index, (interface, peer, subnet) in enumerate(
+            (
+                ("lan0", lan, "192.0.2"),
+                ("wan0", wan, "198.51.100"),
+                ("wg0", vpn, "203.0.113"),
+            ),
+            start=1,
+        ):
+            run(
+                router,
+                "ip",
+                "link",
+                "add",
+                interface,
+                "type",
+                "veth",
+                "peer",
+                "name",
+                "eth0",
+                "netns",
+                peer,
+            )
             run(router, "ip", "addr", "add", f"{subnet}.1/24", "dev", interface)
             run(router, "ip", "link", "set", interface, "up")
             run(peer, "ip", "addr", "add", f"{subnet}.2/24", "dev", "eth0")
             run(peer, "ip", "link", "set", "eth0", "up")
             run(peer, "ip", "route", "add", "default", "via", f"{subnet}.1")
-            run(router, "ip", "-6", "addr", "add", f"2001:db8:{index}::1/64", "dev", interface, "nodad")
+            run(
+                router,
+                "ip",
+                "-6",
+                "addr",
+                "add",
+                f"2001:db8:{index}::1/64",
+                "dev",
+                interface,
+                "nodad",
+            )
             run(peer, "ip", "-6", "addr", "add", f"2001:db8:{index}::2/64", "dev", "eth0", "nodad")
             run(peer, "ip", "-6", "route", "add", "default", "via", f"2001:db8:{index}::1")
         run(router, "sysctl", "-w", "net.ipv4.ip_forward=1")
@@ -135,11 +172,18 @@ def test_kernel_packet_guard(family: str) -> None:
         policy = VpnForwardPolicy("lan0", "wg0", protect_dns=True)
         guard = OwnedForwardGuard(
             lambda rules: run(router, "nft", "-f", "-", rules=rules),
-            lambda: run(router, "nft", "--json", "--numeric", "list", "table", "inet", "networkforge_vpn"),
+            lambda: run(
+                router, "nft", "--json", "--numeric", "list", "table", "inet", "networkforge_vpn"
+            ),
         )
         guard.install(policy, uuid4())
         # Observe actual DNS packets after the production hooks.
-        run(router, "nft", "-f", "-", rules="""
+        run(
+            router,
+            "nft",
+            "-f",
+            "-",
+            rules="""
 table inet nf_dns_probe {
     chain input_probe {
         type filter hook input priority -9; policy accept;
@@ -154,7 +198,8 @@ table inet nf_dns_probe {
         oifname "wg0" tcp dport 53 counter
     }
 }
-""")
+""",
+        )
         # A UDP datagram or TCP SYN is sufficient to exercise the firewall.
         probe = (
             "import socket,sys; "

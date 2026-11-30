@@ -39,7 +39,7 @@ def matches_guard(raw: str, policy: VpnForwardPolicy, owner: UUID) -> bool:
             "right": {"set": ["established", "related"]},
         }
     }
-    expected = [
+    expected: list[tuple[str, dict[str, Any]]] = [
         (
             "table",
             {"family": "inet", "name": "networkforge_vpn"},
