@@ -1,0 +1,51 @@
+"""! @brief Internal NetworkManager tunnel operations for the protected coordinator."""
+
+from dataclasses import dataclass
+
+from .profile_lifecycle import LifecycleError, ProfileLifecycle
+from .vpn_config import VpnProfileConfig, VpnProtocol, VpnRole
+
+
+@dataclass(slots=True)
+class ManagedTunnelRuntime:
+    """! @brief Bind a managed WireGuard client to coordinator-owned operations.
+
+    Call only while holding the profile store lifecycle lock.
+    """
+
+    lifecycle: ProfileLifecycle
+    config: VpnProfileConfig
+
+    def _identifier(self) -> str:
+        if self.config.protocol != VpnProtocol.WIREGUARD or self.config.role != VpnRole.CLIENT:
+            raise LifecycleError("Only managed WireGuard clients are supported")
+        return self.lifecycle._verify_owned(self.config)
+
+    def start(self) -> None:
+        """! @brief Activate only the owned UUID on its configured interface."""
+        identifier = self._identifier()
+        active = self.lifecycle._active_devices()
+        if any(
+            self.config.interface in devices
+            for uuid, devices in active.items()
+            if uuid != identifier
+        ):
+            raise LifecycleError("VPN interface is occupied")
+        if identifier not in active:
+            self.lifecycle._run([
+                "connection", "up", "uuid", identifier, "ifname", self.config.interface,
+            ])
+        self.verify()
+
+    def verify(self) -> None:
+        """! @brief Verify managed connection identity and active interface."""
+        identifier = self._identifier()
+        self.lifecycle._verify_runtime(self.config, identifier)
+
+    def stop(self) -> None:
+        """! @brief Stop only the owned UUID and confirm deactivation."""
+        identifier = self._identifier()
+        if identifier in self.lifecycle._uuids(active=True):
+            self.lifecycle._run(["connection", "down", "uuid", identifier])
+        if identifier in self.lifecycle._uuids(active=True):
+            raise LifecycleError("Managed VPN remains active")
