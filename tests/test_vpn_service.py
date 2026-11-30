@@ -4,7 +4,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from networkforge.vpn_service import isolate, run_service
+from networkforge.nft_forward_guard import FirewallError
+from networkforge.vpn_service import initialize, isolate, run_service
 
 
 def test_isolate_stops_hotspot_before_tunnel() -> None:
@@ -26,6 +27,7 @@ def test_service_shutdown_restores_handlers() -> None:
     runtime = MagicMock()
     plan = MagicMock()
     with (
+        patch("networkforge.vpn_service.initialize"),
         patch("networkforge.vpn_service.Event") as event,
         patch("networkforge.vpn_service.signal.signal") as handler,
         patch("networkforge.vpn_service.VpnSupervisor") as supervisor,
@@ -42,3 +44,21 @@ def test_service_shutdown_restores_handlers() -> None:
 def test_invalid_interval() -> None:
     with pytest.raises(ValueError, match="interval"):
         run_service(MagicMock(), MagicMock(), interval=0)
+
+
+def test_fresh_start() -> None:
+    runtime = MagicMock()
+    plan = MagicMock()
+    runtime.coordinator.firewall.verify.side_effect = FirewallError("missing")
+    initialize(runtime, plan)
+    runtime.coordinator.start.assert_called_once_with(plan, runtime.owner)
+    runtime.coordinator.resume.assert_not_called()
+
+
+def test_retained_start() -> None:
+    runtime = MagicMock()
+    plan = MagicMock()
+    initialize(runtime, plan)
+    runtime.coordinator.recover.assert_called_once_with(plan, runtime.owner)
+    runtime.coordinator.resume.assert_called_once_with(plan, runtime.owner)
+    runtime.coordinator.start.assert_not_called()
