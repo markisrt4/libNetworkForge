@@ -28,12 +28,13 @@ def verify_family(
     @param priority Lookup rule priority.
     @param active Whether tunnel routing should be present.
     """
-    terminal = [
-        rule for rule in rules if rule.get("priority") == priority + 1
-    ]
+    terminal = [rule for rule in rules if rule.get("priority") == priority + 1]
     lookup = [rule for rule in rules if rule.get("priority") == priority]
     expected_terminal = {
-        "priority": priority + 1, "src": "all", "iif": lan, "action": "unreachable"
+        "priority": priority + 1,
+        "src": "all",
+        "iif": lan,
+        "action": "unreachable",
     }
     if terminal != [expected_terminal]:
         raise RouteExecutionError("Terminal VPN rejection rule differs")
@@ -41,9 +42,7 @@ def verify_family(
         if lookup or routes:
             raise RouteExecutionError("Inactive VPN has residual routing")
         return
-    expected_lookup = {
-        "priority": priority, "src": "all", "iif": lan, "table": table
-    }
+    expected_lookup = {"priority": priority, "src": "all", "iif": lan, "table": table}
     if len(lookup) != 1:
         raise RouteExecutionError("VPN lookup rule missing or ambiguous")
     normalized = dict(lookup[0])
