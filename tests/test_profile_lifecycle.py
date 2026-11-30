@@ -51,7 +51,7 @@ def test_install_rejects_loaded_uuid():
     store = Mock()
     store.lifecycle_lock.return_value = nullcontext()
     store.path_for.return_value = Path("/example/profile.nmconnection")
-    runner = Mock(side_effect=["", profile_uuid(config), "/other/profile"])
+    runner = Mock(side_effect=["", profile_uuid(config), f"{profile_uuid(config)}:/other/profile"])
     with pytest.raises(LifecycleError, match="already loaded"):
         ProfileLifecycle(store, runner).install(config)
     store.install.assert_not_called()
@@ -65,7 +65,7 @@ def test_loaded_managed_profile_is_idempotent(tmp_path):
     store.lifecycle_lock.return_value = nullcontext()
     store.path_for.return_value = path
     store.install.return_value = path
-    runner = Mock(side_effect=["", profile_uuid(config), str(path)])
+    runner = Mock(side_effect=["", profile_uuid(config), f"{profile_uuid(config)}:{path}"])
     assert ProfileLifecycle(store, runner).install(config) == path
     assert runner.call_count == 3
 
@@ -95,7 +95,7 @@ def test_start_verifies_active_uuid():
     store.path_for.return_value = path
     runner = Mock(
         side_effect=[
-            str(path),
+            f"{identifier}:{path}",
             "",
             "",
             f"{identifier}:{config.lan_wifi.interface}",
@@ -115,7 +115,7 @@ def test_start_failure_deactivates_partial_connection():
     store.lifecycle_lock.return_value = nullcontext()
     path = Path("/example/profile.nmconnection")
     store.path_for.return_value = path
-    runner = Mock(side_effect=[str(path), "", LifecycleError("up failed"), identifier, "", ""])
+    runner = Mock(side_effect=[f"{identifier}:{path}", "", LifecycleError("up failed"), identifier, "", ""])
     with pytest.raises(LifecycleError, match="up failed"):
         ProfileLifecycle(store, runner).start(config)
     runner.assert_any_call(["connection", "down", "uuid", identifier])
@@ -128,7 +128,7 @@ def test_stop_verifies_inactive_uuid():
     store.lifecycle_lock.return_value = nullcontext()
     path = Path("/example/profile.nmconnection")
     store.path_for.return_value = path
-    runner = Mock(side_effect=[str(path), identifier, "", ""])
+    runner = Mock(side_effect=[f"{identifier}:{path}", identifier, "", ""])
     ProfileLifecycle(store, runner).stop(config)
     runner.assert_any_call(["connection", "down", "uuid", identifier])
 
@@ -138,7 +138,7 @@ def test_start_rejects_unmanaged_connection():
     store = Mock()
     store.lifecycle_lock.return_value = nullcontext()
     store.path_for.return_value = Path("/example/profile.nmconnection")
-    runner = Mock(return_value="/other/profile")
+    runner = Mock(return_value=f"{profile_uuid(config)}:/other/profile")
     with pytest.raises(LifecycleError, match="not a managed"):
         ProfileLifecycle(store, runner).start(config)
     assert runner.call_count == 1
@@ -150,7 +150,7 @@ def test_start_rejects_occupied_interface():
     store.lifecycle_lock.return_value = nullcontext()
     path = Path("/example/profile.nmconnection")
     store.path_for.return_value = path
-    runner = Mock(side_effect=[str(path), f"other:{config.lan_wifi.interface}"])
+    runner = Mock(side_effect=[f"{identifier}:{path}", f"other:{config.lan_wifi.interface}"])
     with pytest.raises(LifecycleError, match="occupied"):
         ProfileLifecycle(store, runner).start(config)
     assert runner.call_count == 2
@@ -165,7 +165,7 @@ def test_start_rolls_back_invalid_runtime(wrong_interface):
     path = Path("/example/profile.nmconnection")
     store.path_for.return_value = path
     interface = "wrong0" if wrong_interface else config.lan_wifi.interface
-    responses = [str(path), "", "", f"{identifier}:{interface}"]
+    responses = [f"{identifier}:{path}", "", "", f"{identifier}:{interface}"]
     if not wrong_interface:
         responses.append("192.0.2.1/24")
     runner = Mock(side_effect=[*responses, identifier, "", ""])
@@ -182,7 +182,21 @@ def test_existing_active_profile_is_not_rolled_back():
     path = Path("/example/profile.nmconnection")
     store.path_for.return_value = path
     active = f"{identifier}:{config.lan_wifi.interface}"
-    runner = Mock(side_effect=[str(path), active, active, "192.0.2.1/24"])
+    runner = Mock(side_effect=[f"{identifier}:{path}", active, active, "192.0.2.1/24"])
     with pytest.raises(LifecycleError, match="IPv4"):
         ProfileLifecycle(store, runner).start(config)
     assert runner.call_count == 4
+
+
+def test_filename_inventory_matches_exact_uuid():
+    runner = Mock(return_value="other:/other/file\nmanaged:/run/profile:one\n")
+    lifecycle = ProfileLifecycle(Mock(), runner)
+    assert lifecycle._filenames("managed") == ["/run/profile:one"]
+    runner.assert_called_once_with(
+        ["-t", "--escape", "no", "-f", "UUID,FILENAME", "connection", "show"]
+    )
+
+
+def test_filename_inventory_preserves_duplicates():
+    runner = Mock(return_value="managed:/one\nmanaged:/two\n")
+    assert ProfileLifecycle(Mock(), runner)._filenames("managed") == ["/one", "/two"]
