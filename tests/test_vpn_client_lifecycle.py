@@ -7,7 +7,8 @@ from uuid import UUID
 
 import pytest
 
-from networkforge.nft_forward_guard import OwnedForwardGuard
+from networkforge.nft_forward_guard import FirewallError, OwnedForwardGuard
+from networkforge.profile_lifecycle import LifecycleError
 from networkforge.vpn_client_lifecycle import ClientLifecycle
 from networkforge.vpn_client_plan import ClientPlan
 from networkforge.vpn_client_runtime import ClientRuntime
@@ -118,7 +119,7 @@ def test_status(active: bool, protected: bool) -> None:
     tunnel = Mock()
     tunnel.is_active.return_value = active
     if not protected:
-        events.firewall.verify.side_effect = RuntimeError("injected")
+        events.firewall.verify.side_effect = FirewallError("injected")
     runtime = ClientRuntime(lifecycle, tunnel, OWNER)
     state = VpnState.ACTIVE if active else VpnState.INACTIVE
     assert runtime.status(PLAN) == VpnStatus(state, protected)
@@ -129,5 +130,5 @@ def test_status(active: bool, protected: bool) -> None:
 def test_status_unknown() -> None:
     lifecycle, _ = setup()
     tunnel = Mock()
-    tunnel.is_active.side_effect = RuntimeError("injected")
+    tunnel.is_active.side_effect = LifecycleError("injected")
     assert ClientRuntime(lifecycle, tunnel, OWNER).status(PLAN) == VpnStatus(VpnState.UNKNOWN)
