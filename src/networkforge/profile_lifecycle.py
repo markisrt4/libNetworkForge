@@ -68,7 +68,9 @@ class ProfileLifecycle:
     def install(self, config: RouterConfig | VpnProfileConfig) -> Path:
         """Install and load a profile, leaving activation explicit."""
         identifier = (
-            vpn_profile_uuid(config) if isinstance(config, VpnProfileConfig) else profile_uuid(config)
+            vpn_profile_uuid(config)
+            if isinstance(config, VpnProfileConfig)
+            else profile_uuid(config)
         )
         if identifier in self._uuids(active=True):
             raise LifecycleError("Managed connection is active")
@@ -100,7 +102,9 @@ class ProfileLifecycle:
     def remove(self, config: RouterConfig | VpnProfileConfig) -> bool:
         """Remove an inactive profile and refresh NetworkManager."""
         identifier = (
-            vpn_profile_uuid(config) if isinstance(config, VpnProfileConfig) else profile_uuid(config)
+            vpn_profile_uuid(config)
+            if isinstance(config, VpnProfileConfig)
+            else profile_uuid(config)
         )
         if identifier in self._uuids(active=True):
             raise LifecycleError("Stop the managed connection before removal")
@@ -113,7 +117,9 @@ class ProfileLifecycle:
 
     def _verify_owned(self, config: RouterConfig | VpnProfileConfig) -> str:
         identifier = (
-            vpn_profile_uuid(config) if isinstance(config, VpnProfileConfig) else profile_uuid(config)
+            vpn_profile_uuid(config)
+            if isinstance(config, VpnProfileConfig)
+            else profile_uuid(config)
         )
         path = self.store.path_for(config)
         filenames = self._run(

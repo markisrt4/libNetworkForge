@@ -58,7 +58,9 @@ class ProfileStore:
     def path_for(self, config: RouterConfig | VpnProfileConfig) -> Path:
         """Return the dedicated managed profile path."""
         identifier = (
-            vpn_profile_uuid(config) if isinstance(config, VpnProfileConfig) else profile_uuid(config)
+            vpn_profile_uuid(config)
+            if isinstance(config, VpnProfileConfig)
+            else profile_uuid(config)
         )
         return self.directory / f"networkforge-{identifier}.nmconnection"
 
