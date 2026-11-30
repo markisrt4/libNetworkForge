@@ -214,6 +214,7 @@ def test_encrypted_wireguard_recovery(masquerade: bool, dhcp: bool, tmp_path: Pa
                     stderr=subprocess.STDOUT,
                     text=True,
                 )
+
             def diagnostics() -> str:
                 return "\n".join(
                     f"=== {name} ===\n" + (tmp_path / name).read_text(errors="replace")
