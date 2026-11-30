@@ -148,6 +148,7 @@ def test_start_rejects_unmanaged_connection():
 
 def test_start_rejects_occupied_interface():
     config = RouterConfig.load(CONFIG)
+    identifier = profile_uuid(config)
     store = Mock()
     store.lifecycle_lock.return_value = nullcontext()
     path = Path("/example/profile.nmconnection")
