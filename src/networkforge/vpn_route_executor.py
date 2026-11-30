@@ -150,11 +150,12 @@ class RouteExecutor:
             for command in plan.deactivate:
                 if command[1] != family:
                     continue
-                if command[2] == "rule" and any(
-                    rule.get("priority") == priority for rule in rules
+                if (
+                    command[2] == "rule"
+                    and any(rule.get("priority") == priority for rule in rules)
+                    or command[2] == "route"
+                    and dedicated
                 ):
-                    pending.append(command)
-                elif command[2] == "route" and dedicated:
                     pending.append(command)
         for command in pending:
             self.runner(command)
