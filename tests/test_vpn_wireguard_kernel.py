@@ -24,9 +24,7 @@ pytestmark = pytest.mark.skipif(
 
 
 @pytest.mark.parametrize(("masquerade", "dhcp"), [(False, False), (True, False), (True, True)])
-def test_encrypted_wireguard_recovery(
-    masquerade: bool, dhcp: bool, tmp_path: Path
-) -> None:
+def test_encrypted_wireguard_recovery(masquerade: bool, dhcp: bool, tmp_path: Path) -> None:
     if dhcp and not all(shutil.which(t) for t in ("dnsmasq", "dhclient")):
         pytest.fail("DHCP integration requires dnsmasq and dhclient")
     if os.geteuid() != 0 or not all(shutil.which(t) for t in ("ip", "wg", "nft", "ping")):
@@ -153,8 +151,7 @@ def test_encrypted_wireguard_recovery(
                 "port=0\ninterface=lan0\nbind-interfaces\n"
                 "dhcp-range=192.0.2.10,192.0.2.20,255.255.255.0,1h\n"
                 "dhcp-option=option:router,192.0.2.1\n"
-                f"dhcp-leasefile={tmp_path / 'server.leases'}\n"
-                + render_dhcp_dns(plan),
+                f"dhcp-leasefile={tmp_path / 'server.leases'}\n" + render_dhcp_dns(plan),
                 encoding="utf-8",
             )
             script = tmp_path / "lease.sh"
@@ -170,17 +167,35 @@ def test_encrypted_wireguard_recovery(
             script.chmod(0o700)
             run(lan, "ip", "addr", "flush", "dev", "eth0")
             server = subprocess.Popen(
-                ["ip", "netns", "exec", router, "dnsmasq", "--keep-in-foreground",
-                 f"--conf-file={config}", "--pid-file="],
+                [
+                    "ip",
+                    "netns",
+                    "exec",
+                    router,
+                    "dnsmasq",
+                    "--keep-in-foreground",
+                    f"--conf-file={config}",
+                    "--pid-file=",
+                ],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 text=True,
             )
             run(
-                lan, "dhclient", "-4", "-1", "-v",
-                "-sf", str(script), "-lf", str(tmp_path / "client.leases"),
-                "-pf", str(tmp_path / "client.pid"),
-                "-e", f"LEASE_DNS={tmp_path / 'dns'}", "eth0",
+                lan,
+                "dhclient",
+                "-4",
+                "-1",
+                "-v",
+                "-sf",
+                str(script),
+                "-lf",
+                str(tmp_path / "client.leases"),
+                "-pf",
+                str(tmp_path / "client.pid"),
+                "-e",
+                f"LEASE_DNS={tmp_path / 'dns'}",
+                "eth0",
             )
             assert (tmp_path / "dns").read_text().strip() == "10.77.0.2"
             assert "via 192.0.2.1" in run(lan, "ip", "route", "show", "default")
