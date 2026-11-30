@@ -13,6 +13,7 @@ class VpnForwardPolicy:
     lan_interface: str
     tunnel_interface: str
     protect_dns: bool = False
+    masquerade_ipv4: bool = False
 
     def __post_init__(self) -> None:
         """! @brief Reject unsafe or overlapping interface identifiers."""
@@ -44,6 +45,14 @@ def render_forward_guard(policy: VpnForwardPolicy) -> str:
             f'        oifname != "{tunnel}" tcp dport 53 drop\n'
             "    }\n"
         )
+    nat = ""
+    if policy.masquerade_ipv4:
+        nat = (
+            "    chain vpn_nat {\n"
+            "        type nat hook postrouting priority 90; policy accept;\n"
+            f'        iifname "{lan}" oifname "{tunnel}" meta nfproto ipv4 masquerade\n'
+            "    }\n"
+        )
     return (
         "table inet networkforge_vpn {\n"
         "    chain forward_guard {\n"
@@ -52,5 +61,5 @@ def render_forward_guard(policy: VpnForwardPolicy) -> str:
         f'        oifname "{lan}" iifname != "{tunnel}" drop\n'
         f'        oifname "{lan}" ct state != {{ established, related }} drop\n'
         "    }\n"
-        f"{dns}}}\n"
+        f"{dns}{nat}}}\n"
     )
