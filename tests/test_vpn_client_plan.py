@@ -27,8 +27,10 @@ TUNNEL = WireGuardConfig("unused", (IPv4Interface("10.0.0.2/24"),), (PEER,))
 def test_protected_plan() -> None:
     plan = plan_protected_client(PROFILE, TUNNEL, "wlan0", 1000, 2000)
     assert plan.firewall.protect_dns
+    assert plan.firewall.masquerade_ipv4
     assert len(plan.commands.prepare) == 2
     rules = render_forward_guard(plan.firewall)
+    assert 'iifname "wlan0" oifname "wg0" meta nfproto ipv4 masquerade' in rules
     for protocol in ("udp", "tcp"):
         assert f'iifname "wlan0" {protocol} dport 53 drop' in rules
         assert f'oifname != "wg0" {protocol} dport 53 drop' in rules
