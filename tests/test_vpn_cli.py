@@ -63,7 +63,9 @@ def test_rejects_shared_interfaces(dependencies: MagicMock) -> None:
     from dataclasses import replace
 
     config = dependencies.router
-    dependencies.router = replace(config, wan=replace(config.wan, interface=config.lan_wifi.interface))
+    dependencies.router = replace(
+        config, wan=replace(config.wan, interface=config.lan_wifi.interface)
+    )
     with patch("networkforge.vpn_cli.RouterConfig.load", return_value=dependencies.router):
         assert main(["validate", *ARGS]) == 1
     dependencies.lifecycle.assert_not_called()
