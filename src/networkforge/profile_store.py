@@ -10,6 +10,9 @@ from pathlib import Path
 from .lifecycle_lock import lifecycle_lock
 from .provisioning import ProvisioningError, profile_uuid, read_password, render_hotspot
 from .router_config import RouterConfig
+from .vpn_config import VpnProfileConfig
+from .vpn_provisioning import read_private_config, vpn_profile_uuid
+from .wireguard_keyfile import render_wireguard
 
 DEFAULT_DIRECTORY = Path("/etc/NetworkManager/system-connections")
 MARKER = "# Managed by libNetworkForge\n"
@@ -52,9 +55,12 @@ class ProfileStore:
         self._check_directory()
         return lifecycle_lock(self.directory)
 
-    def path_for(self, config: RouterConfig) -> Path:
+    def path_for(self, config: RouterConfig | VpnProfileConfig) -> Path:
         """Return the dedicated managed profile path."""
-        return self.directory / f"networkforge-{profile_uuid(config)}.nmconnection"
+        identifier = (
+            vpn_profile_uuid(config) if isinstance(config, VpnProfileConfig) else profile_uuid(config)
+        )
+        return self.directory / f"networkforge-{identifier}.nmconnection"
 
     def _check_directory(self) -> None:
         info = self.directory.lstat()
@@ -81,11 +87,14 @@ class ProfileStore:
             raise ProvisioningError("Refusing to modify an unmanaged profile")
         return content
 
-    def install(self, config: RouterConfig) -> Path:
+    def install(self, config: RouterConfig | VpnProfileConfig) -> Path:
         """Write a new profile atomically; reject changes to existing profiles."""
         self._check_directory()
         path = self.path_for(config)
-        content = MARKER + render_hotspot(config, read_password(config.lan_wifi.password_file))
+        if isinstance(config, VpnProfileConfig):
+            content = MARKER + render_wireguard(config, read_private_config(config.config_file))
+        else:
+            content = MARKER + render_hotspot(config, read_password(config.lan_wifi.password_file))
         existing = self._existing(path)
         if existing == content:
             return path
@@ -104,7 +113,7 @@ class ProfileStore:
             temporary.unlink(missing_ok=True)
         return path
 
-    def remove(self, config: RouterConfig) -> bool:
+    def remove(self, config: RouterConfig | VpnProfileConfig) -> bool:
         """Remove an owned keyfile; caller must first ensure it is inactive."""
         self._check_directory()
         path = self.path_for(config)
