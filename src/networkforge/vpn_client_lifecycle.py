@@ -21,11 +21,18 @@ class ClientLifecycle:
     tunnel_stop: Callable[[], None]
     tunnel_verify: Callable[[], None]
 
+    verify_plan: Callable[[ClientPlan], None] | None = None
+
+    def _verify_plan(self, plan: ClientPlan) -> None:
+        if self.verify_plan is not None:
+            self.verify_plan(plan)
+
     def start(self, plan: ClientPlan, owner: UUID) -> None:
         """! @brief Start a fresh protected client; retain guards on failure."""
         if not plan.firewall.protect_dns:
             raise ValueError("Protected activation requires DNS isolation")
         with self.lock():
+            self._verify_plan(plan)
             self.routing.require_unused(plan.table, plan.priority)
             self.firewall.install(plan.firewall, owner)
             self.routing.prepare(plan.commands)
@@ -37,6 +44,7 @@ class ClientLifecycle:
         if not plan.firewall.protect_dns:
             raise ValueError("Protected activation requires DNS isolation")
         with self.lock():
+            self._verify_plan(plan)
             self.firewall.verify(plan.firewall, owner)
             self.routing.verify(plan.firewall, plan.routes, plan.table, plan.priority, active=False)
             self._activate(plan, owner)
@@ -45,6 +53,7 @@ class ClientLifecycle:
         try:
             self.tunnel_start()
             self.tunnel_verify()
+            self._verify_plan(plan)
             self.firewall.verify(plan.firewall, owner)
             self.routing.activate_verified(
                 plan.commands, plan.firewall, plan.routes, plan.table, plan.priority
