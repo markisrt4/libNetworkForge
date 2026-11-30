@@ -1,0 +1,18 @@
+[Unit]
+Description=NetworkForge early VPN forwarding guard
+DefaultDependencies=no
+After=local-fs.target nftables.service
+Before=network-pre.target NetworkManager.service shutdown.target
+Wants=network-pre.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+EnvironmentFile=/etc/networkforge/vpn-service.env
+ExecStart=/opt/networkforge/venv/bin/networkforge-vpn boot-guard --dedicated-host --router-config ${ROUTER_CONFIG} --config ${VPN_CONFIG} --name ${VPN_NAME} --interface ${VPN_INTERFACE} --dns ${VPN_DNS} --table ${VPN_TABLE} --priority ${VPN_PRIORITY}
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+RequiredBy=NetworkManager.service
