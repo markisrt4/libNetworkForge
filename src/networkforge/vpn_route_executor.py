@@ -35,7 +35,9 @@ class RouteExecutor:
             raise ValueError("Invalid routing identifiers")
         for family in ("-4", "-6"):
             try:
-                routes = json.loads(self.runner(("ip", family, "-j", "route", "show", "table", "all")))
+                routes = json.loads(
+                    self.runner(("ip", family, "-j", "route", "show", "table", "all"))
+                )
                 rules = json.loads(self.runner(("ip", family, "-j", "rule", "show")))
             except (ValueError, TypeError) as exc:
                 raise RouteExecutionError("Invalid kernel routing inventory") from exc

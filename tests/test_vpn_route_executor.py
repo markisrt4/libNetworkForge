@@ -33,9 +33,7 @@ def test_unused_identifiers() -> None:
 
 def test_activation_failure_preserves_rejection() -> None:
     calls: list[tuple[str, ...]] = []
-    plan = PolicyRouteCommands(
-        (("reject",),), (("route",), ("lookup",)), (("remove",),)
-    )
+    plan = PolicyRouteCommands((("reject",),), (("route",), ("lookup",)), (("remove",),))
 
     def runner(command: tuple[str, ...]) -> str:
         calls.append(command)
