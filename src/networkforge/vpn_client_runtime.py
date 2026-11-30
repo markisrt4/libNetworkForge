@@ -11,6 +11,7 @@ from .vpn_binding import verify_client_plan
 from .vpn_client_lifecycle import ClientLifecycle
 from .vpn_client_plan import ClientPlan
 from .vpn_config import VpnProfileConfig
+from .vpn_dhcp_runtime import DhcpRuntime
 from .vpn_if import VpnState, VpnStatus
 from .vpn_nm_runtime import ManagedTunnelRuntime
 from .vpn_provisioning import VpnProvisioningError, vpn_profile_uuid
@@ -37,6 +38,8 @@ class ClientRuntime:
                 self.coordinator._verify_plan(plan)
                 if not plan.firewall.protect_dns:
                     return VpnStatus(state)
+                if self.coordinator.dhcp is not None:
+                    self.coordinator.dhcp.store.verify(plan, self.owner)
                 self.coordinator.firewall.verify(plan.firewall, self.owner)
                 self.coordinator.routing.verify(
                     plan.firewall, plan.routes, plan.table, plan.priority, active=active
@@ -57,6 +60,7 @@ def compose_client(
     config: VpnProfileConfig,
     firewall: OwnedForwardGuard,
     routing: RouteExecutor,
+    dhcp: DhcpRuntime | None = None,
 ) -> ClientRuntime:
     """! @brief Bind the coordinator to the existing persistent profile lock."""
     tunnel = ManagedTunnelRuntime(lifecycle, config)
@@ -68,5 +72,6 @@ def compose_client(
         tunnel.stop,
         tunnel.verify,
         lambda plan: verify_client_plan(lifecycle.store, config, plan),
+        dhcp,
     )
     return ClientRuntime(coordinator, tunnel, UUID(vpn_profile_uuid(config)))
