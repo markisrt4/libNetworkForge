@@ -4,11 +4,14 @@ Initial target: Debian or Ubuntu with Python 3.11+, systemd, NetworkManager,
 Ethernet WAN and a USB Wi-Fi adapter supporting AP mode. Run from a trusted
 checkout on the router, not Termux. Keep a wired or local console available.
 
-Install missing dependencies manually after reviewing the package transaction:
+Check dependencies first, then install only missing packages after reviewing the transaction:
 
 ```bash
-sudo apt install python3 python3-venv network-manager iw iproute2 usbutils
+bash deploy/install-dependencies.sh --check
+sudo bash deploy/install-dependencies.sh --install
 ```
+
+The check is read-only. Installation skips apt entirely when all tools are present.
 
 Installing NetworkManager on an existing system may change network management.
 Do not proceed remotely without a recovery path. Firmware availability depends
