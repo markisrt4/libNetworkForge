@@ -41,10 +41,10 @@ def observed() -> str:
                     "table": {
                         "family": "inet",
                         "name": "networkforge_vpn",
-                        "comment": f"networkforge:{OWNER}",
                         "handle": 1,
                     }
                 },
+                {"chain": {**common, "name": f"owner_{OWNER.hex}"}},
                 {
                     "chain": {
                         **common,
@@ -69,14 +69,14 @@ def test_install_verifies() -> None:
     guard = OwnedForwardGuard(calls.append, observed)
     guard.install(POLICY, OWNER)
     assert len(calls) == 1
-    assert f"networkforge:{OWNER}" in calls[0]
+    assert f"owner_{OWNER.hex}" in calls[0]
 
 
 @pytest.mark.parametrize(
     "actual",
     [
         "",
-        observed().replace(str(OWNER), str(UUID(int=2))),
+        observed().replace(OWNER.hex, UUID(int=2).hex),
         observed().replace("drop", "accept", 1),
         observed().replace("-10", "10"),
         observed().replace("wg0", "eth0"),
@@ -100,3 +100,15 @@ def test_read_failure_retains_guard() -> None:
     with pytest.raises(FirewallError):
         OwnedForwardGuard(calls.append, read).install(POLICY, OWNER)
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize("bits", [[2, 4], [4, 2]])
+def test_numeric_state(bits: list[int]) -> None:
+    raw = observed().replace('{"set": ["related", "established"]}', json.dumps({"|": bits}))
+    OwnedForwardGuard(reader=lambda: raw).verify(POLICY, OWNER)
+
+
+def test_wrong_numeric_state() -> None:
+    raw = observed().replace('{"set": ["related", "established"]}', '{"|": [2, 8]}')
+    with pytest.raises(FirewallError):
+        OwnedForwardGuard(reader=lambda: raw).verify(POLICY, OWNER)
