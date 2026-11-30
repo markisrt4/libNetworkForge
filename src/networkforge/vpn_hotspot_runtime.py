@@ -29,9 +29,7 @@ class ManagedHotspotRuntime:
         if any(interface in devices for uuid, devices in active.items() if uuid != identifier):
             raise LifecycleError("Hotspot interface is occupied")
         if identifier not in active:
-            self.lifecycle._run(
-                ["connection", "up", "uuid", identifier, "ifname", interface]
-            )
+            self.lifecycle._run(["connection", "up", "uuid", identifier, "ifname", interface])
         self.lifecycle._verify_runtime(self.config, identifier)
 
     def stop(self) -> None:
