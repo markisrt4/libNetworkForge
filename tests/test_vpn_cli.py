@@ -32,6 +32,7 @@ def dependencies() -> Iterator[MagicMock]:
         patch("networkforge.vpn_cli.render_dhcp_dns"),
         patch("networkforge.vpn_cli.ProfileLifecycle") as lifecycle,
         patch("networkforge.vpn_cli.compose_client") as compose,
+        patch("networkforge.vpn_cli.service_lock"),
         patch("networkforge.vpn_cli.os.geteuid", return_value=0),
     ):
         config = RouterConfig.load(Path(__file__).resolve().parents[1] / "config/renegade.toml")
