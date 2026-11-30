@@ -16,7 +16,9 @@ def test_profile_defaults() -> None:
     )
     assert profile.kill_switch
     assert profile.dns_servers == ()
-    assert replace(profile, protocol=VpnProtocol.OPENVPN, role=VpnRole.SERVER).role == VpnRole.SERVER
+    assert (
+        replace(profile, protocol=VpnProtocol.OPENVPN, role=VpnRole.SERVER).role == VpnRole.SERVER
+    )
 
 
 @pytest.mark.parametrize("interface", ["", "../wg0", "wg 0", "a" * 16])
@@ -35,7 +37,11 @@ def test_relative_path_rejected() -> None:
 def test_dual_stack_dns() -> None:
     servers = (IPv4Address("192.0.2.1"), IPv6Address("2001:db8::1"))
     profile = VpnProfileConfig(
-        "travel", "wg0", VpnProtocol.WIREGUARD, VpnRole.CLIENT, Path("/etc/vpn/a"),
+        "travel",
+        "wg0",
+        VpnProtocol.WIREGUARD,
+        VpnRole.CLIENT,
+        Path("/etc/vpn/a"),
         dns_servers=servers,
     )
     assert profile.dns_servers == servers
