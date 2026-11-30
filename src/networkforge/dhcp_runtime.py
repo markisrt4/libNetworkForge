@@ -8,17 +8,17 @@ from uuid import UUID
 from .dhcp_config import DhcpConfigError
 
 ConfigT = TypeVar("ConfigT")
-ConfigContra = TypeVar("ConfigContra", contravariant=True)
+ConfigT_contra = TypeVar("ConfigT_contra", contravariant=True)
 
 
-class DhcpStoreIf(Protocol[ConfigContra]):
+class DhcpStoreIf(Protocol[ConfigT_contra]):
     """! @brief Storage contract for DHCP configuration."""
 
-    def install(self, plan: ConfigContra, owner: UUID) -> object:
+    def install(self, plan: ConfigT_contra, owner: UUID) -> object:
         """! @brief Install owned configuration."""
         ...
 
-    def verify(self, plan: ConfigContra, owner: UUID) -> None:
+    def verify(self, plan: ConfigT_contra, owner: UUID) -> None:
         """! @brief Verify owned configuration."""
         ...
 
