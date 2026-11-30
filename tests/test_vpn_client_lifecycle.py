@@ -139,21 +139,21 @@ def test_recover_inactive_routes() -> None:
     lifecycle.recover(PLAN, OWNER)
     events.routing.deactivate.assert_not_called()
     events.stop.assert_called_once_with()
-    assert events.routing.verify.call_count == 2
+    assert events.routing.verify.call_count == 1
+    events.routing.reconcile.assert_called_once()
     assert events.firewall.verify.call_count == 2
 
 
 def test_recover_active_routes() -> None:
     lifecycle, events = setup()
-    events.routing.verify.side_effect = [RouteExecutionError("active"), None, None]
     lifecycle.recover(PLAN, OWNER)
-    events.routing.deactivate.assert_called_once_with(PLAN.commands)
+    events.routing.reconcile.assert_called_once()
     events.stop.assert_called_once_with()
 
 
 def test_recover_unknown_routes_retains_rules() -> None:
     lifecycle, events = setup()
-    events.routing.verify.side_effect = RouteExecutionError("unknown")
+    events.routing.reconcile.side_effect = RouteExecutionError("unknown")
     with pytest.raises(RouteExecutionError, match="unknown"):
         lifecycle.recover(PLAN, OWNER)
     events.routing.deactivate.assert_not_called()
@@ -172,8 +172,7 @@ def test_recover_unknown_firewall_retains_rules() -> None:
 
 def test_recover_failed_deactivation_stops_tunnel() -> None:
     lifecycle, events = setup()
-    events.routing.verify.side_effect = [RouteExecutionError("active"), None]
-    events.routing.deactivate.side_effect = RouteExecutionError("delete failed")
+    events.routing.reconcile.side_effect = RouteExecutionError("delete failed")
     with pytest.raises(RouteExecutionError, match="delete failed"):
         lifecycle.recover(PLAN, OWNER)
     events.stop.assert_called_once_with()
