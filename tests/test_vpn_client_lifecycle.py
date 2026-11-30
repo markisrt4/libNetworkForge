@@ -202,3 +202,34 @@ def test_binding_drift_after_tunnel_start() -> None:
         lifecycle.start(PLAN, OWNER)
     events.routing.activate_verified.assert_not_called()
     events.stop.assert_called_once_with()
+
+
+def test_dhcp_activation_follows_verified_routing() -> None:
+    lifecycle, events = setup()
+    lifecycle.dhcp = events.dhcp
+    lifecycle.start(PLAN, OWNER)
+    names = [item[0] for item in events.mock_calls]
+    assert names.index("firewall.install") < names.index("dhcp.prepare")
+    assert names.index("dhcp.prepare") < names.index("start")
+    assert names.index("routing.activate_verified") < names.index("dhcp.activate")
+
+
+def test_dhcp_activation_failure_rolls_back_routes() -> None:
+    lifecycle, events = setup()
+    lifecycle.dhcp = events.dhcp
+    events.dhcp.activate.side_effect = RuntimeError("hotspot failed")
+    with pytest.raises(RuntimeError, match="hotspot failed"):
+        lifecycle.start(PLAN, OWNER)
+    events.dhcp.stop.assert_called_once_with()
+    events.routing.deactivate.assert_called_once_with(PLAN.commands)
+    events.stop.assert_called_once_with()
+
+
+def test_dhcp_rollback_failure_still_stops_tunnel() -> None:
+    lifecycle, events = setup()
+    lifecycle.dhcp = events.dhcp
+    events.dhcp.activate.side_effect = RuntimeError("hotspot failed")
+    events.routing.deactivate.side_effect = RouteExecutionError("rollback failed")
+    with pytest.raises(RouteExecutionError, match="rollback failed"):
+        lifecycle.start(PLAN, OWNER)
+    events.stop.assert_called_once_with()
