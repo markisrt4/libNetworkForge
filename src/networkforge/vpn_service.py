@@ -39,8 +39,22 @@ def isolate(runtime: ClientRuntime) -> None:
             coordinator.tunnel_stop()
 
 
+def initialize(runtime: ClientRuntime, plan: ClientPlan) -> None:
+    """! @brief Start fresh or recover an already verified owned guard."""
+    coordinator = runtime.coordinator
+    isolate(runtime)
+    try:
+        coordinator.firewall.verify(plan.firewall, runtime.owner)
+    except FirewallError:
+        # Exclusive creation refuses foreign or modified tables.
+        coordinator.start(plan, runtime.owner)
+    else:
+        coordinator.recover(plan, runtime.owner)
+        coordinator.resume(plan, runtime.owner)
+
+
 def run_service(runtime: ClientRuntime, plan: ClientPlan, interval: float = 5.0) -> None:
-    """! @brief Supervise an already initialized protected client."""
+    """! @brief Initialize and supervise a protected client."""
     if interval <= 0:
         raise ValueError("Polling interval must be positive")
     stopped = Event()
@@ -58,6 +72,7 @@ def run_service(runtime: ClientRuntime, plan: ClientPlan, interval: float = 5.0)
     previous_term = signal.signal(signal.SIGTERM, request_stop)
     previous_int = signal.signal(signal.SIGINT, request_stop)
     try:
+        initialize(runtime, plan)
         while not stopped.is_set():
             try:
                 supervisor.tick(time.monotonic())
