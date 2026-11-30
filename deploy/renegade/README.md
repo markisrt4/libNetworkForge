@@ -48,6 +48,11 @@ sudo systemctl disable --now networkforge-router
 sudo /opt/networkforge/venv/bin/networkforge-provision --config /etc/networkforge/router.toml remove
 ```
 
+Both deployment installers require systemd-analyze and verify the installed
+service definitions against the actual deployment executable before their final
+daemon reload. Verification failures stop the installer; installed files remain
+for inspection. Neither installer enables or starts services.
+
 The installer does not enable NetworkManager, activate the hotspot or change
 the WAN configuration. The oneshot service represents explicit activation,
 not continuous health monitoring. Hardware and distribution compatibility
