@@ -1,0 +1,65 @@
+"""! @brief Verify observed VPN policy routing state."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from .vpn_route_executor import RouteExecutionError
+
+
+def verify_family(
+    rules: Sequence[Mapping[str, Any]],
+    routes: Sequence[Mapping[str, Any]],
+    *,
+    lan: str,
+    tunnel: str,
+    table: int,
+    priority: int,
+    active: bool,
+) -> None:
+    """! @brief Require exact dedicated rules and routes for one address family.
+
+    @param rules Observed kernel rules using numeric table identifiers.
+    @param routes Observed routes in the dedicated table.
+    @param lan Incoming LAN interface.
+    @param tunnel VPN interface.
+    @param table Dedicated table identifier.
+    @param priority Lookup rule priority.
+    @param active Whether tunnel routing should be present.
+    """
+    terminal = [
+        rule for rule in rules if rule.get("priority") == priority + 1
+    ]
+    lookup = [rule for rule in rules if rule.get("priority") == priority]
+    expected_terminal = {
+        "priority": priority + 1, "src": "all", "iif": lan, "action": "unreachable"
+    }
+    if terminal != [expected_terminal]:
+        raise RouteExecutionError("Terminal VPN rejection rule differs")
+    if not active:
+        if lookup or routes:
+            raise RouteExecutionError("Inactive VPN has residual routing")
+        return
+    expected_lookup = {
+        "priority": priority, "src": "all", "iif": lan, "table": table
+    }
+    if len(lookup) != 1:
+        raise RouteExecutionError("VPN lookup rule missing or ambiguous")
+    normalized = dict(lookup[0])
+    if str(normalized.get("table")) == str(table):
+        normalized["table"] = table
+    if normalized != expected_lookup:
+        raise RouteExecutionError("VPN lookup rule differs")
+    if len(routes) != 1:
+        raise RouteExecutionError("VPN table must contain exactly one route")
+    route = routes[0]
+    if (
+        route.get("dst") != "default"
+        or route.get("dev") != tunnel
+        or route.get("type", "unicast") != "unicast"
+        or set(route) - {"dst", "dev", "type", "table", "protocol", "scope", "flags", "metric"}
+        or route.get("flags", [])
+        or str(route.get("table", table)) != str(table)
+    ):
+        raise RouteExecutionError("VPN default route differs")
