@@ -2,6 +2,7 @@
 
 import subprocess
 from collections.abc import Callable
+from dataclasses import replace
 from functools import wraps
 from pathlib import Path
 from typing import Concatenate, ParamSpec, TypeVar
@@ -171,6 +172,9 @@ class ProfileLifecycle:
             raise LifecycleError("VPN activation requires verified routing and firewall policy")
         if config.vpn.enabled or config.vpn.kill_switch:
             raise LifecycleError("Protected hotspot requires VPN coordinator activation")
+        protected = replace(config, vpn=replace(config.vpn, enabled=True, kill_switch=True))
+        if self.store.path_for(protected).exists():
+            raise LifecycleError("Protected hotspot installed; ordinary activation refused")
         interface = config.lan_wifi.interface
         if any(interface in devices for uuid, devices in active.items() if uuid != identifier):
             raise LifecycleError("LAN interface is occupied by another connection")
