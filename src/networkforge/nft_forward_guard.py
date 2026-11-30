@@ -6,31 +6,10 @@ import subprocess
 from collections.abc import Callable
 from uuid import UUID
 
+from .nft_backend import FirewallError as FirewallError
+from .nft_backend import run_nft as run_nft
 from .nft_guard_verify import matches_guard
 from .vpn_firewall import VpnForwardPolicy, render_forward_guard
-
-
-class FirewallError(RuntimeError):
-    """! @brief Firewall operation could not be completed safely."""
-
-
-def run_nft(rules: str) -> None:
-    """! @brief Submit a single atomic nftables transaction.
-    @param rules Ruleset to submit through standard input.
-    """
-    try:
-        result = subprocess.run(
-            ["nft", "-f", "-"],
-            input=rules,
-            capture_output=True,
-            text=True,
-            timeout=15,
-            check=False,
-        )
-    except (OSError, subprocess.SubprocessError):
-        raise FirewallError("Cannot execute nftables") from None
-    if result.returncode:
-        raise FirewallError("nftables transaction failed")
 
 
 class NftForwardGuard:
