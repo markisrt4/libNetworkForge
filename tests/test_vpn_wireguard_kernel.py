@@ -158,63 +158,74 @@ def test_encrypted_wireguard_recovery(masquerade: bool, dhcp: bool, tmp_path: Pa
             )
             script = tmp_path / "lease.sh"
             script.write_text(
-                "#!/bin/sh\nset -eu\n"
+                "#!/bin/sh\nset -eux\n"
                 'case "$reason" in BOUND|RENEW|REBIND|REBOOT)\n'
                 'ip addr replace "$new_ip_address/24" dev "$interface"\n'
                 'ip route replace default via "$new_routers" dev "$interface"\n'
-                'printf "%s\\n" "$new_domain_name_servers" > "$LEASE_DNS"\n'
+                f'printf "%s\\n" "$new_domain_name_servers" > "{tmp_path / "dns.tmp"}"\n'
+                f'mv "{tmp_path / "dns.tmp"}" "{tmp_path / "dns"}"\n'
                 ";; esac\n",
                 encoding="utf-8",
             )
             script.chmod(0o700)
             run(lan, "ip", "addr", "flush", "dev", "eth0")
-            server = subprocess.Popen(
-                [
-                    "ip",
-                    "netns",
-                    "exec",
-                    router,
-                    "dnsmasq",
-                    "--keep-in-foreground",
-                    f"--conf-file={config}",
-                    "--pid-file=",
-                    "--user=root",
-                ],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                text=True,
-            )
-            client = subprocess.Popen(
-                [
-                    "ip",
-                    "netns",
-                    "exec",
-                    lan,
-                    "dhclient",
-                    "-d",
-                    "-4",
-                    "-1",
-                    "-v",
-                    "-sf",
-                    str(script),
-                    "-lf",
-                    str(tmp_path / "client.leases"),
-                    "-pf",
-                    str(tmp_path / "client.pid"),
-                    "-e",
-                    f"LEASE_DNS={tmp_path / 'dns'}",
-                    "eth0",
-                ],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                text=True,
-            )
+            with (
+                (tmp_path / "server.log").open("w") as server_log,
+                (tmp_path / "client.log").open("w") as client_log,
+            ):
+                server = subprocess.Popen(
+                    [
+                        "ip",
+                        "netns",
+                        "exec",
+                        router,
+                        "dnsmasq",
+                        "--keep-in-foreground",
+                        f"--conf-file={config}",
+                        "--pid-file=",
+                        "--user=root",
+                        "--log-dhcp",
+                        "--log-facility=-",
+                    ],
+                    stdout=server_log,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                )
+                client = subprocess.Popen(
+                    [
+                        "ip",
+                        "netns",
+                        "exec",
+                        lan,
+                        "dhclient",
+                        "-d",
+                        "-4",
+                        "-1",
+                        "-v",
+                        "-sf",
+                        str(script),
+                        "-lf",
+                        str(tmp_path / "client.leases"),
+                        "-pf",
+                        str(tmp_path / "client.pid"),
+                        "eth0",
+                    ],
+                    stdout=client_log,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                )
+            def diagnostics() -> str:
+                return "\n".join(
+                    f"=== {name} ===\n" + (tmp_path / name).read_text(errors="replace")
+                    for name in ("server.log", "client.log")
+                )
+
             deadline = time.monotonic() + 30
             while not (tmp_path / "dns").exists():
                 if server.poll() is not None or client.poll() is not None:
-                    pytest.fail("DHCP server or client exited before lease acquisition")
+                    pytest.fail("DHCP process exited before lease acquisition\n" + diagnostics())
                 if time.monotonic() >= deadline:
-                    pytest.fail("DHCP lease acquisition timed out")
+                    pytest.fail("DHCP lease acquisition timed out\n" + diagnostics())
                 time.sleep(0.1)
             assert (tmp_path / "dns").read_text().strip() == "10.77.0.2"
             assert "via 192.0.2.1" in run(lan, "ip", "route", "show", "default")
