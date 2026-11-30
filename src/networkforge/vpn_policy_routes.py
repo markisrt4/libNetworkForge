@@ -6,7 +6,6 @@ from .routing_plan import PolicyRouteCommands, plan_isolated_routes
 from .vpn_firewall import VpnForwardPolicy
 from .vpn_routes import VpnRoutePlan
 
-
 __all__ = ["PolicyRouteCommands", "plan_policy_routes"]
 
 

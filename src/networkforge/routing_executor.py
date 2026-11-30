@@ -3,15 +3,14 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from ipaddress import IPv4Network, IPv6Network
+from typing import Protocol
 
 from .routing_backend import RouteExecutionError, run_ip
 from .routing_plan import PolicyRouteCommands
 from .routing_verify import verify_family
-from typing import Protocol
-from collections.abc import Iterable
-from ipaddress import IPv4Network, IPv6Network
 
 
 class ForwardInterfaces(Protocol):
