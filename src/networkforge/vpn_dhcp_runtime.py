@@ -1,41 +1,33 @@
-"""! @brief Coordinate DHCP configuration with managed hotspot activation."""
+"""! @brief VPN compatibility adapter for common DHCP lifecycle."""
 
-from collections.abc import Callable
-from dataclasses import dataclass
 from uuid import UUID
 
+from .dhcp_config import DhcpConfigError
+from .dhcp_runtime import DhcpRuntime as CommonDhcpRuntime
 from .vpn_client_plan import ClientPlan
-from .vpn_dhcp_store import DhcpDnsStore
 from .vpn_provisioning import VpnProvisioningError
 
 
-@dataclass(slots=True)
-class DhcpRuntime:
-    """! @brief Stage DHCP only while the managed hotspot is inactive."""
-
-    store: DhcpDnsStore
-    is_active: Callable[[], bool]
-    start_hotspot: Callable[[], None]
-    stop_hotspot: Callable[[], None]
+class DhcpRuntime(CommonDhcpRuntime[ClientPlan]):
+    """! @brief Translate common DHCP failures into VPN lifecycle failures."""
 
     def prepare(self, plan: ClientPlan, owner: UUID) -> None:
-        """! @brief Install and verify DNS configuration before hotspot startup."""
-        if self.is_active():
-            raise VpnProvisioningError("Stop hotspot before staging VPN DHCP")
-        self.store.install(plan, owner)
-        self.store.verify(plan, owner)
+        """! @brief Prepare protected DHCP configuration."""
+        try:
+            super().prepare(plan, owner)
+        except DhcpConfigError as exc:
+            raise VpnProvisioningError(str(exc)) from exc
 
     def activate(self, plan: ClientPlan, owner: UUID) -> None:
-        """! @brief Start hotspot after caller establishes forwarding protection."""
-        self.store.verify(plan, owner)
-        if not self.is_active():
-            self.start_hotspot()
-        if not self.is_active():
-            raise VpnProvisioningError("Managed hotspot did not activate")
-        self.store.verify(plan, owner)
+        """! @brief Activate protected DHCP configuration."""
+        try:
+            super().activate(plan, owner)
+        except DhcpConfigError as exc:
+            raise VpnProvisioningError(str(exc)) from exc
 
     def stop(self) -> None:
-        """! @brief Stop hotspot without removing DHCP configuration."""
-        self.stop_hotspot()
-        if self.is_active():
-            raise VpnProvisioningError("Managed hotspot remains active")
+        """! @brief Stop protected DHCP service."""
+        try:
+            super().stop()
+        except DhcpConfigError as exc:
+            raise VpnProvisioningError(str(exc)) from exc
