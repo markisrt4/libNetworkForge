@@ -47,8 +47,8 @@ def test_activation_blocked(tmp_path: Path, profile: VpnProfileConfig) -> None:
 
     def run(arguments: list[str]) -> str:
         calls.append(arguments)
-        if "FILENAME" in arguments:
-            return str(path)
+        if "UUID,FILENAME" in arguments:
+            return f"{vpn_profile_uuid(profile)}:{path}"
         return ""
 
     with pytest.raises(LifecycleError, match="verified routing"):
