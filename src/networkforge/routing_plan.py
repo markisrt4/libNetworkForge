@@ -1,5 +1,6 @@
 """! @brief Common fail-closed interface policy routing command planning."""
 
+from collections.abc import Set
 from dataclasses import dataclass
 
 from .firewall_rules import validate_interface
@@ -17,7 +18,7 @@ class PolicyRouteCommands:
 def plan_isolated_routes(
     ingress: str,
     egress: str,
-    families: set[int],
+    families: Set[int],
     table: int,
     priority: int,
 ) -> PolicyRouteCommands:
