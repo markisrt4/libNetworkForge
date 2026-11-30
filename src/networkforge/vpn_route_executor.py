@@ -6,11 +6,13 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from .routing_backend import RouteExecutionError as RouteExecutionError
-from .routing_backend import run_ip as run_ip
+from .routing_backend import RouteExecutionError, run_ip
 from .vpn_firewall import VpnForwardPolicy
 from .vpn_policy_routes import PolicyRouteCommands
 from .vpn_routes import VpnRoutePlan
+
+
+__all__ = ["RouteExecutionError", "RouteExecutor", "run_ip"]
 
 
 @dataclass(slots=True)
