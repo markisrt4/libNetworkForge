@@ -15,7 +15,7 @@ from networkforge.vpn_client_runtime import ClientRuntime
 from networkforge.vpn_firewall import VpnForwardPolicy
 from networkforge.vpn_if import VpnState, VpnStatus
 from networkforge.vpn_policy_routes import plan_policy_routes
-from networkforge.vpn_route_executor import RouteExecutor
+from networkforge.vpn_route_executor import RouteExecutionError, RouteExecutor
 from networkforge.vpn_routes import VpnRoutePlan
 
 OWNER = UUID(int=1)
@@ -132,3 +132,55 @@ def test_status_unknown() -> None:
     tunnel = Mock()
     tunnel.is_active.side_effect = LifecycleError("injected")
     assert ClientRuntime(lifecycle, tunnel, OWNER).status(PLAN) == VpnStatus(VpnState.UNKNOWN)
+
+
+def test_recover_inactive_routes() -> None:
+    lifecycle, events = setup()
+    lifecycle.recover(PLAN, OWNER)
+    events.routing.deactivate.assert_not_called()
+    events.stop.assert_called_once_with()
+    assert events.routing.verify.call_count == 2
+    assert events.firewall.verify.call_count == 2
+
+
+def test_recover_active_routes() -> None:
+    lifecycle, events = setup()
+    events.routing.verify.side_effect = [RouteExecutionError("active"), None, None]
+    lifecycle.recover(PLAN, OWNER)
+    events.routing.deactivate.assert_called_once_with(PLAN.commands)
+    events.stop.assert_called_once_with()
+
+
+def test_recover_unknown_routes_retains_rules() -> None:
+    lifecycle, events = setup()
+    events.routing.verify.side_effect = RouteExecutionError("unknown")
+    with pytest.raises(RouteExecutionError, match="unknown"):
+        lifecycle.recover(PLAN, OWNER)
+    events.routing.deactivate.assert_not_called()
+    events.stop.assert_called_once_with()
+
+
+def test_recover_unknown_firewall_retains_rules() -> None:
+    lifecycle, events = setup()
+    events.firewall.verify.side_effect = FirewallError("unknown")
+    with pytest.raises(FirewallError, match="unknown"):
+        lifecycle.recover(PLAN, OWNER)
+    events.routing.verify.assert_not_called()
+    events.routing.deactivate.assert_not_called()
+    events.stop.assert_called_once_with()
+
+
+def test_recover_failed_deactivation_stops_tunnel() -> None:
+    lifecycle, events = setup()
+    events.routing.verify.side_effect = [RouteExecutionError("active"), None]
+    events.routing.deactivate.side_effect = RouteExecutionError("delete failed")
+    with pytest.raises(RouteExecutionError, match="delete failed"):
+        lifecycle.recover(PLAN, OWNER)
+    events.stop.assert_called_once_with()
+
+
+def test_recover_failed_shutdown_is_not_success() -> None:
+    lifecycle, events = setup()
+    events.stop.side_effect = LifecycleError("still active")
+    with pytest.raises(LifecycleError, match="still active"):
+        lifecycle.recover(PLAN, OWNER)
