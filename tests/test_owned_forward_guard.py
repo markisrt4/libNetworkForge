@@ -113,3 +113,27 @@ def test_wrong_numeric_state(expression: dict[str, list[int]]) -> None:
     raw = observed().replace('{"set": ["related", "established"]}', json.dumps(expression))
     with pytest.raises(FirewallError):
         OwnedForwardGuard(reader=lambda: raw).verify(POLICY, OWNER)
+
+
+def test_ipv4_nat_requires_exact_interfaces() -> None:
+    policy = VpnForwardPolicy("wlan0", "wg0", masquerade_ipv4=True)
+    document = json.loads(observed())
+    common = {"family": "inet", "table": "networkforge_vpn"}
+    document["nftables"].extend(
+        [
+            {"chain": {**common, "name": "vpn_nat", "type": "nat",
+                       "hook": "postrouting", "prio": 90, "policy": "accept"}},
+            {"rule": {**common, "chain": "vpn_nat", "expr": [
+                {"match": {"left": {"meta": {"key": key}}, "op": "==", "right": value}}
+                for key, value in (("iifname", "wlan0"), ("oifname", "wg0"), ("nfproto", "ipv4"))
+            ] + [{"masquerade": None}]}},
+        ]
+    )
+    raw = json.dumps(document)
+    calls: list[str] = []
+    OwnedForwardGuard(calls.append, lambda: raw).install(policy, OWNER)
+    assert 'iifname "wlan0" oifname "wg0" meta nfproto ipv4 masquerade' in calls[0]
+    with pytest.raises(FirewallError):
+        OwnedForwardGuard(reader=observed).verify(policy, OWNER)
+    with pytest.raises(FirewallError):
+        OwnedForwardGuard(reader=lambda: raw.replace('"wg0"', '"eth0"')).verify(policy, OWNER)
