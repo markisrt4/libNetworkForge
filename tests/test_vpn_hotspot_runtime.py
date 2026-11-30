@@ -1,5 +1,6 @@
 """! @brief Exercise managed hotspot operations without NetworkManager."""
 
+from typing import cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -26,33 +27,33 @@ def test_inactive(runtime: ManagedHotspotRuntime) -> None:
 
 def test_start(runtime: ManagedHotspotRuntime) -> None:
     runtime.start()
-    runtime.lifecycle._run.assert_called_once_with(
+    cast(MagicMock, runtime.lifecycle)._run.assert_called_once_with(
         ["connection", "up", "uuid", "owned", "ifname", "wlan0"]
     )
-    runtime.lifecycle._verify_runtime.assert_called_once_with(runtime.config, "owned")
+    cast(MagicMock, runtime.lifecycle)._verify_runtime.assert_called_once_with(runtime.config, "owned")
 
 
 def test_foreign_interface(runtime: ManagedHotspotRuntime) -> None:
-    runtime.lifecycle._active_devices.return_value = {"foreign": {"wlan0"}}
+    cast(MagicMock, runtime.lifecycle)._active_devices.return_value = {"foreign": {"wlan0"}}
     with pytest.raises(LifecycleError, match="occupied"):
         runtime.start()
-    runtime.lifecycle._run.assert_not_called()
+    cast(MagicMock, runtime.lifecycle)._run.assert_not_called()
 
 
 def test_stop(runtime: ManagedHotspotRuntime) -> None:
-    runtime.lifecycle._uuids.side_effect = [{"owned"}, set()]
+    cast(MagicMock, runtime.lifecycle)._uuids.side_effect = [{"owned"}, set()]
     runtime.stop()
-    runtime.lifecycle._run.assert_called_once_with(["connection", "down", "uuid", "owned"])
+    cast(MagicMock, runtime.lifecycle)._run.assert_called_once_with(["connection", "down", "uuid", "owned"])
 
 
 def test_stop_failure(runtime: ManagedHotspotRuntime) -> None:
-    runtime.lifecycle._uuids.return_value = {"owned"}
+    cast(MagicMock, runtime.lifecycle)._uuids.return_value = {"owned"}
     with pytest.raises(LifecycleError, match="remains active"):
         runtime.stop()
 
 
 def test_unowned(runtime: ManagedHotspotRuntime) -> None:
-    runtime.lifecycle._verify_owned.side_effect = LifecycleError("unowned")
+    cast(MagicMock, runtime.lifecycle)._verify_owned.side_effect = LifecycleError("unowned")
     with pytest.raises(LifecycleError, match="unowned"):
         runtime.start()
-    runtime.lifecycle._run.assert_not_called()
+    cast(MagicMock, runtime.lifecycle)._run.assert_not_called()
