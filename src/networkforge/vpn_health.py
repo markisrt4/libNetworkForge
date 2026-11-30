@@ -38,7 +38,10 @@ def inspect_handshake(interface: str, max_age: int = 180) -> HandshakeHealth:
     try:
         result = subprocess.run(
             ["wg", "show", interface, "latest-handshakes"],
-            capture_output=True, text=True, timeout=5, check=True,
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=True,
         )
     except (OSError, subprocess.SubprocessError):
         return HandshakeHealth(None, False)
