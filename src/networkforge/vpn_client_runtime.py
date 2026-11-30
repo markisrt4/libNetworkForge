@@ -7,12 +7,13 @@ from uuid import UUID
 from .nft_forward_guard import FirewallError, OwnedForwardGuard
 from .profile_lifecycle import LifecycleError, ProfileLifecycle
 from .provisioning import ProvisioningError
+from .vpn_binding import verify_client_plan
 from .vpn_client_lifecycle import ClientLifecycle
 from .vpn_client_plan import ClientPlan
 from .vpn_config import VpnProfileConfig
 from .vpn_if import VpnState, VpnStatus
 from .vpn_nm_runtime import ManagedTunnelRuntime
-from .vpn_provisioning import vpn_profile_uuid
+from .vpn_provisioning import VpnProvisioningError, vpn_profile_uuid
 from .vpn_route_executor import RouteExecutionError, RouteExecutor
 
 
@@ -33,13 +34,14 @@ class ClientRuntime:
                 return VpnStatus(VpnState.UNKNOWN)
             state = VpnState.ACTIVE if active else VpnState.INACTIVE
             try:
+                self.coordinator._verify_plan(plan)
                 if not plan.firewall.protect_dns:
                     return VpnStatus(state)
                 self.coordinator.firewall.verify(plan.firewall, self.owner)
                 self.coordinator.routing.verify(
                     plan.firewall, plan.routes, plan.table, plan.priority, active=active
                 )
-            except (FirewallError, RouteExecutionError):
+            except (FirewallError, RouteExecutionError, ProvisioningError, VpnProvisioningError, OSError):
                 return VpnStatus(state)
             return VpnStatus(state, traffic_protected=True)
 
@@ -59,5 +61,6 @@ def compose_client(
         tunnel.start,
         tunnel.stop,
         tunnel.verify,
+        lambda plan: verify_client_plan(lifecycle.store, config, plan),
     )
     return ClientRuntime(coordinator, tunnel, UUID(vpn_profile_uuid(config)))
