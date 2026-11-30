@@ -6,6 +6,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from networkforge.nft_forward_guard import FirewallError
 from networkforge.router_config import RouterConfig
 from networkforge.vpn_cli import main
 
@@ -85,3 +86,22 @@ def test_dispatch(action: str, dependencies: MagicMock) -> None:
     operation = getattr(runtime.coordinator, action)
     operation.assert_called_once()
     assert operation.call_args.args[1] == runtime.owner
+
+
+@pytest.mark.parametrize("existing", [True, False])
+def test_boot_guard_without_networkmanager(dependencies: MagicMock, existing: bool) -> None:
+    with patch("networkforge.vpn_cli.OwnedForwardGuard") as guard:
+        if not existing:
+            guard.return_value.verify.side_effect = FirewallError("missing")
+        assert main(["boot-guard", *ARGS, "--dedicated-host"]) == 0
+        assert guard.return_value.install.call_count == int(not existing)
+        dependencies.lifecycle.assert_not_called()
+        dependencies.compose.assert_not_called()
+
+
+def test_boot_guard_refuses_unverified_table(dependencies: MagicMock) -> None:
+    with patch("networkforge.vpn_cli.OwnedForwardGuard") as guard:
+        guard.return_value.verify.side_effect = FirewallError("foreign")
+        guard.return_value.install.side_effect = FirewallError("occupied")
+        assert main(["boot-guard", *ARGS, "--dedicated-host"]) == 1
+        dependencies.lifecycle.assert_not_called()
