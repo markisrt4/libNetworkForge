@@ -1,10 +1,12 @@
 """! @brief Verify VPN CLI dispatch without privileged networking."""
 
 from collections.abc import Iterator
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
 
+from networkforge.router_config import RouterConfig
 from networkforge.vpn_cli import main
 
 ARGS = [
@@ -32,11 +34,8 @@ def dependencies() -> Iterator[MagicMock]:
         patch("networkforge.vpn_cli.compose_client") as compose,
         patch("networkforge.vpn_cli.os.geteuid", return_value=0),
     ):
-        config = router.load.return_value
-        config.lan_wifi.enabled = True
-        config.lan_wifi.interface = "wlan0"
-        config.lan_ethernet.enabled = False
-        config.wan.interface = "eth0"
+        config = RouterConfig.load(Path(__file__).resolve().parents[1] / "config/renegade.toml")
+        router.load.return_value = config
         result = MagicMock()
         result.lifecycle = lifecycle
         result.compose = compose
@@ -61,8 +60,12 @@ def test_requires_root(dependencies: MagicMock) -> None:
 
 
 def test_rejects_shared_interfaces(dependencies: MagicMock) -> None:
-    dependencies.router.wan.interface = "wlan0"
-    assert main(["validate", *ARGS]) == 1
+    from dataclasses import replace
+
+    config = dependencies.router
+    dependencies.router = replace(config, wan=replace(config.wan, interface=config.lan_wifi.interface))
+    with patch("networkforge.vpn_cli.RouterConfig.load", return_value=dependencies.router):
+        assert main(["validate", *ARGS]) == 1
     dependencies.lifecycle.assert_not_called()
 
 
