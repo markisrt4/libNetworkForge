@@ -2,6 +2,8 @@
 
 import argparse
 import json
+import os
+import sys
 import subprocess
 from ipaddress import ip_address
 from pathlib import Path
@@ -42,8 +44,8 @@ def main(argv: list[str] | None = None) -> int:
         router = RouterConfig.load(args.router_config)
         if not router.lan_wifi.enabled or router.lan_ethernet.enabled:
             raise VpnProvisioningError("A dedicated Wi-Fi LAN is required")
-        if args.interface == router.wan.interface:
-            raise VpnProvisioningError("VPN and WAN interfaces must differ")
+        if len({args.interface, router.wan.interface, router.lan_wifi.interface}) != 3:
+            raise VpnProvisioningError("VPN, WAN and LAN interfaces must differ")
         config = VpnProfileConfig(
             args.name,
             args.interface,
@@ -65,6 +67,8 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if not args.dedicated_host:
             raise VpnProvisioningError("Explicit dedicated-host confirmation required")
+        if os.geteuid() != 0:
+            raise VpnProvisioningError("VPN runtime operations require root privileges")
         lifecycle = ProfileLifecycle(ProfileStore())
         if args.action == "install":
             lifecycle.install(router)
@@ -103,7 +107,7 @@ def main(argv: list[str] | None = None) -> int:
         RouteExecutionError,
         subprocess.SubprocessError,
     ):
-        print("VPN operation failed; inspect managed state before retrying")
+        print("VPN operation failed; inspect managed state before retrying", file=sys.stderr)
         return 1
     return 0
 
