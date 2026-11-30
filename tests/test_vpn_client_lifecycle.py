@@ -10,6 +10,8 @@ import pytest
 from networkforge.nft_forward_guard import OwnedForwardGuard
 from networkforge.vpn_client_lifecycle import ClientLifecycle
 from networkforge.vpn_client_plan import ClientPlan
+from networkforge.vpn_client_runtime import ClientRuntime
+from networkforge.vpn_if import VpnState, VpnStatus
 from networkforge.vpn_firewall import VpnForwardPolicy
 from networkforge.vpn_policy_routes import plan_policy_routes
 from networkforge.vpn_route_executor import RouteExecutor
@@ -89,3 +91,43 @@ def test_stop_even_when_route_removal_fails() -> None:
     with pytest.raises(RuntimeError, match="injected"):
         lifecycle.stop(PLAN, OWNER)
     events.stop.assert_called_once_with()
+
+
+def test_resume_reuses_protection() -> None:
+    lifecycle, events = setup()
+    lifecycle.resume(PLAN, OWNER)
+    events.firewall.install.assert_not_called()
+    events.routing.prepare.assert_not_called()
+    events.routing.require_unused.assert_not_called()
+    events.routing.activate_verified.assert_called_once()
+
+
+@pytest.mark.parametrize("component", ["firewall", "routing"])
+def test_resume_rejects_unverified_protection(component: str) -> None:
+    lifecycle, events = setup()
+    getattr(events, component).verify.side_effect = RuntimeError("injected")
+    with pytest.raises(RuntimeError, match="injected"):
+        lifecycle.resume(PLAN, OWNER)
+    events.start.assert_not_called()
+
+
+@pytest.mark.parametrize("active", [True, False])
+@pytest.mark.parametrize("protected", [True, False])
+def test_status(active: bool, protected: bool) -> None:
+    lifecycle, events = setup()
+    tunnel = Mock()
+    tunnel.is_active.return_value = active
+    if not protected:
+        events.firewall.verify.side_effect = RuntimeError("injected")
+    runtime = ClientRuntime(lifecycle, tunnel, OWNER)
+    state = VpnState.ACTIVE if active else VpnState.INACTIVE
+    assert runtime.status(PLAN) == VpnStatus(state, protected)
+    events.start.assert_not_called()
+    events.stop.assert_not_called()
+
+
+def test_status_unknown() -> None:
+    lifecycle, _ = setup()
+    tunnel = Mock()
+    tunnel.is_active.side_effect = RuntimeError("injected")
+    assert ClientRuntime(lifecycle, tunnel, OWNER).status(PLAN) == VpnStatus(VpnState.UNKNOWN)
