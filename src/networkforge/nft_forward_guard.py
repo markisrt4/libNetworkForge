@@ -74,7 +74,7 @@ def owned_rules(policy: VpnForwardPolicy, owner: UUID) -> str:
     """
     return render_forward_guard(policy).replace(
         "table inet networkforge_vpn {\n",
-        f'table inet networkforge_vpn {{\n    comment "networkforge:{owner}"\n',
+        f"table inet networkforge_vpn {{\n    chain owner_{owner.hex} {{ }}\n",
         1,
     )
 
