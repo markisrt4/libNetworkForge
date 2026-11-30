@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .dns_firewall import render_dns_guard
 from .firewall_rules import render_ipv4_masquerade, validate_interface
 
 
@@ -31,20 +32,7 @@ def render_forward_guard(policy: VpnForwardPolicy) -> str:
     """
     lan = policy.lan_interface
     tunnel = policy.tunnel_interface
-    dns = ""
-    if policy.protect_dns:
-        dns = (
-            "    chain dns_input {\n"
-            "        type filter hook input priority -10; policy accept;\n"
-            f'        iifname "{lan}" udp dport 53 drop\n'
-            f'        iifname "{lan}" tcp dport 53 drop\n'
-            "    }\n"
-            "    chain dns_output {\n"
-            "        type filter hook output priority -10; policy accept;\n"
-            f'        oifname != "{tunnel}" udp dport 53 drop\n'
-            f'        oifname != "{tunnel}" tcp dport 53 drop\n'
-            "    }\n"
-        )
+    dns = render_dns_guard(lan, tunnel) if policy.protect_dns else ""
     nat = ""
     if policy.masquerade_ipv4:
         nat = render_ipv4_masquerade(lan, tunnel, chain="vpn_nat")
