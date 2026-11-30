@@ -13,6 +13,12 @@ VALUES = {
     "wireguard.peer-routes": "no",
     "ipv4.never-default": "yes",
     "ipv6.never-default": "yes",
+    "ipv4.gateway": "",
+    "ipv6.gateway": "",
+    "ipv4.routes": "",
+    "ipv6.routes": "",
+    "ipv4.routing-rules": "",
+    "ipv6.routing-rules": "",
 }
 
 
