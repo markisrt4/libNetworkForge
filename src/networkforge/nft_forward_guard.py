@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import subprocess
 from collections.abc import Callable
 from uuid import UUID
 
 from .nft_backend import FirewallError, run_nft
 from .nft_guard_verify import matches_guard
+from .nft_table import NftTable, verify_table
 from .vpn_firewall import VpnForwardPolicy, render_forward_guard
 
 __all__ = [
@@ -18,6 +18,9 @@ __all__ = [
     "read_guard",
     "run_nft",
 ]
+
+
+_TABLE = NftTable("networkforge_vpn")
 
 
 class NftForwardGuard:
@@ -31,26 +34,14 @@ class NftForwardGuard:
         @param policy Protected forwarding configuration.
         """
         rules = render_forward_guard(policy)
-        self._run("create table inet networkforge_vpn\n" + rules)
+        _TABLE.install(rules, self._run)
 
 
 def read_guard() -> str:
     """! @brief Read the dedicated table without modifying the firewall.
     @return Kernel-rendered nftables table.
     """
-    try:
-        result = subprocess.run(
-            ["nft", "--json", "--numeric", "list", "table", "inet", "networkforge_vpn"],
-            capture_output=True,
-            text=True,
-            timeout=15,
-            check=False,
-        )
-    except (OSError, subprocess.SubprocessError):
-        raise FirewallError("Cannot inspect nftables") from None
-    if result.returncode:
-        raise FirewallError("Cannot verify VPN forwarding guard")
-    return result.stdout
+    return _TABLE.read()
 
 
 def owned_rules(policy: VpnForwardPolicy, owner: UUID) -> str:
@@ -59,11 +50,7 @@ def owned_rules(policy: VpnForwardPolicy, owner: UUID) -> str:
     @param owner Persistent managed profile identifier.
     @return Expected table declaration.
     """
-    return render_forward_guard(policy).replace(
-        "table inet networkforge_vpn {\n",
-        f"table inet networkforge_vpn {{\n    chain owner_{owner.hex} {{ }}\n",
-        1,
-    )
+    return _TABLE.owned(render_forward_guard(policy), owner)
 
 
 class OwnedForwardGuard:
@@ -82,13 +69,12 @@ class OwnedForwardGuard:
         @param policy Expected forwarding policy.
         @param owner Expected managed profile identifier.
         """
-        if not matches_guard(self._read(), policy, owner):
-            raise FirewallError("VPN forwarding guard does not match expected policy")
+        verify_table(self._read, lambda raw: matches_guard(raw, policy, owner))
 
     def install(self, policy: VpnForwardPolicy, owner: UUID) -> None:
         """! @brief Install exclusively and retain protection if verification fails.
         @param policy Forwarding policy.
         @param owner Persistent managed profile identifier.
         """
-        self._run("create table inet networkforge_vpn\n" + owned_rules(policy, owner))
+        _TABLE.install(owned_rules(policy, owner), self._run)
         self.verify(policy, owner)
