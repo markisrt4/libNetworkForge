@@ -26,7 +26,10 @@ def test_inactive_wireguard_profile(tmp_path: Path, dual_stack: bool) -> None:
     token = uuid4().hex[:10]
     interface = "nf" + token
     profile = VpnProfileConfig(
-        "test-" + token, interface, VpnProtocol.WIREGUARD, VpnRole.CLIENT,
+        "test-" + token,
+        interface,
+        VpnProtocol.WIREGUARD,
+        VpnRole.CLIENT,
         tmp_path / "source.conf",
     )
     identifier = vpn_profile_uuid(profile)
@@ -50,9 +53,10 @@ def test_inactive_wireguard_profile(tmp_path: Path, dual_stack: bool) -> None:
             stream.write(render_wireguard(profile, content))
         run_nmcli(["connection", "load", str(path)])
         verify_loaded_settings(run_nmcli, identifier, interface)
-        assert identifier not in run_nmcli(
-            ["-g", "UUID", "connection", "show", "--active"]
-        ).splitlines()
+        assert (
+            identifier
+            not in run_nmcli(["-g", "UUID", "connection", "show", "--active"]).splitlines()
+        )
         assert not Path("/sys/class/net", interface).exists()
     finally:
         try:
