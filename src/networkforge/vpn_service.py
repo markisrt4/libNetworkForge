@@ -49,7 +49,22 @@ def initialize(runtime: ClientRuntime, plan: ClientPlan) -> None:
         # Exclusive creation refuses foreign or modified tables.
         coordinator.start(plan, runtime.owner)
     else:
-        coordinator.recover(plan, runtime.owner)
+        with coordinator.lock():
+            coordinator._verify_plan(plan)
+            try:
+                coordinator.routing.require_unused(plan.table, plan.priority)
+            except RouteExecutionError:
+                fresh = False
+            else:
+                fresh = True
+                coordinator.routing.prepare(plan.commands)
+                coordinator.routing.verify(
+                    plan.firewall, plan.routes, plan.table, plan.priority, active=False
+                )
+                if coordinator.dhcp is not None:
+                    coordinator.dhcp.prepare(plan, runtime.owner)
+        if not fresh:
+            coordinator.recover(plan, runtime.owner)
         coordinator.resume(plan, runtime.owner)
 
 
