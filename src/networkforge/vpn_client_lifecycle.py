@@ -86,9 +86,13 @@ class ClientLifecycle:
     def stop(self, plan: ClientPlan, owner: UUID) -> None:
         """! @brief Stop a verified active client without removing protective guards."""
         with self.lock():
-            self.firewall.verify(plan.firewall, owner)
-            self.routing.verify(plan.firewall, plan.routes, plan.table, plan.priority, active=True)
             try:
+                if self.dhcp is not None:
+                    self.dhcp.stop()
+                self.firewall.verify(plan.firewall, owner)
+                self.routing.verify(
+                    plan.firewall, plan.routes, plan.table, plan.priority, active=True
+                )
                 self.routing.deactivate(plan.commands)
             finally:
                 self.tunnel_stop()
@@ -101,15 +105,13 @@ class ClientLifecycle:
             raise ValueError("Recovery requires DNS isolation")
         with self.lock():
             try:
+                if self.dhcp is not None:
+                    self.dhcp.stop()
                 self.firewall.verify(plan.firewall, owner)
                 self.routing.reconcile(
                     plan.commands, plan.firewall, plan.routes, plan.table, plan.priority
                 )
             finally:
-                try:
-                    if self.dhcp is not None:
-                        self.dhcp.stop()
-                finally:
-                    self.tunnel_stop()
+                self.tunnel_stop()
             self.routing.verify(plan.firewall, plan.routes, plan.table, plan.priority, active=False)
             self.firewall.verify(plan.firewall, owner)
