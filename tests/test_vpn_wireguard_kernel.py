@@ -20,7 +20,8 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def test_encrypted_wireguard_recovery() -> None:
+@pytest.mark.parametrize("masquerade", [False, True])
+def test_encrypted_wireguard_recovery(masquerade: bool) -> None:
     if os.geteuid() != 0 or not all(shutil.which(t) for t in ("ip", "wg", "nft", "ping")):
         pytest.fail("WireGuard integration requires root, iproute2, wg, nft and ping")
     prefix = f"nf-wg-{uuid4().hex[:8]}"
@@ -101,7 +102,7 @@ def test_encrypted_wireguard_recovery() -> None:
             "peer",
             router_public,
             "allowed-ips",
-            "10.77.0.1/32,192.0.2.0/24",
+            "10.77.0.1/32" if masquerade else "10.77.0.1/32,192.0.2.0/24",
         )
         run(
             router,
@@ -116,9 +117,12 @@ def test_encrypted_wireguard_recovery() -> None:
             "198.51.100.2:51820",
         )
         run(peer, "ip", "link", "set", "wg0", "up")
-        run(peer, "ip", "route", "replace", "192.0.2.0/24", "dev", "wg0")
+        if masquerade:
+            run(peer, "ip", "route", "del", "192.0.2.0/24")
+        else:
+            run(peer, "ip", "route", "replace", "192.0.2.0/24", "dev", "wg0")
         run(router, "ip", "link", "set", "wg0", "up")
-        policy = VpnForwardPolicy("lan0", "wg0", protect_dns=True)
+        policy = VpnForwardPolicy("lan0", "wg0", protect_dns=True, masquerade_ipv4=masquerade)
         owner = uuid4()
         guard = OwnedForwardGuard(
             lambda rules: run(router, "nft", "-f", "-", data=rules),
