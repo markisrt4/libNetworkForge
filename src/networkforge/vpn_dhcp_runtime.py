@@ -36,7 +36,6 @@ class DhcpRuntime:
 
     def stop(self) -> None:
         """! @brief Stop hotspot without removing DHCP configuration."""
-        if self.is_active():
-            self.stop_hotspot()
+        self.stop_hotspot()
         if self.is_active():
             raise VpnProvisioningError("Managed hotspot remains active")
