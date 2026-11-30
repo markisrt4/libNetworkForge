@@ -1,6 +1,7 @@
 """! @brief Structural verification of the dedicated VPN firewall table."""
 
 import json
+from typing import Any
 from uuid import UUID
 
 from .vpn_firewall import VpnForwardPolicy
@@ -41,7 +42,11 @@ def matches_guard(raw: str, policy: VpnForwardPolicy, owner: UUID) -> bool:
     expected = [
         (
             "table",
-            {"family": "inet", "name": "networkforge_vpn", "comment": f"networkforge:{owner}"},
+            {"family": "inet", "name": "networkforge_vpn"},
+        ),
+        (
+            "chain",
+            {**common, "name": f"owner_{owner.hex}"},
         ),
         (
             "chain",
@@ -140,8 +145,17 @@ def matches_guard(raw: str, policy: VpnForwardPolicy, owner: UUID) -> bool:
             if not isinstance(comparison, dict):
                 continue
             right = comparison.get("right")
+            if comparison.get("left") == {"ct": {"key": "state"}} and right in (
+                {"|": [2, 4]}, {"|": [4, 2]},
+            ):
+                comparison["right"] = {"set": ["established", "related"]}
+                continue
             if isinstance(right, dict) and isinstance(right.get("set"), list):
                 members = right["set"]
                 if all(isinstance(member, str) for member in members):
                     right["set"] = sorted(members)
-    return objects == expected
+    # Kernel lists all chains before rules; preserve order within each chain.
+    def inventory(entries: list[tuple[str, dict[str, Any]]]) -> list[tuple[str, dict]]:
+        return sorted(entries, key=lambda entry: (entry[0], entry[1].get("chain", entry[1].get("name", ""))))
+
+    return inventory(objects) == inventory(expected)
