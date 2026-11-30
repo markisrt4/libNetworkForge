@@ -39,18 +39,53 @@ def matches_guard(raw: str, policy: VpnForwardPolicy, owner: UUID) -> bool:
         }
     }
     expected = [
-        ("table", {"family": "inet", "name": "networkforge_vpn",
-                   "comment": f"networkforge:{owner}"}),
-        ("chain", {**common, "name": "forward_guard", "type": "filter",
-                   "hook": "forward", "prio": -10, "policy": "accept"}),
-        ("rule", {**common, "chain": "forward_guard",
-                  "expr": [match("iifname", "==", lan), match("oifname", "!=", tunnel),
-                           {"drop": None}]}),
-        ("rule", {**common, "chain": "forward_guard",
-                  "expr": [match("oifname", "==", lan), match("iifname", "!=", tunnel),
-                           {"drop": None}]}),
-        ("rule", {**common, "chain": "forward_guard",
-                  "expr": [match("oifname", "==", lan), state, {"drop": None}]}),
+        (
+            "table",
+            {"family": "inet", "name": "networkforge_vpn", "comment": f"networkforge:{owner}"},
+        ),
+        (
+            "chain",
+            {
+                **common,
+                "name": "forward_guard",
+                "type": "filter",
+                "hook": "forward",
+                "prio": -10,
+                "policy": "accept",
+            },
+        ),
+        (
+            "rule",
+            {
+                **common,
+                "chain": "forward_guard",
+                "expr": [
+                    match("iifname", "==", lan),
+                    match("oifname", "!=", tunnel),
+                    {"drop": None},
+                ],
+            },
+        ),
+        (
+            "rule",
+            {
+                **common,
+                "chain": "forward_guard",
+                "expr": [
+                    match("oifname", "==", lan),
+                    match("iifname", "!=", tunnel),
+                    {"drop": None},
+                ],
+            },
+        ),
+        (
+            "rule",
+            {
+                **common,
+                "chain": "forward_guard",
+                "expr": [match("oifname", "==", lan), state, {"drop": None}],
+            },
+        ),
     ]
     # Set order is not semantically significant; rule order is.
     for kind, value in objects:

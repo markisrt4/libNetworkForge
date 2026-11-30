@@ -21,18 +21,47 @@ def observed() -> str:
     expressions = [
         [match("iifname", "==", "wlan0"), match("oifname", "!=", "wg0"), {"drop": None}],
         [match("oifname", "==", "wlan0"), match("iifname", "!=", "wg0"), {"drop": None}],
-        [match("oifname", "==", "wlan0"),
-         {"match": {"left": {"ct": {"key": "state"}}, "op": "!=",
-                    "right": {"set": ["related", "established"]}}}, {"drop": None}],
+        [
+            match("oifname", "==", "wlan0"),
+            {
+                "match": {
+                    "left": {"ct": {"key": "state"}},
+                    "op": "!=",
+                    "right": {"set": ["related", "established"]},
+                }
+            },
+            {"drop": None},
+        ],
     ]
-    return json.dumps({"nftables": [
-        {"metainfo": {"json_schema_version": 1}},
-        {"table": {"family": "inet", "name": "networkforge_vpn",
-                   "comment": f"networkforge:{OWNER}", "handle": 1}},
-        {"chain": {**common, "name": "forward_guard", "type": "filter",
-                   "hook": "forward", "prio": -10, "policy": "accept"}},
-        *[{"rule": {**common, "chain": "forward_guard", "expr": expr}} for expr in expressions],
-    ]})
+    return json.dumps(
+        {
+            "nftables": [
+                {"metainfo": {"json_schema_version": 1}},
+                {
+                    "table": {
+                        "family": "inet",
+                        "name": "networkforge_vpn",
+                        "comment": f"networkforge:{OWNER}",
+                        "handle": 1,
+                    }
+                },
+                {
+                    "chain": {
+                        **common,
+                        "name": "forward_guard",
+                        "type": "filter",
+                        "hook": "forward",
+                        "prio": -10,
+                        "policy": "accept",
+                    }
+                },
+                *[
+                    {"rule": {**common, "chain": "forward_guard", "expr": expr}}
+                    for expr in expressions
+                ],
+            ]
+        }
+    )
 
 
 def test_install_verifies() -> None:
