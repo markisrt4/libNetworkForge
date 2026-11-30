@@ -38,4 +38,7 @@ def test_inventory_rejects_foreign_objects() -> None:
     raw = json.dumps({"nftables": [{"table": {"family": "inet", "name": "router", "handle": 1}}]})
     verify_table(lambda: raw, lambda value: matches_inventory(value, expected))
     with pytest.raises(FirewallError):
-        verify_table(lambda: raw.replace("router", "foreign"), lambda value: matches_inventory(value, expected))
+        verify_table(
+            lambda: raw.replace("router", "foreign"),
+            lambda value: matches_inventory(value, expected),
+        )
