@@ -1,0 +1,26 @@
+"""! @brief Inspect loaded NetworkManager settings without requesting secrets."""
+
+from collections.abc import Callable
+
+from .profile_lifecycle import LifecycleError
+
+
+def verify_loaded_settings(
+    runner: Callable[[list[str]], str], identifier: str, interface: str
+) -> None:
+    """! @brief Reject loaded settings that conflict with managed routing."""
+    expected = {
+        "connection.uuid": identifier,
+        "connection.type": "wireguard",
+        "connection.interface-name": interface,
+        "connection.autoconnect": "no",
+        "wireguard.peer-routes": "no",
+        "ipv4.never-default": "yes",
+        "ipv6.never-default": "yes",
+    }
+    for field, value in expected.items():
+        actual = runner(
+            ["--escape", "no", "-g", field, "connection", "show", "uuid", identifier]
+        ).strip()
+        if actual != value:
+            raise LifecycleError(f"Unexpected loaded VPN setting: {field}")
