@@ -7,8 +7,8 @@ import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from .vpn_policy_routes import PolicyRouteCommands
 from .vpn_firewall import VpnForwardPolicy
+from .vpn_policy_routes import PolicyRouteCommands
 from .vpn_routes import VpnRoutePlan
 
 
@@ -101,8 +101,13 @@ class RouteExecutor:
                 raise RouteExecutionError("Invalid kernel routing entry")
             dedicated = [entry for entry in inventory if str(entry.get("table")) == str(table)]
             verify_family(
-                rules, dedicated, lan=policy.lan_interface, tunnel=policy.tunnel_interface,
-                table=table, priority=priority, active=active and version in families,
+                rules,
+                dedicated,
+                lan=policy.lan_interface,
+                tunnel=policy.tunnel_interface,
+                table=table,
+                priority=priority,
+                active=active and version in families,
             )
 
     def activate_verified(
