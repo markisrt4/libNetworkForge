@@ -11,8 +11,8 @@ from networkforge.nft_forward_guard import OwnedForwardGuard
 from networkforge.vpn_client_lifecycle import ClientLifecycle
 from networkforge.vpn_client_plan import ClientPlan
 from networkforge.vpn_client_runtime import ClientRuntime
-from networkforge.vpn_if import VpnState, VpnStatus
 from networkforge.vpn_firewall import VpnForwardPolicy
+from networkforge.vpn_if import VpnState, VpnStatus
 from networkforge.vpn_policy_routes import plan_policy_routes
 from networkforge.vpn_route_executor import RouteExecutor
 from networkforge.vpn_routes import VpnRoutePlan

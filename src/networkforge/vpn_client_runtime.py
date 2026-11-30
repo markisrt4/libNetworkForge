@@ -51,7 +51,11 @@ def compose_client(
     """! @brief Bind the coordinator to the existing persistent profile lock."""
     tunnel = ManagedTunnelRuntime(lifecycle, config)
     coordinator = ClientLifecycle(
-        firewall, routing, lifecycle.store.lifecycle_lock,
-        tunnel.start, tunnel.stop, tunnel.verify,
+        firewall,
+        routing,
+        lifecycle.store.lifecycle_lock,
+        tunnel.start,
+        tunnel.stop,
+        tunnel.verify,
     )
     return ClientRuntime(coordinator, tunnel, UUID(vpn_profile_uuid(config)))
