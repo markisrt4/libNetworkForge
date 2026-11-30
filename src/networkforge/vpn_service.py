@@ -18,8 +18,13 @@ from .vpn_route_executor import RouteExecutionError
 from .vpn_supervisor import VpnSupervisor
 
 RUNTIME_ERRORS = (
-    FirewallError, LifecycleError, ProvisioningError, VpnProvisioningError,
-    RouteExecutionError, OSError, subprocess.SubprocessError,
+    FirewallError,
+    LifecycleError,
+    ProvisioningError,
+    VpnProvisioningError,
+    RouteExecutionError,
+    OSError,
+    subprocess.SubprocessError,
 )
 
 

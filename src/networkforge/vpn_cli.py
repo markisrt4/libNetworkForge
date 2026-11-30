@@ -31,7 +31,17 @@ def main(argv: list[str] | None = None) -> int:
     """! @brief Execute explicit VPN operations without exposing credentials."""
     parser = argparse.ArgumentParser(description="Manage a protected WireGuard router")
     parser.add_argument(
-        "action", choices=("validate", "install", "start", "status", "stop", "resume", "recover", "supervise")
+        "action",
+        choices=(
+            "validate",
+            "install",
+            "start",
+            "status",
+            "stop",
+            "resume",
+            "recover",
+            "supervise",
+        ),
     )
     parser.add_argument("--router-config", type=Path, required=True)
     parser.add_argument("--config", type=Path, required=True)
