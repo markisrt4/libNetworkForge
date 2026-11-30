@@ -3,12 +3,15 @@
 import os
 import shutil
 import subprocess
-from ipaddress import ip_network
+from ipaddress import IPv4Address, ip_network
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
 
 from networkforge.nft_forward_guard import OwnedForwardGuard
+from networkforge.vpn_client_plan import ClientPlan
+from networkforge.vpn_dhcp import render_dhcp_dns
 from networkforge.vpn_firewall import VpnForwardPolicy
 from networkforge.vpn_policy_routes import plan_policy_routes
 from networkforge.vpn_route_executor import RouteExecutor
@@ -20,13 +23,18 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-@pytest.mark.parametrize("masquerade", [False, True])
-def test_encrypted_wireguard_recovery(masquerade: bool) -> None:
+@pytest.mark.parametrize(("masquerade", "dhcp"), [(False, False), (True, False), (True, True)])
+def test_encrypted_wireguard_recovery(
+    masquerade: bool, dhcp: bool, tmp_path: Path
+) -> None:
+    if dhcp and not all(shutil.which(t) for t in ("dnsmasq", "dhclient")):
+        pytest.fail("DHCP integration requires dnsmasq and dhclient")
     if os.geteuid() != 0 or not all(shutil.which(t) for t in ("ip", "wg", "nft", "ping")):
         pytest.fail("WireGuard integration requires root, iproute2, wg, nft and ping")
     prefix = f"nf-wg-{uuid4().hex[:8]}"
     router, lan, peer = (f"{prefix}-{suffix}" for suffix in ("r", "l", "p"))
     created: list[str] = []
+    server: subprocess.Popen[str] | None = None
 
     def run(ns: str, *args: str, data: str | None = None) -> str:
         result = subprocess.run(
@@ -138,6 +146,44 @@ def test_encrypted_wireguard_recovery(masquerade: bool) -> None:
         executor.prepare(commands)
         assert not ping("198.51.100.2")
         executor.activate_verified(commands, policy, routes, 1000, 2000)
+        if dhcp:
+            plan = ClientPlan(policy, routes, commands, 1000, 2000, (IPv4Address("10.77.0.2"),))
+            config = tmp_path / "dnsmasq.conf"
+            config.write_text(
+                "port=0\ninterface=lan0\nbind-interfaces\n"
+                "dhcp-range=192.0.2.10,192.0.2.20,255.255.255.0,1h\n"
+                "dhcp-option=option:router,192.0.2.1\n"
+                f"dhcp-leasefile={tmp_path / 'server.leases'}\n"
+                + render_dhcp_dns(plan),
+                encoding="utf-8",
+            )
+            script = tmp_path / "lease.sh"
+            script.write_text(
+                "#!/bin/sh\nset -eu\n"
+                'case "$reason" in BOUND|RENEW|REBIND|REBOOT)\n'
+                'ip addr replace "$new_ip_address/24" dev "$interface"\n'
+                'ip route replace default via "$new_routers" dev "$interface"\n'
+                'printf "%s\\n" "$new_domain_name_servers" > "$LEASE_DNS"\n'
+                ";; esac\n",
+                encoding="utf-8",
+            )
+            script.chmod(0o700)
+            run(lan, "ip", "addr", "flush", "dev", "eth0")
+            server = subprocess.Popen(
+                ["ip", "netns", "exec", router, "dnsmasq", "--keep-in-foreground",
+                 f"--conf-file={config}", "--pid-file="],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                text=True,
+            )
+            run(
+                lan, "dhclient", "-4", "-1", "-v",
+                "-sf", str(script), "-lf", str(tmp_path / "client.leases"),
+                "-pf", str(tmp_path / "client.pid"),
+                "-e", f"LEASE_DNS={tmp_path / 'dns'}", "eth0",
+            )
+            assert (tmp_path / "dns").read_text().strip() == "10.77.0.2"
+            assert "via 192.0.2.1" in run(lan, "ip", "route", "show", "default")
         assert ping("10.77.0.2")
         handshake = run(router, "wg", "show", "wg0", "latest-handshakes").split()
         assert len(handshake) == 2 and int(handshake[1]) > 0
@@ -156,5 +202,15 @@ def test_encrypted_wireguard_recovery(masquerade: bool) -> None:
         executor.verify(policy, routes, 1000, 2000, active=False)
         assert not ping("198.51.100.2")
     finally:
+        if server is not None:
+            server.terminate()
+            try:
+                server.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                server.kill()
+                server.wait(timeout=5)
+        if dhcp and lan in created:
+            for pid in subprocess.check_output(["ip", "netns", "pids", lan], text=True).split():
+                subprocess.run(["kill", pid], check=False, timeout=5)
         for ns in reversed(created):
             subprocess.run(["ip", "netns", "delete", ns], check=True, timeout=15)
