@@ -44,16 +44,21 @@ def plan_policy_routes(
         ip = ("ip", f"-{version}")
         selector = ("iif", policy.lan_interface)
         # Install terminal rejection before allowing lookup of the dedicated table.
-        prepare.append((*ip, "rule", "add", "priority", str(priority + 1),
-                        *selector, "unreachable"))
+        prepare.append(
+            (*ip, "rule", "add", "priority", str(priority + 1), *selector, "unreachable")
+        )
         if version not in families:
             continue
-        activate.extend([
-            (*ip, "route", "add", "default", "dev", routes.interface, "table", str(table)),
-            (*ip, "rule", "add", "priority", str(priority), *selector, "lookup", str(table)),
-        ])
-        deactivate.extend([
-            (*ip, "rule", "del", "priority", str(priority), *selector, "lookup", str(table)),
-            (*ip, "route", "del", "default", "dev", routes.interface, "table", str(table)),
-        ])
+        activate.extend(
+            [
+                (*ip, "route", "add", "default", "dev", routes.interface, "table", str(table)),
+                (*ip, "rule", "add", "priority", str(priority), *selector, "lookup", str(table)),
+            ]
+        )
+        deactivate.extend(
+            [
+                (*ip, "rule", "del", "priority", str(priority), *selector, "lookup", str(table)),
+                (*ip, "route", "del", "default", "dev", routes.interface, "table", str(table)),
+            ]
+        )
     return PolicyRouteCommands(tuple(prepare), tuple(activate), tuple(deactivate))

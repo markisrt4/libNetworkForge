@@ -12,9 +12,7 @@ POLICY = VpnForwardPolicy("wlan0", "wg0")
 
 
 def test_ipv4_only_blocks_ipv6() -> None:
-    plan = plan_policy_routes(
-        POLICY, VpnRoutePlan("wg0", (IPv4Network("0.0.0.0/0"),)), 1000, 2000
-    )
+    plan = plan_policy_routes(POLICY, VpnRoutePlan("wg0", (IPv4Network("0.0.0.0/0"),)), 1000, 2000)
     assert plan.prepare == (
         ("ip", "-4", "rule", "add", "priority", "2001", "iif", "wlan0", "unreachable"),
         ("ip", "-6", "rule", "add", "priority", "2001", "iif", "wlan0", "unreachable"),
@@ -49,13 +47,9 @@ def test_reserved_identifiers_rejected(table: int, priority: int) -> None:
 
 def test_mismatched_interface_rejected() -> None:
     with pytest.raises(ValueError):
-        plan_policy_routes(
-            POLICY, VpnRoutePlan("wg1", (IPv4Network("0.0.0.0/0"),)), 1000, 2000
-        )
+        plan_policy_routes(POLICY, VpnRoutePlan("wg1", (IPv4Network("0.0.0.0/0"),)), 1000, 2000)
 
 
 def test_missing_default_rejected() -> None:
     with pytest.raises(ValueError):
-        plan_policy_routes(
-            POLICY, VpnRoutePlan("wg0", (IPv4Network("10.0.0.0/8"),)), 1000, 2000
-        )
+        plan_policy_routes(POLICY, VpnRoutePlan("wg0", (IPv4Network("10.0.0.0/8"),)), 1000, 2000)
