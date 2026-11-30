@@ -93,20 +93,42 @@ def matches_guard(raw: str, policy: VpnForwardPolicy, owner: UUID) -> bool:
             ("output", "oifname", "!=", tunnel),
         ):
             chain = f"dns_{hook}"
-            expected.append(("chain", {
-                **common, "name": chain, "type": "filter", "hook": hook,
-                "prio": -10, "policy": "accept",
-            }))
+            expected.append(
+                (
+                    "chain",
+                    {
+                        **common,
+                        "name": chain,
+                        "type": "filter",
+                        "hook": hook,
+                        "prio": -10,
+                        "policy": "accept",
+                    },
+                )
+            )
             for protocol in ("udp", "tcp"):
-                expected.append(("rule", {
-                    **common, "chain": chain,
-                    "expr": [
-                        match(key, op, interface),
-                        {"match": {"left": {"payload": {"protocol": protocol, "field": "dport"}},
-                                   "op": "==", "right": 53}},
-                        {"drop": None},
-                    ],
-                }))
+                expected.append(
+                    (
+                        "rule",
+                        {
+                            **common,
+                            "chain": chain,
+                            "expr": [
+                                match(key, op, interface),
+                                {
+                                    "match": {
+                                        "left": {
+                                            "payload": {"protocol": protocol, "field": "dport"}
+                                        },
+                                        "op": "==",
+                                        "right": 53,
+                                    }
+                                },
+                                {"drop": None},
+                            ],
+                        },
+                    )
+                )
     # Set order is not semantically significant; rule order is.
     for kind, value in objects:
         if kind != "rule" or not isinstance(value.get("expr"), list):
