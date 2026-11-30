@@ -9,6 +9,8 @@ fi
 source_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 bash "$source_dir/deploy/install-dependencies.sh" --check
 unit=/etc/systemd/system/networkforge-vpn.service
+guard_unit=/etc/systemd/system/networkforge-vpn-guard.service
+source_guard="$source_dir/deploy/systemd/networkforge-vpn-guard.service"
 env_file=/etc/networkforge/vpn-service.env
 source_unit="$source_dir/deploy/systemd/networkforge-vpn.service"
 if [[ -L "$unit" || ( -e "$unit" && ! -f "$unit" ) ]]; then
@@ -17,6 +19,14 @@ if [[ -L "$unit" || ( -e "$unit" && ! -f "$unit" ) ]]; then
 fi
 if [[ -e "$unit" ]] && ! cmp -s "$source_unit" "$unit"; then
     echo "Existing VPN service differs; review manually." >&2
+    exit 1
+fi
+if [[ -L "$guard_unit" || ( -e "$guard_unit" && ! -f "$guard_unit" ) ]]; then
+    echo "Unsafe existing guard service path." >&2
+    exit 1
+fi
+if [[ -e "$guard_unit" ]] && ! cmp -s "$source_guard" "$guard_unit"; then
+    echo "Existing guard service differs; review manually." >&2
     exit 1
 fi
 if [[ -L "$env_file" || ( -e "$env_file" && ! -f "$env_file" ) ]]; then
@@ -40,6 +50,9 @@ if [[ ! -e "$env_file" ]]; then
 fi
 if [[ ! -e "$unit" ]]; then
     install -m 0644 "$source_unit" "$unit"
+fi
+if [[ ! -e "$guard_unit" ]]; then
+    install -m 0644 "$source_guard" "$guard_unit"
 fi
 install -d -m 0755 /etc/NetworkManager/dnsmasq-shared.d
 systemctl daemon-reload
