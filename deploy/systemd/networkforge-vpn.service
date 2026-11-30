@@ -1,0 +1,22 @@
+[Unit]
+Description=NetworkForge protected WireGuard router
+Requires=NetworkManager.service
+After=NetworkManager.service network-online.target nftables.service
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=root
+EnvironmentFile=/etc/networkforge/vpn-service.env
+ExecStart=/usr/local/bin/networkforge-vpn supervise --dedicated-host --router-config ${ROUTER_CONFIG} --config ${VPN_CONFIG} --name ${VPN_NAME} --interface ${VPN_INTERFACE} --dns ${VPN_DNS} --table ${VPN_TABLE} --priority ${VPN_PRIORITY}
+Restart=on-failure
+RestartSec=15
+TimeoutStopSec=120
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
