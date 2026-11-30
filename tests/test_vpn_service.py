@@ -5,6 +5,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from networkforge.nft_forward_guard import FirewallError
+from networkforge.vpn_route_executor import RouteExecutionError
 from networkforge.vpn_service import initialize, isolate, run_service
 
 
@@ -58,7 +59,18 @@ def test_fresh_start() -> None:
 def test_retained_start() -> None:
     runtime = MagicMock()
     plan = MagicMock()
+    runtime.coordinator.routing.require_unused.side_effect = RouteExecutionError("occupied")
     initialize(runtime, plan)
     runtime.coordinator.recover.assert_called_once_with(plan, runtime.owner)
     runtime.coordinator.resume.assert_called_once_with(plan, runtime.owner)
     runtime.coordinator.start.assert_not_called()
+
+
+def test_boot_guard_start_prepares_routes() -> None:
+    runtime = MagicMock()
+    plan = MagicMock()
+    initialize(runtime, plan)
+    runtime.coordinator.routing.prepare.assert_called_once_with(plan.commands)
+    runtime.coordinator.dhcp.prepare.assert_called_once_with(plan, runtime.owner)
+    runtime.coordinator.resume.assert_called_once_with(plan, runtime.owner)
+    runtime.coordinator.recover.assert_not_called()
