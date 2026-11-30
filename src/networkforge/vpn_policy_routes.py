@@ -2,19 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
+from .routing_plan import PolicyRouteCommands, plan_isolated_routes
 from .vpn_firewall import VpnForwardPolicy
 from .vpn_routes import VpnRoutePlan
 
 
-@dataclass(frozen=True, slots=True)
-class PolicyRouteCommands:
-    """! @brief Ordered kernel operations; execution requires verified firewall protection."""
-
-    prepare: tuple[tuple[str, ...], ...]
-    activate: tuple[tuple[str, ...], ...]
-    deactivate: tuple[tuple[str, ...], ...]
+__all__ = ["PolicyRouteCommands", "plan_policy_routes"]
 
 
 def plan_policy_routes(
@@ -37,28 +30,4 @@ def plan_policy_routes(
     families = {network.version for network in routes.destinations if network.prefixlen == 0}
     if not families or any(network.version not in families for network in routes.destinations):
         raise ValueError("Route plan requires a default for every configured family")
-    prepare: list[tuple[str, ...]] = []
-    activate: list[tuple[str, ...]] = []
-    deactivate: list[tuple[str, ...]] = []
-    for version in (4, 6):
-        ip = ("ip", f"-{version}")
-        selector = ("iif", policy.lan_interface)
-        # Install terminal rejection before allowing lookup of the dedicated table.
-        prepare.append(
-            (*ip, "rule", "add", "priority", str(priority + 1), *selector, "unreachable")
-        )
-        if version not in families:
-            continue
-        activate.extend(
-            [
-                (*ip, "route", "add", "default", "dev", routes.interface, "table", str(table)),
-                (*ip, "rule", "add", "priority", str(priority), *selector, "lookup", str(table)),
-            ]
-        )
-        deactivate.extend(
-            [
-                (*ip, "rule", "del", "priority", str(priority), *selector, "lookup", str(table)),
-                (*ip, "route", "del", "default", "dev", routes.interface, "table", str(table)),
-            ]
-        )
-    return PolicyRouteCommands(tuple(prepare), tuple(activate), tuple(deactivate))
+    return plan_isolated_routes(policy.lan_interface, routes.interface, families, table, priority)
