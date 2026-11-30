@@ -22,8 +22,8 @@ def main() -> int:
     except PackageNotFoundError:
         installed = None
     if installed is not None:
-        if installed != "0.6.1":
-            print("Install Forge CI 0.6.1 using scripts/install_forge_ci.sh", file=sys.stderr)
+        if installed != "0.6.2":
+            print("Install Forge CI 0.6.2 using scripts/install_forge_ci.sh", file=sys.stderr)
             return 1
         root = Path(__file__).resolve().parents[1]
         actions = ["check", "types", "docs", "size"] if args.checks_only else ["validate"]
