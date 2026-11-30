@@ -17,8 +17,12 @@ OWNER = UUID(int=1)
 POLICY = VpnForwardPolicy("wlan0", "wg0", protect_dns=True)
 ROUTES = VpnRoutePlan("wg0", (IPv4Network("0.0.0.0/0"),))
 PLAN = ClientPlan(
-    POLICY, ROUTES, plan_policy_routes(POLICY, ROUTES, 1000, 2000),
-    1000, 2000, (IPv4Address("10.8.0.1"),),
+    POLICY,
+    ROUTES,
+    plan_policy_routes(POLICY, ROUTES, 1000, 2000),
+    1000,
+    2000,
+    (IPv4Address("10.8.0.1"),),
 )
 
 
