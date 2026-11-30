@@ -44,7 +44,12 @@ def plan_protected_client(
     if address.is_unspecified or address.is_multicast or address.is_loopback:
         raise VpnProvisioningError("Invalid protected client endpoint")
     for server in profile.dns_servers:
-        if server.is_unspecified or server.is_multicast or server.is_loopback or server.is_link_local:
+        if (
+            server.is_unspecified
+            or server.is_multicast
+            or server.is_loopback
+            or server.is_link_local
+        ):
             raise VpnProvisioningError("Invalid protected client DNS address")
     firewall = VpnForwardPolicy(lan, profile.interface, protect_dns=True)
     commands = plan_policy_routes(firewall, routes, table, priority)

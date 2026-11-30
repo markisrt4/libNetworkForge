@@ -13,7 +13,11 @@ from networkforge.vpn_provisioning import VpnProvisioningError
 from networkforge.wireguard_config import WireGuardConfig, WireGuardPeer
 
 PROFILE = VpnProfileConfig(
-    "client", "wg0", VpnProtocol.WIREGUARD, VpnRole.CLIENT, Path("/vpn.conf"),
+    "client",
+    "wg0",
+    VpnProtocol.WIREGUARD,
+    VpnRole.CLIENT,
+    Path("/vpn.conf"),
     dns_servers=(IPv4Address("10.0.0.1"),),
 )
 PEER = WireGuardPeer("unused", (IPv4Network("0.0.0.0/0"),), endpoint="192.0.2.1:51820")
@@ -37,12 +41,15 @@ def test_invalid_endpoint(endpoint: str) -> None:
         plan_protected_client(PROFILE, tunnel, "wlan0", 1000, 2000)
 
 
-@pytest.mark.parametrize("profile", [
-    replace(PROFILE, kill_switch=False),
-    replace(PROFILE, dns_servers=()),
-    replace(PROFILE, dns_servers=(IPv4Address("127.0.0.1"),)),
-    replace(PROFILE, dns_servers=(IPv4Address("169.254.1.1"),)),
-])
+@pytest.mark.parametrize(
+    "profile",
+    [
+        replace(PROFILE, kill_switch=False),
+        replace(PROFILE, dns_servers=()),
+        replace(PROFILE, dns_servers=(IPv4Address("127.0.0.1"),)),
+        replace(PROFILE, dns_servers=(IPv4Address("169.254.1.1"),)),
+    ],
+)
 def test_invalid_protection(profile: VpnProfileConfig) -> None:
     with pytest.raises(VpnProvisioningError):
         plan_protected_client(profile, TUNNEL, "wlan0", 1000, 2000)
