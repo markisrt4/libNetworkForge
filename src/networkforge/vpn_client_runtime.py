@@ -1,0 +1,57 @@
+"""! @brief Compose managed client operations and inspect protection state."""
+
+from dataclasses import dataclass
+from uuid import UUID
+
+from .nft_forward_guard import OwnedForwardGuard
+from .profile_lifecycle import ProfileLifecycle
+from .vpn_client_lifecycle import ClientLifecycle
+from .vpn_client_plan import ClientPlan
+from .vpn_config import VpnProfileConfig
+from .vpn_if import VpnState, VpnStatus
+from .vpn_nm_runtime import ManagedTunnelRuntime
+from .vpn_provisioning import vpn_profile_uuid
+from .vpn_route_executor import RouteExecutor
+
+
+@dataclass(slots=True)
+class ClientRuntime:
+    """! @brief Internal composition of a managed client and its protection."""
+
+    coordinator: ClientLifecycle
+    tunnel: ManagedTunnelRuntime
+    owner: UUID
+
+    def status(self, plan: ClientPlan) -> VpnStatus:
+        """! @brief Inspect connection and protection without changing the host."""
+        with self.coordinator.lock():
+            try:
+                active = self.tunnel.is_active()
+            except Exception:
+                return VpnStatus(VpnState.UNKNOWN)
+            state = VpnState.ACTIVE if active else VpnState.INACTIVE
+            try:
+                if not plan.firewall.protect_dns:
+                    return VpnStatus(state)
+                self.coordinator.firewall.verify(plan.firewall, self.owner)
+                self.coordinator.routing.verify(
+                    plan.firewall, plan.routes, plan.table, plan.priority, active=active
+                )
+            except Exception:
+                return VpnStatus(state)
+            return VpnStatus(state, traffic_protected=True)
+
+
+def compose_client(
+    lifecycle: ProfileLifecycle,
+    config: VpnProfileConfig,
+    firewall: OwnedForwardGuard,
+    routing: RouteExecutor,
+) -> ClientRuntime:
+    """! @brief Bind the coordinator to the existing persistent profile lock."""
+    tunnel = ManagedTunnelRuntime(lifecycle, config)
+    coordinator = ClientLifecycle(
+        firewall, routing, lifecycle.store.lifecycle_lock,
+        tunnel.start, tunnel.stop, tunnel.verify,
+    )
+    return ClientRuntime(coordinator, tunnel, UUID(vpn_profile_uuid(config)))
