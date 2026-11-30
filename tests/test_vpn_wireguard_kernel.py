@@ -26,8 +26,8 @@ pytestmark = pytest.mark.skipif(
 
 @pytest.mark.parametrize(("masquerade", "dhcp"), [(False, False), (True, False), (True, True)])
 def test_encrypted_wireguard_recovery(masquerade: bool, dhcp: bool, tmp_path: Path) -> None:
-    if dhcp and not all(shutil.which(t) for t in ("dnsmasq", "dhclient")):
-        pytest.fail("DHCP integration requires dnsmasq and dhclient")
+    if dhcp and not all(shutil.which(t) for t in ("dnsmasq", "udhcpc")):
+        pytest.fail("DHCP integration requires dnsmasq and udhcpc")
     if os.geteuid() != 0 or not all(shutil.which(t) for t in ("ip", "wg", "nft", "ping")):
         pytest.fail("WireGuard integration requires root, iproute2, wg, nft and ping")
     prefix = f"nf-wg-{uuid4().hex[:8]}"
@@ -159,10 +159,10 @@ def test_encrypted_wireguard_recovery(masquerade: bool, dhcp: bool, tmp_path: Pa
             script = tmp_path / "lease.sh"
             script.write_text(
                 "#!/bin/sh\nset -eux\n"
-                'case "$reason" in BOUND|RENEW|REBIND|REBOOT)\n'
-                'ip addr replace "$new_ip_address/24" dev "$interface"\n'
-                'ip route replace default via "$new_routers" dev "$interface"\n'
-                f'printf "%s\\n" "$new_domain_name_servers" > "{tmp_path / "dns.tmp"}"\n'
+                'case "$1" in bound|renew)\n'
+                'ip addr replace "$ip/24" dev "$interface"\n'
+                'ip route replace default via "$router" dev "$interface"\n'
+                f'printf "%s\\n" "$dns" > "{tmp_path / "dns.tmp"}"\n'
                 f'mv "{tmp_path / "dns.tmp"}" "{tmp_path / "dns"}"\n'
                 ";; esac\n",
                 encoding="utf-8",
@@ -197,18 +197,15 @@ def test_encrypted_wireguard_recovery(masquerade: bool, dhcp: bool, tmp_path: Pa
                         "netns",
                         "exec",
                         lan,
-                        "dhclient",
-                        "-d",
-                        "-4",
-                        "-1",
-                        "-v",
-                        "-sf",
-                        str(script),
-                        "-lf",
-                        str(tmp_path / "client.leases"),
-                        "-pf",
-                        str(tmp_path / "client.pid"),
+                        "udhcpc",
+                        "-f",
+                        "-n",
+                        "-i",
                         "eth0",
+                        "-s",
+                        str(script),
+                        "-p",
+                        str(tmp_path / "client.pid"),
                     ],
                     stdout=client_log,
                     stderr=subprocess.STDOUT,
