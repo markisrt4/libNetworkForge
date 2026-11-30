@@ -169,6 +169,8 @@ class ProfileLifecycle:
         active = self._active_devices()
         if isinstance(config, VpnProfileConfig):
             raise LifecycleError("VPN activation requires verified routing and firewall policy")
+        if config.vpn.enabled or config.vpn.kill_switch:
+            raise LifecycleError("Protected hotspot requires VPN coordinator activation")
         interface = config.lan_wifi.interface
         if any(interface in devices for uuid, devices in active.items() if uuid != identifier):
             raise LifecycleError("LAN interface is occupied by another connection")
