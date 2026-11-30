@@ -38,9 +38,7 @@ class ManagedTunnelRuntime:
         if self._identifier() != identifier or identifier in self.lifecycle._active_devices():
             raise LifecycleError("VPN identity or activation changed during reload")
         verify_loaded_settings(self.lifecycle._run, identifier, self.config.interface)
-        self.lifecycle._run(
-            ["connection", "up", "uuid", identifier]
-        )
+        self.lifecycle._run(["connection", "up", "uuid", identifier])
         self.verify()
 
     def verify(self) -> None:
