@@ -186,7 +186,8 @@ def test_numeric_nat_protocol(protocol: int | str, valid: bool) -> None:
                             ("oifname", "wg0"),
                             ("nfproto", protocol),
                         )
-                    ] + [{"masquerade": None}],
+                    ]
+                    + [{"masquerade": None}],
                 }
             },
         ]
