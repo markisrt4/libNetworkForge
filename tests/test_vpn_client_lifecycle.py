@@ -232,3 +232,35 @@ def test_dhcp_rollback_failure_still_stops_tunnel() -> None:
     with pytest.raises(RouteExecutionError, match="rollback failed"):
         lifecycle.start(PLAN, OWNER)
     events.stop.assert_called_once_with()
+
+
+@pytest.mark.parametrize("operation", ["stop", "recover"])
+def test_hotspot_stops_before_routing_changes(operation: str) -> None:
+    lifecycle, events = setup()
+    lifecycle.dhcp = events.dhcp
+    getattr(lifecycle, operation)(PLAN, OWNER)
+    names = [item[0] for item in events.mock_calls]
+    mutation = "routing.deactivate" if operation == "stop" else "routing.reconcile"
+    assert names.index("dhcp.stop") < names.index(mutation) < names.index("stop")
+
+
+@pytest.mark.parametrize("operation", ["stop", "recover"])
+@pytest.mark.parametrize("component", ["dhcp", "firewall", "routing"])
+def test_shutdown_failure_still_stops_tunnel(operation: str, component: str) -> None:
+    lifecycle, events = setup()
+    lifecycle.dhcp = events.dhcp
+    if component == "dhcp":
+        events.dhcp.stop.side_effect = RuntimeError("injected")
+    elif component == "firewall":
+        events.firewall.verify.side_effect = FirewallError("injected")
+    elif operation == "stop":
+        events.routing.verify.side_effect = RouteExecutionError("injected")
+    else:
+        events.routing.reconcile.side_effect = RouteExecutionError("injected")
+    with pytest.raises(RuntimeError, match="injected"):
+        getattr(lifecycle, operation)(PLAN, OWNER)
+    events.dhcp.stop.assert_called_once_with()
+    events.stop.assert_called_once_with()
+    events.routing.deactivate.assert_not_called()
+    if component != "routing" or operation == "stop":
+        events.routing.reconcile.assert_not_called()
