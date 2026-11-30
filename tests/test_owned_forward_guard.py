@@ -156,3 +156,44 @@ def test_ipv4_nat_requires_exact_interfaces() -> None:
         OwnedForwardGuard(reader=observed).verify(policy, OWNER)
     with pytest.raises(FirewallError):
         OwnedForwardGuard(reader=lambda: raw.replace('"wg0"', '"eth0"')).verify(policy, OWNER)
+
+
+@pytest.mark.parametrize(("protocol", "valid"), [(2, True), (10, False), ("ipv6", False)])
+def test_numeric_nat_protocol(protocol: int | str, valid: bool) -> None:
+    policy = VpnForwardPolicy("wlan0", "wg0", masquerade_ipv4=True)
+    document = json.loads(observed())
+    common = {"family": "inet", "table": "networkforge_vpn"}
+    document["nftables"].extend(
+        [
+            {
+                "chain": {
+                    **common,
+                    "name": "vpn_nat",
+                    "type": "nat",
+                    "hook": "postrouting",
+                    "prio": 90,
+                    "policy": "accept",
+                }
+            },
+            {
+                "rule": {
+                    **common,
+                    "chain": "vpn_nat",
+                    "expr": [
+                        {"match": {"left": {"meta": {"key": key}}, "op": "==", "right": value}}
+                        for key, value in (
+                            ("iifname", "wlan0"),
+                            ("oifname", "wg0"),
+                            ("nfproto", protocol),
+                        )
+                    ] + [{"masquerade": None}],
+                }
+            },
+        ]
+    )
+    guard = OwnedForwardGuard(reader=lambda: json.dumps(document))
+    if valid:
+        guard.verify(policy, OWNER)
+    else:
+        with pytest.raises(FirewallError):
+            guard.verify(policy, OWNER)
