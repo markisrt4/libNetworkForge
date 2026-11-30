@@ -79,3 +79,60 @@ def test_kernel_policy_routes() -> None:
         executor.verify(policy, routes, 1000, 2000, active=False)
     finally:
         subprocess.run(["ip", "netns", "delete", namespace], check=True, timeout=15)
+
+
+def test_kernel_packet_guard() -> None:
+    if os.geteuid() != 0 or not all(shutil.which(tool) for tool in ("ip", "nft", "ping")):
+        pytest.fail("Packet tests require root, iproute2, nftables and ping")
+    prefix = f"nf-{uuid4().hex[:8]}"
+    router, lan, wan, vpn = (f"{prefix}-{name}" for name in ("r", "l", "w", "v"))
+    created: list[str] = []
+
+    def run(namespace: str, *args: str, rules: str | None = None) -> str:
+        return subprocess.run(
+            ["ip", "netns", "exec", namespace, *args],
+            input=rules, capture_output=True, text=True, check=True, timeout=15,
+        ).stdout
+
+    def ping(address: str) -> bool:
+        return subprocess.run(
+            ["ip", "netns", "exec", lan, "ping", "-c", "1", "-W", "1", address],
+            capture_output=True, check=False, timeout=5,
+        ).returncode == 0
+
+    try:
+        for namespace in (router, lan, wan, vpn):
+            subprocess.run(["ip", "netns", "add", namespace], check=True, timeout=15)
+            created.append(namespace)
+        for interface, peer, subnet in (
+            ("lan0", lan, "192.0.2"),
+            ("wan0", wan, "198.51.100"),
+            ("wg0", vpn, "203.0.113"),
+        ):
+            run(router, "ip", "link", "add", interface, "type", "veth",
+                "peer", "name", "eth0", "netns", peer)
+            run(router, "ip", "addr", "add", f"{subnet}.1/24", "dev", interface)
+            run(router, "ip", "link", "set", interface, "up")
+            run(peer, "ip", "addr", "add", f"{subnet}.2/24", "dev", "eth0")
+            run(peer, "ip", "link", "set", "eth0", "up")
+            run(peer, "ip", "route", "add", "default", "via", f"{subnet}.1")
+        run(router, "sysctl", "-w", "net.ipv4.ip_forward=1")
+        assert ping("198.51.100.2")
+        assert ping("203.0.113.2")
+        policy = VpnForwardPolicy("lan0", "wg0", protect_dns=True)
+        guard = OwnedForwardGuard(
+            lambda rules: run(router, "nft", "-f", "-", rules=rules),
+            lambda: run(router, "nft", "--json", "--numeric", "list", "table", "inet", "networkforge_vpn"),
+        )
+        guard.install(policy, uuid4())
+        assert ping("203.0.113.2")
+        assert not ping("198.51.100.2")
+        run(router, "ip", "link", "set", "wg0", "down")
+        assert not ping("203.0.113.2")
+        assert not ping("198.51.100.2")
+        run(router, "ip", "link", "set", "wg0", "up")
+        assert ping("203.0.113.2")
+        assert not ping("198.51.100.2")
+    finally:
+        for namespace in reversed(created):
+            subprocess.run(["ip", "netns", "delete", namespace], check=True, timeout=15)
