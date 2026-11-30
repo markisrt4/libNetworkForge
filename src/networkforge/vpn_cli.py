@@ -26,7 +26,9 @@ from .wireguard_config import parse_wireguard
 def main(argv: list[str] | None = None) -> int:
     """! @brief Execute explicit VPN operations without exposing credentials."""
     parser = argparse.ArgumentParser(description="Manage a protected WireGuard router")
-    parser.add_argument("action", choices=("validate", "install", "start", "status", "stop", "resume", "recover"))
+    parser.add_argument(
+        "action", choices=("validate", "install", "start", "status", "stop", "resume", "recover")
+    )
     parser.add_argument("--router-config", type=Path, required=True)
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--name", required=True)
@@ -43,12 +45,19 @@ def main(argv: list[str] | None = None) -> int:
         if args.interface == router.wan.interface:
             raise VpnProvisioningError("VPN and WAN interfaces must differ")
         config = VpnProfileConfig(
-            args.name, args.interface, VpnProtocol.WIREGUARD, VpnRole.CLIENT,
-            args.config.absolute(), dns_servers=tuple(ip_address(value) for value in args.dns),
+            args.name,
+            args.interface,
+            VpnProtocol.WIREGUARD,
+            VpnRole.CLIENT,
+            args.config.absolute(),
+            dns_servers=tuple(ip_address(value) for value in args.dns),
         )
         plan = plan_protected_client(
-            config, parse_wireguard(read_private_config(config.config_file)),
-            router.lan_wifi.interface, args.table, args.priority,
+            config,
+            parse_wireguard(read_private_config(config.config_file)),
+            router.lan_wifi.interface,
+            args.table,
+            args.priority,
         )
         render_dhcp_dns(plan)
         if args.action == "validate":
@@ -64,12 +73,18 @@ def main(argv: list[str] | None = None) -> int:
         hotspot = ManagedHotspotRuntime(lifecycle, router)
         dhcp = DhcpRuntime(
             DhcpDnsStore(Path("/etc/NetworkManager/dnsmasq-shared.d"), dedicated_host=True),
-            hotspot.is_active, hotspot.start, hotspot.stop,
+            hotspot.is_active,
+            hotspot.start,
+            hotspot.stop,
         )
         runtime = compose_client(lifecycle, config, OwnedForwardGuard(), RouteExecutor(), dhcp)
         if args.action == "status":
             status = runtime.status(plan)
-            print(json.dumps({"state": status.state.value, "traffic_protected": status.traffic_protected}))
+            print(
+                json.dumps(
+                    {"state": status.state.value, "traffic_protected": status.traffic_protected}
+                )
+            )
         else:
             operations = {
                 "start": runtime.coordinator.start,
@@ -78,8 +93,16 @@ def main(argv: list[str] | None = None) -> int:
                 "recover": runtime.coordinator.recover,
             }
             operations[args.action](plan, runtime.owner)
-    except (ValueError, OSError, LifecycleError, ProvisioningError, VpnProvisioningError,
-            FirewallError, RouteExecutionError, subprocess.SubprocessError):
+    except (
+        ValueError,
+        OSError,
+        LifecycleError,
+        ProvisioningError,
+        VpnProvisioningError,
+        FirewallError,
+        RouteExecutionError,
+        subprocess.SubprocessError,
+    ):
         print("VPN operation failed; inspect managed state before retrying")
         return 1
     return 0
