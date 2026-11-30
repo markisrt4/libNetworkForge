@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-version=0.8.0
+version=0.8.1
 artifact_dir="$(mktemp -d)"
 trap 'rm -rf "$artifact_dir"' EXIT
 base="https://github.com/markisrt4/forge-ci-dist/releases/download/v$version"
