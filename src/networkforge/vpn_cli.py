@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import sys
+from dataclasses import replace
 from ipaddress import ip_address
 from pathlib import Path
 
@@ -12,7 +13,7 @@ from .nft_forward_guard import FirewallError, OwnedForwardGuard
 from .profile_lifecycle import LifecycleError, ProfileLifecycle
 from .profile_store import ProfileStore
 from .provisioning import ProvisioningError
-from .router_config import RouterConfig
+from .router_config import RouterConfig, VpnConfig
 from .vpn_client_plan import plan_protected_client
 from .vpn_client_runtime import compose_client
 from .vpn_config import VpnProfileConfig, VpnProtocol, VpnRole
@@ -46,6 +47,7 @@ def main(argv: list[str] | None = None) -> int:
             raise VpnProvisioningError("A dedicated Wi-Fi LAN is required")
         if len({args.interface, router.wan.interface, router.lan_wifi.interface}) != 3:
             raise VpnProvisioningError("VPN, WAN and LAN interfaces must differ")
+        router = replace(router, vpn=VpnConfig(True, args.interface, True))
         config = VpnProfileConfig(
             args.name,
             args.interface,
