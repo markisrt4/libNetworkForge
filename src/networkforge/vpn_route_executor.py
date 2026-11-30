@@ -110,6 +110,56 @@ class RouteExecutor:
                 active=active and version in families,
             )
 
+    def reconcile(
+        self,
+        plan: PolicyRouteCommands,
+        policy: VpnForwardPolicy,
+        routes: VpnRoutePlan,
+        table: int,
+        priority: int,
+    ) -> None:
+        """! @brief Remove verified residual routing while retaining terminal rejection."""
+        from .vpn_route_verify import verify_family
+
+        families = {network.version for network in routes.destinations}
+        pending: list[tuple[str, ...]] = []
+        for version in (4, 6):
+            family = f"-{version}"
+            try:
+                rules = json.loads(self.runner(("ip", family, "-N", "-j", "rule", "show")))
+                inventory = json.loads(
+                    self.runner(("ip", family, "-N", "-j", "route", "show", "table", "all"))
+                )
+            except (ValueError, TypeError) as exc:
+                raise RouteExecutionError("Invalid kernel routing inventory") from exc
+            if not isinstance(rules, list) or not isinstance(inventory, list):
+                raise RouteExecutionError("Invalid kernel routing inventory")
+            if any(not isinstance(entry, dict) for entry in rules + inventory):
+                raise RouteExecutionError("Invalid kernel routing entry")
+            dedicated = [entry for entry in inventory if str(entry.get("table")) == str(table)]
+            verify_family(
+                rules,
+                dedicated,
+                lan=policy.lan_interface,
+                tunnel=policy.tunnel_interface,
+                table=table,
+                priority=priority,
+                active=version in families,
+                partial=True,
+            )
+            for command in plan.deactivate:
+                if command[1] != family:
+                    continue
+                if command[2] == "rule" and any(
+                    rule.get("priority") == priority for rule in rules
+                ):
+                    pending.append(command)
+                elif command[2] == "route" and dedicated:
+                    pending.append(command)
+        for command in pending:
+            self.runner(command)
+        self.verify(policy, routes, table, priority, active=False)
+
     def activate_verified(
         self,
         plan: PolicyRouteCommands,
