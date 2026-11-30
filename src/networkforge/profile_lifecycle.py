@@ -66,9 +66,7 @@ class ProfileLifecycle:
         return set(self._run(arguments).splitlines())
 
     def _filenames(self, identifier: str) -> list[str]:
-        output = self._run(
-            ["-t", "--escape", "no", "-f", "UUID,FILENAME", "connection", "show"]
-        )
+        output = self._run(["-t", "--escape", "no", "-f", "UUID,FILENAME", "connection", "show"])
         return [
             filename
             for line in output.splitlines()
