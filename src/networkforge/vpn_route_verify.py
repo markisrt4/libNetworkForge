@@ -58,7 +58,8 @@ def verify_family(
         route.get("dst") != "default"
         or route.get("dev") != tunnel
         or route.get("type", "unicast") != "unicast"
-        or set(route) - {"dst", "dev", "type", "table", "protocol", "scope", "flags", "metric"}
+        or route.get("pref", "medium") != "medium"
+        or set(route) - {"dst", "dev", "type", "table", "protocol", "scope", "flags", "metric", "pref"}
         or route.get("flags", [])
         or str(route.get("table", table)) != str(table)
     ):
