@@ -1,0 +1,78 @@
+"""Tests for managed NetworkManager tunnel operations."""
+
+from pathlib import Path
+from unittest.mock import Mock
+
+import pytest
+
+from networkforge.profile_lifecycle import LifecycleError, ProfileLifecycle
+from networkforge.vpn_config import VpnProfileConfig, VpnProtocol, VpnRole
+from networkforge.vpn_nm_runtime import ManagedTunnelRuntime
+
+CONFIG = VpnProfileConfig(
+    "client", "wg0", VpnProtocol.WIREGUARD, VpnRole.CLIENT, Path("/vpn.conf")
+)
+IDENTIFIER = "managed"
+
+
+def runtime() -> tuple[ManagedTunnelRuntime, Mock]:
+    lifecycle = Mock(spec=ProfileLifecycle)
+    lifecycle._verify_owned.return_value = IDENTIFIER
+    lifecycle._active_devices.return_value = {}
+    lifecycle._uuids.return_value = set()
+    return ManagedTunnelRuntime(lifecycle, CONFIG), lifecycle
+
+
+def test_start_owned_connection() -> None:
+    tunnel, lifecycle = runtime()
+    tunnel.start()
+    lifecycle._run.assert_called_once_with(
+        ["connection", "up", "uuid", IDENTIFIER, "ifname", "wg0"]
+    )
+    lifecycle._verify_runtime.assert_called_once_with(CONFIG, IDENTIFIER)
+
+
+def test_start_already_active() -> None:
+    tunnel, lifecycle = runtime()
+    lifecycle._active_devices.return_value = {IDENTIFIER: {"wg0"}}
+    tunnel.start()
+    lifecycle._run.assert_not_called()
+    lifecycle._verify_runtime.assert_called_once_with(CONFIG, IDENTIFIER)
+
+
+def test_foreign_interface_rejected() -> None:
+    tunnel, lifecycle = runtime()
+    lifecycle._active_devices.return_value = {"foreign": {"wg0"}}
+    with pytest.raises(LifecycleError, match="occupied"):
+        tunnel.start()
+    lifecycle._run.assert_not_called()
+
+
+def test_unowned_connection_rejected() -> None:
+    tunnel, lifecycle = runtime()
+    lifecycle._verify_owned.side_effect = LifecycleError("unowned")
+    with pytest.raises(LifecycleError, match="unowned"):
+        tunnel.start()
+    lifecycle._run.assert_not_called()
+
+
+def test_stop_confirms_inactive() -> None:
+    tunnel, lifecycle = runtime()
+    lifecycle._uuids.side_effect = [{IDENTIFIER}, set()]
+    tunnel.stop()
+    lifecycle._run.assert_called_once_with(["connection", "down", "uuid", IDENTIFIER])
+
+
+def test_stop_rejects_remaining_connection() -> None:
+    tunnel, lifecycle = runtime()
+    lifecycle._uuids.return_value = {IDENTIFIER}
+    with pytest.raises(LifecycleError, match="remains active"):
+        tunnel.stop()
+
+
+@pytest.mark.parametrize("active", [True, False])
+def test_inspect_state(active: bool) -> None:
+    tunnel, lifecycle = runtime()
+    lifecycle._uuids.return_value = {IDENTIFIER} if active else set()
+    assert tunnel.is_active() is active
+    lifecycle._run.assert_not_called()
