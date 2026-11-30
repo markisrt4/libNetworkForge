@@ -30,16 +30,28 @@ class ClientLifecycle:
             self.firewall.install(plan.firewall, owner)
             self.routing.prepare(plan.commands)
             self.routing.verify(plan.firewall, plan.routes, plan.table, plan.priority, active=False)
-            try:
-                self.tunnel_start()
-                self.tunnel_verify()
-                self.firewall.verify(plan.firewall, owner)
-                self.routing.activate_verified(
-                    plan.commands, plan.firewall, plan.routes, plan.table, plan.priority
-                )
-            except Exception:
-                self.tunnel_stop()
-                raise
+            self._activate(plan, owner)
+
+    def resume(self, plan: ClientPlan, owner: UUID) -> None:
+        """! @brief Resume only from a verified protected inactive routing state."""
+        if not plan.firewall.protect_dns:
+            raise ValueError("Protected activation requires DNS isolation")
+        with self.lock():
+            self.firewall.verify(plan.firewall, owner)
+            self.routing.verify(plan.firewall, plan.routes, plan.table, plan.priority, active=False)
+            self._activate(plan, owner)
+
+    def _activate(self, plan: ClientPlan, owner: UUID) -> None:
+        try:
+            self.tunnel_start()
+            self.tunnel_verify()
+            self.firewall.verify(plan.firewall, owner)
+            self.routing.activate_verified(
+                plan.commands, plan.firewall, plan.routes, plan.table, plan.priority
+            )
+        except Exception:
+            self.tunnel_stop()
+            raise
 
     def stop(self, plan: ClientPlan, owner: UUID) -> None:
         """! @brief Stop a verified active client without removing protective guards."""
