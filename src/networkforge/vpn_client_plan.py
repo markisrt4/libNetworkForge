@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from ipaddress import IPv4Address, IPv6Address, ip_address
 
+from .dns_config import DnsConfigError, validate_dns_servers
 from .vpn_config import VpnProfileConfig
 from .vpn_firewall import VpnForwardPolicy
 from .vpn_policy_routes import PolicyRouteCommands, plan_policy_routes
@@ -44,14 +45,10 @@ def plan_protected_client(
         raise VpnProvisioningError("Protected client requires a numeric endpoint") from None
     if address.is_unspecified or address.is_multicast or address.is_loopback:
         raise VpnProvisioningError("Invalid protected client endpoint")
-    for server in profile.dns_servers:
-        if (
-            server.is_unspecified
-            or server.is_multicast
-            or server.is_loopback
-            or server.is_link_local
-        ):
-            raise VpnProvisioningError("Invalid protected client DNS address")
+    try:
+        validate_dns_servers(profile.dns_servers)
+    except DnsConfigError as exc:
+        raise VpnProvisioningError("Invalid protected client DNS address") from exc
     firewall = VpnForwardPolicy(
         lan,
         profile.interface,
