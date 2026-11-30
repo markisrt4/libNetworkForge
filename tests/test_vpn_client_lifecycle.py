@@ -26,8 +26,12 @@ def setup() -> tuple[ClientLifecycle, Mock]:
     events.firewall = Mock(spec=OwnedForwardGuard)
     events.routing = Mock(spec=RouteExecutor)
     lifecycle = ClientLifecycle(
-        events.firewall, events.routing, nullcontext,
-        events.start, events.stop, events.verify,
+        events.firewall,
+        events.routing,
+        nullcontext,
+        events.start,
+        events.stop,
+        events.verify,
     )
     return lifecycle, events
 
@@ -36,8 +40,13 @@ def test_start_order() -> None:
     lifecycle, events = setup()
     lifecycle.start(PLAN, OWNER)
     assert [call[0] for call in events.mock_calls] == [
-        "routing.require_unused", "firewall.install", "routing.prepare",
-        "routing.verify", "start", "verify", "firewall.verify",
+        "routing.require_unused",
+        "firewall.install",
+        "routing.prepare",
+        "routing.verify",
+        "start",
+        "verify",
+        "firewall.verify",
         "routing.activate_verified",
     ]
 
@@ -65,8 +74,12 @@ def test_stop_order() -> None:
     lifecycle, events = setup()
     lifecycle.stop(PLAN, OWNER)
     assert [call[0] for call in events.mock_calls] == [
-        "firewall.verify", "routing.verify", "routing.deactivate",
-        "stop", "routing.verify", "firewall.verify",
+        "firewall.verify",
+        "routing.verify",
+        "routing.deactivate",
+        "stop",
+        "routing.verify",
+        "firewall.verify",
     ]
 
 

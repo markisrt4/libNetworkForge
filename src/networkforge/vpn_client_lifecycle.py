@@ -29,9 +29,7 @@ class ClientLifecycle:
             self.routing.require_unused(plan.table, plan.priority)
             self.firewall.install(plan.firewall, owner)
             self.routing.prepare(plan.commands)
-            self.routing.verify(
-                plan.firewall, plan.routes, plan.table, plan.priority, active=False
-            )
+            self.routing.verify(plan.firewall, plan.routes, plan.table, plan.priority, active=False)
             try:
                 self.tunnel_start()
                 self.tunnel_verify()
@@ -47,14 +45,10 @@ class ClientLifecycle:
         """! @brief Stop a verified active client without removing protective guards."""
         with self.lock():
             self.firewall.verify(plan.firewall, owner)
-            self.routing.verify(
-                plan.firewall, plan.routes, plan.table, plan.priority, active=True
-            )
+            self.routing.verify(plan.firewall, plan.routes, plan.table, plan.priority, active=True)
             try:
                 self.routing.deactivate(plan.commands)
             finally:
                 self.tunnel_stop()
-            self.routing.verify(
-                plan.firewall, plan.routes, plan.table, plan.priority, active=False
-            )
+            self.routing.verify(plan.firewall, plan.routes, plan.table, plan.priority, active=False)
             self.firewall.verify(plan.firewall, owner)
