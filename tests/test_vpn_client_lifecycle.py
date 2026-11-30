@@ -184,3 +184,21 @@ def test_recover_failed_shutdown_is_not_success() -> None:
     events.stop.side_effect = LifecycleError("still active")
     with pytest.raises(LifecycleError, match="still active"):
         lifecycle.recover(PLAN, OWNER)
+
+
+@pytest.mark.parametrize("operation", ["start", "resume"])
+def test_binding_failure_prevents_activation(operation: str) -> None:
+    lifecycle, events = setup()
+    lifecycle.verify_plan = Mock(side_effect=ValueError("configuration drift"))
+    with pytest.raises(ValueError, match="configuration drift"):
+        getattr(lifecycle, operation)(PLAN, OWNER)
+    assert not events.mock_calls
+
+
+def test_binding_drift_after_tunnel_start() -> None:
+    lifecycle, events = setup()
+    lifecycle.verify_plan = Mock(side_effect=[None, ValueError("configuration drift")])
+    with pytest.raises(ValueError, match="configuration drift"):
+        lifecycle.start(PLAN, OWNER)
+    events.routing.activate_verified.assert_not_called()
+    events.stop.assert_called_once_with()
