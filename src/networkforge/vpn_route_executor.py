@@ -3,26 +3,14 @@
 from __future__ import annotations
 
 import json
-import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from .routing_backend import RouteExecutionError as RouteExecutionError
+from .routing_backend import run_ip as run_ip
 from .vpn_firewall import VpnForwardPolicy
 from .vpn_policy_routes import PolicyRouteCommands
 from .vpn_routes import VpnRoutePlan
-
-
-class RouteExecutionError(RuntimeError):
-    """! @brief Kernel routing operation failed or ownership is uncertain."""
-
-
-def run_ip(command: tuple[str, ...]) -> str:
-    """! @brief Execute an iproute2 operation with bounded runtime."""
-    try:
-        result = subprocess.run(command, capture_output=True, text=True, timeout=10, check=True)
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise RouteExecutionError("Kernel routing operation failed") from exc
-    return result.stdout
 
 
 @dataclass(slots=True)
