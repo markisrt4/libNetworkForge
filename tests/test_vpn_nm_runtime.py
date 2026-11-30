@@ -9,9 +9,7 @@ from networkforge.profile_lifecycle import LifecycleError, ProfileLifecycle
 from networkforge.vpn_config import VpnProfileConfig, VpnProtocol, VpnRole
 from networkforge.vpn_nm_runtime import ManagedTunnelRuntime
 
-CONFIG = VpnProfileConfig(
-    "client", "wg0", VpnProtocol.WIREGUARD, VpnRole.CLIENT, Path("/vpn.conf")
-)
+CONFIG = VpnProfileConfig("client", "wg0", VpnProtocol.WIREGUARD, VpnRole.CLIENT, Path("/vpn.conf"))
 IDENTIFIER = "managed"
 
 
