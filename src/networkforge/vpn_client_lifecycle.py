@@ -54,6 +54,7 @@ class ClientLifecycle:
             self._activate(plan, owner)
 
     def _activate(self, plan: ClientPlan, owner: UUID) -> None:
+        routes_active = False
         try:
             if self.dhcp is not None:
                 self.dhcp.store.verify(plan, owner)
@@ -64,6 +65,7 @@ class ClientLifecycle:
             self.routing.activate_verified(
                 plan.commands, plan.firewall, plan.routes, plan.table, plan.priority
             )
+            routes_active = True
             if self.dhcp is not None:
                 self.dhcp.activate(plan, owner)
         except Exception:
@@ -71,7 +73,14 @@ class ClientLifecycle:
                 if self.dhcp is not None:
                     self.dhcp.stop()
             finally:
-                self.tunnel_stop()
+                try:
+                    if routes_active:
+                        self.routing.deactivate(plan.commands)
+                        self.routing.verify(
+                            plan.firewall, plan.routes, plan.table, plan.priority, active=False
+                        )
+                finally:
+                    self.tunnel_stop()
             raise
 
     def stop(self, plan: ClientPlan, owner: UUID) -> None:
