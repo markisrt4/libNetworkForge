@@ -42,12 +42,12 @@ class VpnProfileConfig:
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,14}", self.interface):
             raise ValueError("Invalid VPN interface name")
         if not isinstance(self.protocol, VpnProtocol):
-            raise ValueError("Invalid VPN protocol")
+            raise TypeError("Invalid VPN protocol")
         if not isinstance(self.role, VpnRole):
-            raise ValueError("Invalid VPN role")
+            raise TypeError("Invalid VPN role")
         if not self.config_file.is_absolute():
             raise ValueError("VPN configuration path must be absolute")
         if not isinstance(self.kill_switch, bool):
-            raise ValueError("Invalid VPN kill switch setting")
+            raise TypeError("Invalid VPN kill switch setting")
         if not all(isinstance(server, (IPv4Address, IPv6Address)) for server in self.dns_servers):
             raise ValueError("VPN DNS servers must be IP addresses")
