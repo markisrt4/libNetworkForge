@@ -3,6 +3,7 @@
 from typing import Any
 from uuid import UUID
 
+from .dns_firewall import dns_guard_inventory
 from .nft_inventory import matches_inventory
 from .vpn_firewall import VpnForwardPolicy
 
@@ -106,45 +107,5 @@ def matches_guard(raw: str, policy: VpnForwardPolicy, owner: UUID) -> bool:
             ]
         )
     if policy.protect_dns:
-        for hook, key, op, interface in (
-            ("input", "iifname", "==", lan),
-            ("output", "oifname", "!=", tunnel),
-        ):
-            chain = f"dns_{hook}"
-            expected.append(
-                (
-                    "chain",
-                    {
-                        **common,
-                        "name": chain,
-                        "type": "filter",
-                        "hook": hook,
-                        "prio": -10,
-                        "policy": "accept",
-                    },
-                )
-            )
-            for protocol in ("udp", "tcp"):
-                expected.append(
-                    (
-                        "rule",
-                        {
-                            **common,
-                            "chain": chain,
-                            "expr": [
-                                match(key, op, interface),
-                                {
-                                    "match": {
-                                        "left": {
-                                            "payload": {"protocol": protocol, "field": "dport"}
-                                        },
-                                        "op": "==",
-                                        "right": 53,
-                                    }
-                                },
-                                {"drop": None},
-                            ],
-                        },
-                    )
-                )
+        expected.extend(dns_guard_inventory(lan, tunnel, family="inet", table="networkforge_vpn"))
     return matches_inventory(raw, expected)
