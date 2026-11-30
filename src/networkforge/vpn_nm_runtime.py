@@ -32,9 +32,16 @@ class ManagedTunnelRuntime:
         ):
             raise LifecycleError("VPN interface is occupied")
         if identifier not in active:
-            self.lifecycle._run([
-                "connection", "up", "uuid", identifier, "ifname", self.config.interface,
-            ])
+            self.lifecycle._run(
+                [
+                    "connection",
+                    "up",
+                    "uuid",
+                    identifier,
+                    "ifname",
+                    self.config.interface,
+                ]
+            )
         self.verify()
 
     def verify(self) -> None:
