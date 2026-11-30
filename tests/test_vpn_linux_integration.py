@@ -1,8 +1,10 @@
 """! @brief Opt-in kernel integration checks in a disposable network namespace."""
 
+import json
 import os
 import shutil
 import subprocess
+import sys
 from ipaddress import ip_network
 from uuid import uuid4
 
@@ -136,6 +138,49 @@ def test_kernel_packet_guard(family: str) -> None:
             lambda: run(router, "nft", "--json", "--numeric", "list", "table", "inet", "networkforge_vpn"),
         )
         guard.install(policy, uuid4())
+        # Observe actual DNS packets after the production hooks.
+        run(router, "nft", "-f", "-", rules="""
+table inet nf_dns_probe {
+    chain input_probe {
+        type filter hook input priority -9; policy accept;
+        iifname "lan0" udp dport 53 counter
+        iifname "lan0" tcp dport 53 counter
+    }
+    chain output_probe {
+        type filter hook output priority -9; policy accept;
+        oifname "wan0" udp dport 53 counter
+        oifname "wan0" tcp dport 53 counter
+        oifname "wg0" udp dport 53 counter
+        oifname "wg0" tcp dport 53 counter
+    }
+}
+""")
+        # A UDP datagram or TCP SYN is sufficient to exercise the firewall.
+        probe = (
+            "import socket,sys; "
+            "s=socket.socket(int(sys.argv[1]),int(sys.argv[2])); "
+            "s.settimeout(0.3); "
+            "a=(sys.argv[3],53); "
+            "s.sendto(b'probe',a) if s.type==socket.SOCK_DGRAM else s.connect_ex(a)"
+        )
+        af = "2" if family == "-4" else "10"
+        router_address = "192.0.2.1" if family == "-4" else "2001:db8:1::1"
+        for socket_type in ("1", "2"):
+            for source, address in (
+                (lan, router_address),
+                (router, wan_address),
+                (router, vpn_address),
+            ):
+                run(source, sys.executable, "-c", probe, af, socket_type, address)
+        inventory = json.loads(run(router, "nft", "-j", "list", "table", "inet", "nf_dns_probe"))
+        counts = [
+            expr["counter"]["packets"]
+            for item in inventory["nftables"]
+            for expr in item.get("rule", {}).get("expr", [])
+            if "counter" in expr
+        ]
+        assert counts[:4] == [0, 0, 0, 0]
+        assert len(counts) == 6 and all(count > 0 for count in counts[4:])
         # Diagnostic counters are isolated from the production guard.
         diagnostic = """
 table inet nf_debug {
