@@ -52,6 +52,11 @@ def plan_protected_client(
             or server.is_link_local
         ):
             raise VpnProvisioningError("Invalid protected client DNS address")
-    firewall = VpnForwardPolicy(lan, profile.interface, protect_dns=True)
+    firewall = VpnForwardPolicy(
+        lan,
+        profile.interface,
+        protect_dns=True,
+        masquerade_ipv4=any(network.version == 4 for network in routes.destinations),
+    )
     commands = plan_policy_routes(firewall, routes, table, priority)
     return ClientPlan(firewall, routes, commands, table, priority, profile.dns_servers)
