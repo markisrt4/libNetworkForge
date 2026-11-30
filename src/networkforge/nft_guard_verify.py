@@ -174,6 +174,9 @@ def matches_guard(raw: str, policy: VpnForwardPolicy, owner: UUID) -> bool:
             if not isinstance(comparison, dict):
                 continue
             right = comparison.get("right")
+            if comparison.get("left") == {"meta": {"key": "nfproto"}} and right == 2:
+                comparison["right"] = "ipv4"
+                continue
             if comparison.get("left") == {"ct": {"key": "state"}} and right in (
                 {"set": [2, 4]},
                 {"set": [4, 2]},
