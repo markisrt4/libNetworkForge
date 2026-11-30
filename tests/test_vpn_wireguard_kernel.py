@@ -67,6 +67,7 @@ def test_encrypted_wireguard_recovery() -> None:
             run(remote, "ip", "link", "set", "eth0", "up")
         run(lan, "ip", "route", "add", "default", "via", "192.0.2.1")
         run(router, "sysctl", "-w", "net.ipv4.ip_forward=1")
+        run(peer, "ip", "route", "add", "192.0.2.0/24", "via", "198.51.100.1")
         assert ping("198.51.100.2")
         for ns, address in ((router, "10.77.0.1/24"), (peer, "10.77.0.2/24")):
             run(ns, "ip", "link", "add", "wg0", "type", "wireguard")
@@ -86,7 +87,7 @@ def test_encrypted_wireguard_recovery() -> None:
             "allowed-ips", "0.0.0.0/0", "endpoint", "198.51.100.2:51820",
         )
         run(peer, "ip", "link", "set", "wg0", "up")
-        run(peer, "ip", "route", "add", "192.0.2.0/24", "dev", "wg0")
+        run(peer, "ip", "route", "replace", "192.0.2.0/24", "dev", "wg0")
         run(router, "ip", "link", "set", "wg0", "up")
         policy = VpnForwardPolicy("lan0", "wg0", protect_dns=True)
         owner = uuid4()
