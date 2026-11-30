@@ -7,7 +7,7 @@ from uuid import UUID
 
 from .nft_forward_guard import OwnedForwardGuard
 from .vpn_client_plan import ClientPlan
-from .vpn_route_executor import RouteExecutor
+from .vpn_route_executor import RouteExecutionError, RouteExecutor
 
 
 @dataclass(slots=True)
@@ -60,6 +60,27 @@ class ClientLifecycle:
             self.routing.verify(plan.firewall, plan.routes, plan.table, plan.priority, active=True)
             try:
                 self.routing.deactivate(plan.commands)
+            finally:
+                self.tunnel_stop()
+            self.routing.verify(plan.firewall, plan.routes, plan.table, plan.priority, active=False)
+            self.firewall.verify(plan.firewall, owner)
+
+    def recover(self, plan: ClientPlan, owner: UUID) -> None:
+        """! @brief Reconcile verified routing to a protected inactive state."""
+        if not plan.firewall.protect_dns:
+            raise ValueError("Recovery requires DNS isolation")
+        with self.lock():
+            try:
+                self.firewall.verify(plan.firewall, owner)
+                try:
+                    self.routing.verify(
+                        plan.firewall, plan.routes, plan.table, plan.priority, active=False
+                    )
+                except RouteExecutionError:
+                    self.routing.verify(
+                        plan.firewall, plan.routes, plan.table, plan.priority, active=True
+                    )
+                    self.routing.deactivate(plan.commands)
             finally:
                 self.tunnel_stop()
             self.routing.verify(plan.firewall, plan.routes, plan.table, plan.priority, active=False)
