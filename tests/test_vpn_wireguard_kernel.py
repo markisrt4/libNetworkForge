@@ -3,6 +3,7 @@
 import os
 import shutil
 import subprocess
+import time
 from ipaddress import IPv4Address, ip_network
 from pathlib import Path
 from uuid import uuid4
@@ -33,6 +34,7 @@ def test_encrypted_wireguard_recovery(masquerade: bool, dhcp: bool, tmp_path: Pa
     router, lan, peer = (f"{prefix}-{suffix}" for suffix in ("r", "l", "p"))
     created: list[str] = []
     server: subprocess.Popen[str] | None = None
+    client: subprocess.Popen[str] | None = None
 
     def run(ns: str, *args: str, data: str | None = None) -> str:
         result = subprocess.run(
@@ -176,14 +178,17 @@ def test_encrypted_wireguard_recovery(masquerade: bool, dhcp: bool, tmp_path: Pa
                     "--keep-in-foreground",
                     f"--conf-file={config}",
                     "--pid-file=",
+                    "--user=root",
                 ],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 text=True,
             )
-            run(
-                lan,
+            client = subprocess.Popen(
+                [
+                "ip", "netns", "exec", lan,
                 "dhclient",
+                "-d",
                 "-4",
                 "-1",
                 "-v",
@@ -196,7 +201,18 @@ def test_encrypted_wireguard_recovery(masquerade: bool, dhcp: bool, tmp_path: Pa
                 "-e",
                 f"LEASE_DNS={tmp_path / 'dns'}",
                 "eth0",
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                text=True,
             )
+            deadline = time.monotonic() + 30
+            while not (tmp_path / "dns").exists():
+                if server.poll() is not None or client.poll() is not None:
+                    pytest.fail("DHCP server or client exited before lease acquisition")
+                if time.monotonic() >= deadline:
+                    pytest.fail("DHCP lease acquisition timed out")
+                time.sleep(0.1)
             assert (tmp_path / "dns").read_text().strip() == "10.77.0.2"
             assert "via 192.0.2.1" in run(lan, "ip", "route", "show", "default")
         assert ping("10.77.0.2")
@@ -217,6 +233,13 @@ def test_encrypted_wireguard_recovery(masquerade: bool, dhcp: bool, tmp_path: Pa
         executor.verify(policy, routes, 1000, 2000, active=False)
         assert not ping("198.51.100.2")
     finally:
+        if client is not None:
+            client.terminate()
+            try:
+                client.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                client.kill()
+                client.wait(timeout=5)
         if server is not None:
             server.terminate()
             try:
@@ -224,8 +247,5 @@ def test_encrypted_wireguard_recovery(masquerade: bool, dhcp: bool, tmp_path: Pa
             except subprocess.TimeoutExpired:
                 server.kill()
                 server.wait(timeout=5)
-        if dhcp and lan in created:
-            for pid in subprocess.check_output(["ip", "netns", "pids", lan], text=True).split():
-                subprocess.run(["kill", pid], check=False, timeout=5)
         for ns in reversed(created):
             subprocess.run(["ip", "netns", "delete", ns], check=True, timeout=15)
