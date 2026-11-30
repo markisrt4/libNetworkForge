@@ -21,7 +21,8 @@ for standalone use and integration into other applications.
 | Renegade installer and optional systemd boot activation | Implemented; deployment testing pending |
 | Existing hotspot status and default-route inspection | Implemented |
 | USB tethering, Wi-Fi WAN and automatic failover | Planned |
-| Wired LAN, custom DNS, VPN and kill switch | Planned |
+| WireGuard client, policy routing and DNS kill switch | Kernel integration validated; deployment pending |
+| Wired LAN, OpenVPN and split tunneling | Planned |
 | WPA3, 6 GHz AP, REST API and continuous health monitoring | Planned |
 
 Implemented means code exists, not that every distribution or adapter has been
@@ -34,6 +35,16 @@ ID). Actual AP support, firmware and interface names must be verified.
 Use a Debian or Ubuntu Linux system with Python 3.11+, NetworkManager,
 iproute2, iw, ethtool and USB utilities. Systemd is needed for the supplied
 deployment service, not for the Python library itself.
+
+Check Linux runtime dependencies without changing the system:
+
+```bash
+bash deploy/install-dependencies.sh --check
+```
+
+On a dedicated Debian-family router, install missing packages with
+`sudo bash deploy/install-dependencies.sh --install`. Package installation may
+start distribution services; use a local console or independent management path.
 
 For the target device, follow the [Renegade deployment guide](deploy/renegade/README.md).
 For development or read-only exploration:
@@ -71,7 +82,8 @@ interface carrying your management connection. Keep a wired or local console.
 ## Project scope
 
 NetworkForge delegates routing, DHCP, DNS and NAT to NetworkManager's shared
-IPv4 mode. It does not implement a DHCP server, firewall or VPN protocol.
+IPv4 mode. Protected VPN mode adds managed nftables guards and policy routing. It delegates
+cryptography to kernel WireGuard and does not implement a VPN protocol itself.
 The existing upstream connection must already be configured; the initial
 implementation does not force traffic onto a particular WAN or prove internet
 reachability. A default route is only a routing indicator.
