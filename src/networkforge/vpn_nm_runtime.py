@@ -49,6 +49,14 @@ class ManagedTunnelRuntime:
         identifier = self._identifier()
         self.lifecycle._verify_runtime(self.config, identifier)
 
+    def is_active(self) -> bool:
+        """! @brief Inspect the owned connection without changing runtime state."""
+        identifier = self._identifier()
+        if identifier not in self.lifecycle._uuids(active=True):
+            return False
+        self.verify()
+        return True
+
     def stop(self) -> None:
         """! @brief Stop only the owned UUID and confirm deactivation."""
         identifier = self._identifier()
