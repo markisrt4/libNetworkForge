@@ -52,3 +52,49 @@ The installer does not enable NetworkManager, activate the hotspot or change
 the WAN configuration. The oneshot service represents explicit activation,
 not continuous health monitoring. Hardware and distribution compatibility
 must be verified locally.
+
+## Protected WireGuard client deployment
+
+Use a dedicated router with a local console. Do not enable the ordinary router
+service alongside the protected VPN service.
+
+```bash
+sudo bash deploy/install-dependencies.sh --install
+sudo bash deploy/renegade/install-vpn.sh
+sudoedit /etc/networkforge/vpn-service.env
+sudo sh -c 'umask 077; set -C; : > /etc/networkforge/wireguard.conf'
+sudoedit /etc/networkforge/wireguard.conf
+```
+
+Configure the router and Wi-Fi password as above. The WireGuard configuration
+must be private, use a numeric peer endpoint, and provide a default AllowedIPs
+route for each configured tunnel address family. Supply DNS explicitly through
+the VPN environment; do not include wg-quick hooks or DNS directives.
+
+For the example environment values, validate and install inactive profiles:
+
+```bash
+sudo /opt/networkforge/venv/bin/networkforge-vpn validate \
+    --router-config /etc/networkforge/router.toml \
+    --config /etc/networkforge/wireguard.conf \
+    --name travel --interface wg0 --dns 10.0.0.1 --table 1000 --priority 2000
+sudo /opt/networkforge/venv/bin/networkforge-vpn install --dedicated-host \
+    --router-config /etc/networkforge/router.toml \
+    --config /etc/networkforge/wireguard.conf \
+    --name travel --interface wg0 --dns 10.0.0.1 --table 1000 --priority 2000
+```
+
+Replace example values with those in the environment file. Disable the ordinary
+router service before manually starting the VPN service:
+
+```bash
+sudo systemctl disable --now networkforge-router.service
+sudo systemctl start networkforge-vpn.service
+sudo systemctl status networkforge-vpn.service
+sudo journalctl -u networkforge-vpn.service -n 50
+```
+
+Do not enable automatic VPN startup until boot-time isolation and real
+NetworkManager deployment have been qualified. Kernel integration tests cover
+encrypted IPv4 forwarding and route recovery, not the complete boot lifecycle.
+Stopping the VPN retains its protective firewall and terminal rejection rules.
