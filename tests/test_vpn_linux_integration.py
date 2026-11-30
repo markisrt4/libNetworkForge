@@ -3,12 +3,12 @@
 import os
 import shutil
 import subprocess
-from uuid import uuid4
 from ipaddress import ip_network
+from uuid import uuid4
 
 import pytest
 
-from networkforge.nft_forward_guard import OwnedForwardGuard
+from networkforge.nft_forward_guard import FirewallError, OwnedForwardGuard
 from networkforge.vpn_firewall import VpnForwardPolicy
 from networkforge.vpn_policy_routes import plan_policy_routes
 from networkforge.vpn_route_executor import RouteExecutor
@@ -45,6 +45,9 @@ def test_kernel_guard_round_trip() -> None:
         owner = uuid4()
         guard.install(policy, owner)
         guard.verify(policy, owner)
+        run("nft", "add", "rule", "inet", "networkforge_vpn", "forward_guard", "accept")
+        with pytest.raises(FirewallError):
+            guard.verify(policy, owner)
     finally:
         subprocess.run(["ip", "netns", "delete", namespace], check=True, timeout=15)
 
@@ -81,7 +84,8 @@ def test_kernel_policy_routes() -> None:
         subprocess.run(["ip", "netns", "delete", namespace], check=True, timeout=15)
 
 
-def test_kernel_packet_guard() -> None:
+@pytest.mark.parametrize("family", ["-4", "-6"])
+def test_kernel_packet_guard(family: str) -> None:
     if os.geteuid() != 0 or not all(shutil.which(tool) for tool in ("ip", "nft", "ping")):
         pytest.fail("Packet tests require root, iproute2, nftables and ping")
     prefix = f"nf-{uuid4().hex[:8]}"
@@ -94,9 +98,9 @@ def test_kernel_packet_guard() -> None:
             input=rules, capture_output=True, text=True, check=True, timeout=15,
         ).stdout
 
-    def ping(address: str) -> bool:
+    def ping(address: str, source: str = lan) -> bool:
         return subprocess.run(
-            ["ip", "netns", "exec", lan, "ping", "-c", "1", "-W", "1", address],
+            ["ip", "netns", "exec", source, "ping", family, "-c", "1", "-W", "1", address],
             capture_output=True, check=False, timeout=5,
         ).returncode == 0
 
@@ -104,11 +108,11 @@ def test_kernel_packet_guard() -> None:
         for namespace in (router, lan, wan, vpn):
             subprocess.run(["ip", "netns", "add", namespace], check=True, timeout=15)
             created.append(namespace)
-        for interface, peer, subnet in (
+        for index, (interface, peer, subnet) in enumerate((
             ("lan0", lan, "192.0.2"),
             ("wan0", wan, "198.51.100"),
             ("wg0", vpn, "203.0.113"),
-        ):
+        ), start=1):
             run(router, "ip", "link", "add", interface, "type", "veth",
                 "peer", "name", "eth0", "netns", peer)
             run(router, "ip", "addr", "add", f"{subnet}.1/24", "dev", interface)
@@ -116,9 +120,16 @@ def test_kernel_packet_guard() -> None:
             run(peer, "ip", "addr", "add", f"{subnet}.2/24", "dev", "eth0")
             run(peer, "ip", "link", "set", "eth0", "up")
             run(peer, "ip", "route", "add", "default", "via", f"{subnet}.1")
+            run(router, "ip", "-6", "addr", "add", f"2001:db8:{index}::1/64", "dev", interface, "nodad")
+            run(peer, "ip", "-6", "addr", "add", f"2001:db8:{index}::2/64", "dev", "eth0", "nodad")
+            run(peer, "ip", "-6", "route", "add", "default", "via", f"2001:db8:{index}::1")
         run(router, "sysctl", "-w", "net.ipv4.ip_forward=1")
-        assert ping("198.51.100.2")
-        assert ping("203.0.113.2")
+        run(router, "sysctl", "-w", "net.ipv6.conf.all.forwarding=1")
+        wan_address = "198.51.100.2" if family == "-4" else "2001:db8:2::2"
+        vpn_address = "203.0.113.2" if family == "-4" else "2001:db8:3::2"
+        lan_address = "192.0.2.2" if family == "-4" else "2001:db8:1::2"
+        assert ping(wan_address)
+        assert ping(vpn_address)
         policy = VpnForwardPolicy("lan0", "wg0", protect_dns=True)
         guard = OwnedForwardGuard(
             lambda rules: run(router, "nft", "-f", "-", rules=rules),
@@ -148,15 +159,28 @@ table inet nf_debug {
             run(router, "nft", "-f", "-", rules=diagnostic)
         except subprocess.CalledProcessError as exc:
             pytest.fail(f"Diagnostic nftables installation failed: {exc.stderr}")
-        connected = ping("203.0.113.2")
+        connected = ping(vpn_address)
         assert connected, run(router, "nft", "list", "ruleset")
-        assert not ping("198.51.100.2")
+        assert not ping(lan_address, vpn)
+        routes = VpnRoutePlan("wg0", (ip_network("0.0.0.0/0"), ip_network("::/0")))
+        commands = plan_policy_routes(policy, routes, 1000, 2000)
+        executor = RouteExecutor(lambda command: run(router, *command))
+        executor.require_unused(1000, 2000)
+        executor.prepare(commands)
+        assert not ping(vpn_address)
+        executor.activate_verified(commands, policy, routes, 1000, 2000)
+        assert ping(vpn_address)
+        assert not ping(wan_address)
         run(router, "ip", "link", "set", "wg0", "down")
-        assert not ping("203.0.113.2")
-        assert not ping("198.51.100.2")
+        assert not ping(vpn_address)
+        assert not ping(wan_address)
         run(router, "ip", "link", "set", "wg0", "up")
-        assert ping("203.0.113.2")
-        assert not ping("198.51.100.2")
+        assert ping(vpn_address)
+        assert not ping(wan_address)
+        executor.deactivate(commands)
+        executor.verify(policy, routes, 1000, 2000, active=False)
+        assert not ping(vpn_address)
+        assert not ping(wan_address)
     finally:
         for namespace in reversed(created):
             subprocess.run(["ip", "netns", "delete", namespace], check=True, timeout=15)
