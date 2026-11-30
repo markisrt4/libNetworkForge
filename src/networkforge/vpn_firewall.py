@@ -12,6 +12,7 @@ class VpnForwardPolicy:
 
     lan_interface: str
     tunnel_interface: str
+    protect_dns: bool = False
 
     def __post_init__(self) -> None:
         """! @brief Reject unsafe or overlapping interface identifiers."""
@@ -23,12 +24,26 @@ class VpnForwardPolicy:
 
 
 def render_forward_guard(policy: VpnForwardPolicy) -> str:
-    """! @brief Render a dual-stack forwarding guard without changing host traffic.
+    """! @brief Render a dual-stack forwarding guard with optional DNS isolation.
     @param policy Protected LAN and tunnel interface configuration.
     @return nftables ruleset for a dedicated table.
     """
     lan = policy.lan_interface
     tunnel = policy.tunnel_interface
+    dns = ""
+    if policy.protect_dns:
+        dns = (
+            "    chain dns_input {\n"
+            "        type filter hook input priority -10; policy accept;\n"
+            f'        iifname "{lan}" udp dport 53 drop\n'
+            f'        iifname "{lan}" tcp dport 53 drop\n'
+            "    }\n"
+            "    chain dns_output {\n"
+            "        type filter hook output priority -10; policy accept;\n"
+            f'        oifname != "{tunnel}" udp dport 53 drop\n'
+            f'        oifname != "{tunnel}" tcp dport 53 drop\n'
+            "    }\n"
+        )
     return (
         "table inet networkforge_vpn {\n"
         "    chain forward_guard {\n"
@@ -37,5 +52,5 @@ def render_forward_guard(policy: VpnForwardPolicy) -> str:
         f'        oifname "{lan}" iifname != "{tunnel}" drop\n'
         f'        oifname "{lan}" ct state != established,related drop\n'
         "    }\n"
-        "}\n"
+        f"{dns}}}\n"
     )
