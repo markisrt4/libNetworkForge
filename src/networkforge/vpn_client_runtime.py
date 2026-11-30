@@ -41,7 +41,13 @@ class ClientRuntime:
                 self.coordinator.routing.verify(
                     plan.firewall, plan.routes, plan.table, plan.priority, active=active
                 )
-            except (FirewallError, RouteExecutionError, ProvisioningError, VpnProvisioningError, OSError):
+            except (
+                FirewallError,
+                RouteExecutionError,
+                ProvisioningError,
+                VpnProvisioningError,
+                OSError,
+            ):
                 return VpnStatus(state)
             return VpnStatus(state, traffic_protected=True)
 
