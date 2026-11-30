@@ -9,6 +9,8 @@ from typing import Concatenate, ParamSpec, TypeVar
 from .profile_store import ProfileStore
 from .provisioning import profile_uuid
 from .router_config import RouterConfig
+from .vpn_config import VpnProfileConfig
+from .vpn_provisioning import vpn_profile_uuid
 
 
 class LifecycleError(RuntimeError):
@@ -63,9 +65,11 @@ class ProfileLifecycle:
         return set(self._run(arguments).splitlines())
 
     @_serialized
-    def install(self, config: RouterConfig) -> Path:
+    def install(self, config: RouterConfig | VpnProfileConfig) -> Path:
         """Install and load a profile, leaving activation explicit."""
-        identifier = profile_uuid(config)
+        identifier = (
+            vpn_profile_uuid(config) if isinstance(config, VpnProfileConfig) else profile_uuid(config)
+        )
         if identifier in self._uuids(active=True):
             raise LifecycleError("Managed connection is active")
         path = self.store.path_for(config)
@@ -93,9 +97,11 @@ class ProfileLifecycle:
         return path
 
     @_serialized
-    def remove(self, config: RouterConfig) -> bool:
+    def remove(self, config: RouterConfig | VpnProfileConfig) -> bool:
         """Remove an inactive profile and refresh NetworkManager."""
-        identifier = profile_uuid(config)
+        identifier = (
+            vpn_profile_uuid(config) if isinstance(config, VpnProfileConfig) else profile_uuid(config)
+        )
         if identifier in self._uuids(active=True):
             raise LifecycleError("Stop the managed connection before removal")
         removed = self.store.remove(config)
@@ -105,8 +111,10 @@ class ProfileLifecycle:
                 raise LifecycleError("Connection remains loaded after removal")
         return removed
 
-    def _verify_owned(self, config: RouterConfig) -> str:
-        identifier = profile_uuid(config)
+    def _verify_owned(self, config: RouterConfig | VpnProfileConfig) -> str:
+        identifier = (
+            vpn_profile_uuid(config) if isinstance(config, VpnProfileConfig) else profile_uuid(config)
+        )
         path = self.store.path_for(config)
         filenames = self._run(
             ["-g", "FILENAME", "connection", "show", "uuid", identifier]
@@ -136,19 +144,25 @@ class ProfileLifecycle:
             devices.setdefault(identifier, set()).update(device.split(","))
         return devices
 
-    def _verify_runtime(self, config: RouterConfig, identifier: str) -> None:
-        interface = config.lan_wifi.interface
+    def _verify_runtime(self, config: RouterConfig | VpnProfileConfig, identifier: str) -> None:
+        interface = (
+            config.interface if isinstance(config, VpnProfileConfig) else config.lan_wifi.interface
+        )
         if self._active_devices().get(identifier) != {interface}:
             raise LifecycleError("Managed connection is not active on the LAN interface")
+        if isinstance(config, VpnProfileConfig):
+            return
         addresses = self._run(["-g", "IP4.ADDRESS", "device", "show", interface]).splitlines()
         if str(config.lan_wifi.address) not in addresses:
             raise LifecycleError("Configured LAN IPv4 address is missing")
 
     @_serialized
-    def start(self, config: RouterConfig) -> None:
+    def start(self, config: RouterConfig | VpnProfileConfig) -> None:
         """Activate the managed profile and verify its active UUID."""
         identifier = self._verify_owned(config)
         active = self._active_devices()
+        if isinstance(config, VpnProfileConfig):
+            raise LifecycleError("VPN activation requires verified routing and firewall policy")
         interface = config.lan_wifi.interface
         if any(interface in devices for uuid, devices in active.items() if uuid != identifier):
             raise LifecycleError("LAN interface is occupied by another connection")
@@ -166,7 +180,7 @@ class ProfileLifecycle:
             raise
 
     @_serialized
-    def stop(self, config: RouterConfig) -> None:
+    def stop(self, config: RouterConfig | VpnProfileConfig) -> None:
         """Deactivate only the managed connection."""
         identifier = self._verify_owned(config)
         if identifier in self._uuids(active=True):
