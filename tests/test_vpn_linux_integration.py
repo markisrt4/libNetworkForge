@@ -74,7 +74,10 @@ def test_kernel_policy_routes() -> None:
         executor.require_unused(1000, 2000)
         executor.prepare(commands)
         executor.verify(policy, routes, 1000, 2000, active=False)
-        executor.activate_verified(commands, policy, routes, 1000, 2000)
+        executor.activate(commands)
+        for family in ("-4", "-6"):
+            print(run(("ip", family, "-N", "-j", "route", "show", "table", "all")))
+        executor.verify(policy, routes, 1000, 2000, active=True)
         executor.deactivate(commands)
         executor.verify(policy, routes, 1000, 2000, active=False)
     finally:
@@ -125,7 +128,22 @@ def test_kernel_packet_guard() -> None:
             lambda: run(router, "nft", "--json", "--numeric", "list", "table", "inet", "networkforge_vpn"),
         )
         guard.install(policy, uuid4())
-        assert ping("203.0.113.2")
+        # Diagnostic counters are isolated from the production guard.
+        run(router, "nft", "-f", "-", rules=(
+            "table inet nf_debug { chain before_guard { "
+            "type filter hook forward priority -11; policy accept; "
+            "iifname wg0 ct state established counter; "
+            "iifname wg0 ct state related counter; "
+            "iifname wg0 ct state new counter; "
+            "iifname wg0 ct state invalid counter; "
+            "iifname wg0 ct state untracked counter; "
+            "iifname lan0 counter; } "
+            "chain after_guard { type filter hook forward priority -9; policy accept; "
+            "iifname wg0 counter; iifname lan0 counter; } }"
+        ))
+        connected = ping("203.0.113.2")
+        print(run(router, "nft", "list", "ruleset"))
+        assert connected
         assert not ping("198.51.100.2")
         run(router, "ip", "link", "set", "wg0", "down")
         assert not ping("203.0.113.2")
