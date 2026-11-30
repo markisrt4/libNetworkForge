@@ -7,7 +7,7 @@ if [[ $(id -u) != 0 ]]; then
     exit 1
 fi
 source_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
-for command in python3 nmcli iw ip systemctl; do
+for command in python3 nmcli iw ip systemctl systemd-analyze; do
     command -v "$command" >/dev/null || {
         echo "Missing dependency: $command" >&2
         exit 1
@@ -30,6 +30,8 @@ if [[ -e "$unit" || -L "$unit" ]]; then
 else
     install -m 0644 "$source_dir/deploy/renegade/networkforge-router.service" "$unit"
 fi
+echo "Verifying router service..."
+systemd-analyze verify "$unit"
 systemctl daemon-reload
 echo "Deployment prepared. No profile installed or service enabled."
 echo "Configure router.toml and wifi-password before validation."
