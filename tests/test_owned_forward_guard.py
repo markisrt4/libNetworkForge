@@ -121,12 +121,31 @@ def test_ipv4_nat_requires_exact_interfaces() -> None:
     common = {"family": "inet", "table": "networkforge_vpn"}
     document["nftables"].extend(
         [
-            {"chain": {**common, "name": "vpn_nat", "type": "nat",
-                       "hook": "postrouting", "prio": 90, "policy": "accept"}},
-            {"rule": {**common, "chain": "vpn_nat", "expr": [
-                {"match": {"left": {"meta": {"key": key}}, "op": "==", "right": value}}
-                for key, value in (("iifname", "wlan0"), ("oifname", "wg0"), ("nfproto", "ipv4"))
-            ] + [{"masquerade": None}]}},
+            {
+                "chain": {
+                    **common,
+                    "name": "vpn_nat",
+                    "type": "nat",
+                    "hook": "postrouting",
+                    "prio": 90,
+                    "policy": "accept",
+                }
+            },
+            {
+                "rule": {
+                    **common,
+                    "chain": "vpn_nat",
+                    "expr": [
+                        {"match": {"left": {"meta": {"key": key}}, "op": "==", "right": value}}
+                        for key, value in (
+                            ("iifname", "wlan0"),
+                            ("oifname", "wg0"),
+                            ("nfproto", "ipv4"),
+                        )
+                    ]
+                    + [{"masquerade": None}],
+                }
+            },
         ]
     )
     raw = json.dumps(document)
