@@ -1,8 +1,8 @@
 """! @brief Coordinate DHCP configuration with managed hotspot activation."""
 
 from collections.abc import Callable
-from typing import Generic, Protocol, TypeVar
 from dataclasses import dataclass
+from typing import Generic, Protocol, TypeVar
 from uuid import UUID
 
 from .dhcp_config import DhcpConfigError
@@ -21,7 +21,6 @@ class DhcpStoreIf(Protocol[ConfigT_contra]):
     def verify(self, plan: ConfigT_contra, owner: UUID) -> None:
         """! @brief Verify owned configuration."""
         ...
-
 
 
 @dataclass(slots=True)

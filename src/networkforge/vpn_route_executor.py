@@ -11,7 +11,6 @@ from .vpn_firewall import VpnForwardPolicy
 from .vpn_policy_routes import PolicyRouteCommands
 from .vpn_routes import VpnRoutePlan
 
-
 __all__ = ["RouteExecutionError", "RouteExecutor", "run_ip"]
 
 

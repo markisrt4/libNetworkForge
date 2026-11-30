@@ -2,6 +2,7 @@
 
 import subprocess
 
+
 class FirewallError(RuntimeError):
     """! @brief Firewall operation could not be completed safely."""
 

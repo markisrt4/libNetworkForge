@@ -10,8 +10,14 @@ from .nft_backend import FirewallError, run_nft
 from .nft_guard_verify import matches_guard
 from .vpn_firewall import VpnForwardPolicy, render_forward_guard
 
-
-__all__ = ["FirewallError", "NftForwardGuard", "OwnedForwardGuard", "owned_rules", "read_guard", "run_nft"]
+__all__ = [
+    "FirewallError",
+    "NftForwardGuard",
+    "OwnedForwardGuard",
+    "owned_rules",
+    "read_guard",
+    "run_nft",
+]
 
 
 class NftForwardGuard:

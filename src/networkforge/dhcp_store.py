@@ -7,8 +7,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from uuid import UUID
 
-from .profile_store import _publish_no_replace
 from .dhcp_config import DhcpConfigError
+from .profile_store import _publish_no_replace
 
 
 @dataclass(frozen=True, slots=True)
