@@ -8,8 +8,14 @@ import pytest
 from networkforge.vpn_cli import main
 
 ARGS = [
-    "--router-config", "/router.toml", "--config", "/wg.conf",
-    "--name", "travel", "--dns", "10.0.0.1",
+    "--router-config",
+    "/router.toml",
+    "--config",
+    "/wg.conf",
+    "--name",
+    "travel",
+    "--dns",
+    "10.0.0.1",
 ]
 
 

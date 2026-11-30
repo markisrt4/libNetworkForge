@@ -30,7 +30,9 @@ def test_start(runtime: ManagedHotspotRuntime) -> None:
     cast(MagicMock, runtime.lifecycle)._run.assert_called_once_with(
         ["connection", "up", "uuid", "owned", "ifname", "wlan0"]
     )
-    cast(MagicMock, runtime.lifecycle)._verify_runtime.assert_called_once_with(runtime.config, "owned")
+    cast(MagicMock, runtime.lifecycle)._verify_runtime.assert_called_once_with(
+        runtime.config, "owned"
+    )
 
 
 def test_foreign_interface(runtime: ManagedHotspotRuntime) -> None:
@@ -43,7 +45,9 @@ def test_foreign_interface(runtime: ManagedHotspotRuntime) -> None:
 def test_stop(runtime: ManagedHotspotRuntime) -> None:
     cast(MagicMock, runtime.lifecycle)._uuids.side_effect = [{"owned"}, set()]
     runtime.stop()
-    cast(MagicMock, runtime.lifecycle)._run.assert_called_once_with(["connection", "down", "uuid", "owned"])
+    cast(MagicMock, runtime.lifecycle)._run.assert_called_once_with(
+        ["connection", "down", "uuid", "owned"]
+    )
 
 
 def test_stop_failure(runtime: ManagedHotspotRuntime) -> None:

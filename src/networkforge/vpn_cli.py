@@ -3,8 +3,8 @@
 import argparse
 import json
 import os
-import sys
 import subprocess
+import sys
 from ipaddress import ip_address
 from pathlib import Path
 
