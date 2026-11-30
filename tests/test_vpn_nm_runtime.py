@@ -45,7 +45,7 @@ def test_start_owned_connection() -> None:
     tunnel.start()
     assert [item for item in lifecycle._run.call_args_list if item.args[0][0] == "connection"] == [
         call(["connection", "load", "/managed.nmconnection"]),
-        call(["connection", "up", "uuid", IDENTIFIER, "ifname", "wg0"]),
+        call(["connection", "up", "uuid", IDENTIFIER]),
     ]
     lifecycle._verify_runtime.assert_called_once_with(CONFIG, IDENTIFIER)
 
