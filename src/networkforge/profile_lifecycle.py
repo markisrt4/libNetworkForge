@@ -65,6 +65,17 @@ class ProfileLifecycle:
             arguments.append("--active")
         return set(self._run(arguments).splitlines())
 
+    def _filenames(self, identifier: str) -> list[str]:
+        output = self._run(
+            ["-t", "--escape", "no", "-f", "UUID,FILENAME", "connection", "show"]
+        )
+        return [
+            filename
+            for line in output.splitlines()
+            for uuid, separator, filename in [line.partition(":")]
+            if separator and uuid == identifier
+        ]
+
     @_serialized
     def install(self, config: RouterConfig | VpnProfileConfig) -> Path:
         """Install and load a profile, leaving activation explicit."""
@@ -79,9 +90,7 @@ class ProfileLifecycle:
         loaded = identifier in self._uuids()
         if loaded:
             # Verify the loaded connection points at our exact managed keyfile.
-            filenames = self._run(
-                ["-g", "FILENAME", "connection", "show", "uuid", identifier]
-            ).splitlines()
+            filenames = self._filenames(identifier)
             if filenames != [str(path)] or not path.is_file():
                 raise LifecycleError("Connection UUID already loaded from another profile")
             return self.store.install(config)
@@ -123,9 +132,7 @@ class ProfileLifecycle:
             else profile_uuid(config)
         )
         path = self.store.path_for(config)
-        filenames = self._run(
-            ["-g", "FILENAME", "connection", "show", "uuid", identifier]
-        ).splitlines()
+        filenames = self._filenames(identifier)
         if filenames != [str(path)] or self.store._existing(path) is None:
             raise LifecycleError("Connection is not a managed profile")
         return identifier
