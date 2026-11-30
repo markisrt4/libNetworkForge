@@ -115,6 +115,13 @@ class ProfileStore:
             temporary.unlink(missing_ok=True)
         return path
 
+    def verify_vpn_content(self, config: VpnProfileConfig, content: str) -> None:
+        """! @brief Verify installed keyfile against the private source snapshot."""
+        self._check_directory()
+        expected = MARKER + render_wireguard(config, content)
+        if self._existing(self.path_for(config)) != expected:
+            raise ProvisioningError("Installed VPN profile differs from source configuration")
+
     def remove(self, config: RouterConfig | VpnProfileConfig) -> bool:
         """Remove an owned keyfile; caller must first ensure it is inactive."""
         self._check_directory()
