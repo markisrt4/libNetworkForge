@@ -22,9 +22,7 @@ def _value(value: str) -> str:
 
 def read_password(path: Path) -> str:
     """Read a private regular password file without following symlinks."""
-    with os.fdopen(
-        os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    ) as stream:
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)) as stream:
         info = os.fstat(stream.fileno())
         if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077:
             raise ProvisioningError("Password file must be a private regular file")

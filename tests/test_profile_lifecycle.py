@@ -115,9 +115,7 @@ def test_start_failure_deactivates_partial_connection():
     store.lifecycle_lock.return_value = nullcontext()
     path = Path("/example/profile.nmconnection")
     store.path_for.return_value = path
-    runner = Mock(
-        side_effect=[str(path), "", LifecycleError("up failed"), identifier, "", ""]
-    )
+    runner = Mock(side_effect=[str(path), "", LifecycleError("up failed"), identifier, "", ""])
     with pytest.raises(LifecycleError, match="up failed"):
         ProfileLifecycle(store, runner).start(config)
     runner.assert_any_call(["connection", "down", "uuid", identifier])

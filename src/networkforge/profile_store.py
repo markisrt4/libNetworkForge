@@ -58,11 +58,7 @@ class ProfileStore:
 
     def _check_directory(self) -> None:
         info = self.directory.lstat()
-        if (
-            not stat.S_ISDIR(info.st_mode)
-            or info.st_uid != os.geteuid()
-            or info.st_mode & 0o022
-        ):
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o022:
             raise ProvisioningError(
                 "Profile directory must be trusted and writable only by its owner"
             )
@@ -89,16 +85,12 @@ class ProfileStore:
         """Write a new profile atomically; reject changes to existing profiles."""
         self._check_directory()
         path = self.path_for(config)
-        content = MARKER + render_hotspot(
-            config, read_password(config.lan_wifi.password_file)
-        )
+        content = MARKER + render_hotspot(config, read_password(config.lan_wifi.password_file))
         existing = self._existing(path)
         if existing == content:
             return path
         if existing is not None:
-            raise ProvisioningError(
-                "Remove the inactive managed profile before replacing it"
-            )
+            raise ProvisioningError("Remove the inactive managed profile before replacing it")
         fd, name = tempfile.mkstemp(prefix=".networkforge-", dir=self.directory)
         temporary = Path(name)
         try:

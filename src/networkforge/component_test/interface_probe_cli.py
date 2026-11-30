@@ -68,9 +68,7 @@ def _print_interface(interface: NetworkInterface) -> None:
 
 def _parse_arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description=(
-            "Discover Linux network interfaces and display their capabilities."
-        )
+        description=("Discover Linux network interfaces and display their capabilities.")
     )
 
     parser.add_argument(
@@ -95,9 +93,7 @@ def main() -> int:
 
     if arguments.interface:
         interfaces = [
-            interface
-            for interface in interfaces
-            if interface.name == arguments.interface
+            interface for interface in interfaces if interface.name == arguments.interface
         ]
 
         if not interfaces:

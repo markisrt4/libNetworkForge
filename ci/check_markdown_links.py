@@ -42,10 +42,7 @@ def _markdown_files() -> list[Path]:
     files: list[Path] = []
     for path in PROJECT_ROOT.rglob("*.md"):
         relative = path.relative_to(PROJECT_ROOT)
-        if any(
-            part in EXCLUDED_PARTS or part.startswith(".venv-")
-            for part in relative.parts
-        ):
+        if any(part in EXCLUDED_PARTS or part.startswith(".venv-") for part in relative.parts):
             continue
         files.append(path)
     return sorted(files)
@@ -99,9 +96,7 @@ def _local_destination(
 def _destinations(markdown: str) -> list[str]:
     """Extract inline, image, and reference-style Markdown destinations."""
     destinations = [match.group(1) for match in INLINE_LINK_PATTERN.finditer(markdown)]
-    destinations.extend(
-        match.group(1) for match in REFERENCE_LINK_PATTERN.finditer(markdown)
-    )
+    destinations.extend(match.group(1) for match in REFERENCE_LINK_PATTERN.finditer(markdown))
     return destinations
 
 

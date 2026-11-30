@@ -31,9 +31,7 @@ class InterfaceProbe:
         """Return all network interfaces discovered on the host."""
 
         if not self.SYS_CLASS_NET.exists():
-            raise InterfaceProbeError(
-                f"Network sysfs path does not exist: {self.SYS_CLASS_NET}"
-            )
+            raise InterfaceProbeError(f"Network sysfs path does not exist: {self.SYS_CLASS_NET}")
 
         link_data = self._read_ip_link_data()
         address_data = self._read_ip_address_data()
@@ -445,13 +443,9 @@ class InterfaceProbe:
                 timeout=10,
             )
         except FileNotFoundError as exc:
-            raise InterfaceProbeError(
-                f"Required command is not installed: {command[0]}"
-            ) from exc
+            raise InterfaceProbeError(f"Required command is not installed: {command[0]}") from exc
         except subprocess.TimeoutExpired as exc:
-            raise InterfaceProbeError(
-                f"Command timed out: {' '.join(command)}"
-            ) from exc
+            raise InterfaceProbeError(f"Command timed out: {' '.join(command)}") from exc
         except subprocess.CalledProcessError as exc:
             stderr = exc.stderr.strip() if exc.stderr else ""
             message = f"Command failed: {' '.join(command)}"

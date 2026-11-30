@@ -65,43 +65,32 @@ class RouterManager:
 
         if wifi_config.enabled:
             if wifi_config.interface == wan_config.interface:
-                raise RouterManagerError(
-                    "WAN and Wi-Fi LAN interfaces cannot be the same"
-                )
+                raise RouterManagerError("WAN and Wi-Fi LAN interfaces cannot be the same")
 
             interfaces = {
-                interface.name: interface
-                for interface in self._interface_probe.discover()
+                interface.name: interface for interface in self._interface_probe.discover()
             }
 
             wifi_interface = interfaces.get(wifi_config.interface)
 
             if wifi_interface is None:
                 raise RouterManagerError(
-                    "Configured Wi-Fi LAN interface was not found: "
-                    f"{wifi_config.interface}"
+                    f"Configured Wi-Fi LAN interface was not found: {wifi_config.interface}"
                 )
 
             if not wifi_interface.capabilities.access_point:
                 raise RouterManagerError(
-                    "Configured Wi-Fi interface does not support AP mode: "
-                    f"{wifi_config.interface}"
+                    f"Configured Wi-Fi interface does not support AP mode: {wifi_config.interface}"
                 )
 
-            if (
-                wifi_config.driver is not None
-                and wifi_interface.driver != wifi_config.driver
-            ):
+            if wifi_config.driver is not None and wifi_interface.driver != wifi_config.driver:
                 raise RouterManagerError(
                     "Configured Wi-Fi driver does not match detected driver: "
                     f"expected {wifi_config.driver}, "
                     f"detected {wifi_interface.driver or '-'}"
                 )
 
-            if (
-                wifi_config.usb_id is not None
-                and wifi_interface.usb_id != wifi_config.usb_id
-            ):
+            if wifi_config.usb_id is not None and wifi_interface.usb_id != wifi_config.usb_id:
                 raise RouterManagerError(
                     "Configured Wi-Fi USB ID does not match detected device: "
                     f"expected {wifi_config.usb_id}, "
@@ -117,14 +106,10 @@ class RouterManager:
             lan_interface = self._config.lan_ethernet.interface
 
             if not lan_interface:
-                raise RouterManagerError(
-                    "Wired LAN is enabled but no interface is configured"
-                )
+                raise RouterManagerError("Wired LAN is enabled but no interface is configured")
 
             if lan_interface == wan_config.interface:
-                raise RouterManagerError(
-                    "WAN and wired LAN interfaces cannot be the same"
-                )
+                raise RouterManagerError("WAN and wired LAN interfaces cannot be the same")
 
     def start(self) -> RouterStatus:
         """Validate and start the configured router."""
@@ -159,9 +144,7 @@ class RouterManager:
             )
 
         if not config.lan_wifi.enabled:
-            raise RouterManagerError(
-                "NetworkManagerRouter currently requires Wi-Fi LAN"
-            )
+            raise RouterManagerError("NetworkManagerRouter currently requires Wi-Fi LAN")
 
         return NetworkManagerRouter(
             connection_name=config.router.name,

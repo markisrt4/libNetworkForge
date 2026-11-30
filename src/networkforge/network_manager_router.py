@@ -327,15 +327,11 @@ class NetworkManagerRouter(RouterIf):
                 f"Required command is not installed: {command[0]}"
             ) from exc
         except subprocess.TimeoutExpired as exc:
-            raise NetworkManagerRouterError(
-                f"Command timed out: {' '.join(command)}"
-            ) from exc
+            raise NetworkManagerRouterError(f"Command timed out: {' '.join(command)}") from exc
         except subprocess.CalledProcessError as exc:
             stderr = exc.stderr.strip() if exc.stderr else ""
 
-            message = (
-                f"Command failed with exit code {exc.returncode}: {' '.join(command)}"
-            )
+            message = f"Command failed with exit code {exc.returncode}: {' '.join(command)}"
 
             if stderr:
                 message = f"{message}: {stderr}"

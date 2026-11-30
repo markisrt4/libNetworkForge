@@ -1,0 +1,25 @@
+schema_version = 1
+policy_version = 1
+language = "python"
+profile = "library"
+
+[documentation]
+interface_contracts = true
+markdown_links = true
+mermaid_legends = true
+mermaid_legend_class = "forge-diagram-legend"
+
+[testing]
+faulthandler_timeout = 30
+timeout = 300
+verbose = true
+
+[diagnostics]
+persist_logs = true
+clipboard_on_failure = true
+retention_days = 30
+
+[quality]
+module_root = "src/networkforge"
+max_module_lines = 500
+stages = ["check", "types", "docs", "size", "test", "build"]

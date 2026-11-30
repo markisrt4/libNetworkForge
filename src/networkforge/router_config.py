@@ -92,9 +92,7 @@ class RouterConfig:
             with config_path.open("rb") as config_file:
                 data = tomllib.load(config_file)
         except FileNotFoundError as exc:
-            raise RouterConfigError(
-                f"Router configuration not found: {config_path}"
-            ) from exc
+            raise RouterConfigError(f"Router configuration not found: {config_path}") from exc
         except tomllib.TOMLDecodeError as exc:
             raise RouterConfigError(f"Invalid TOML in {config_path}: {exc}") from exc
 
@@ -116,23 +114,17 @@ class RouterConfig:
         try:
             address = IPv4Interface(address_text)
         except ValueError as exc:
-            raise RouterConfigError(
-                f"lan_wifi.address is invalid: {address_text}"
-            ) from exc
+            raise RouterConfigError(f"lan_wifi.address is invalid: {address_text}") from exc
 
         country = cls._require_string(wifi_data, "country").upper()
 
         if len(country) != 2 or not country.isalpha():
-            raise RouterConfigError(
-                "lan_wifi.country must be a two-letter country code"
-            )
+            raise RouterConfigError("lan_wifi.country must be a two-letter country code")
 
         band = cls._require_string(wifi_data, "band").lower()
 
         if band not in {"2.4ghz", "5ghz", "6ghz", "auto"}:
-            raise RouterConfigError(
-                "lan_wifi.band must be one of: 2.4ghz, 5ghz, 6ghz, auto"
-            )
+            raise RouterConfigError("lan_wifi.band must be one of: 2.4ghz, 5ghz, 6ghz, auto")
 
         security = cls._require_string(
             wifi_data,
@@ -140,9 +132,7 @@ class RouterConfig:
         ).lower()
 
         if security not in {"wpa2", "wpa3", "wpa2-wpa3"}:
-            raise RouterConfigError(
-                "lan_wifi.security must be one of: wpa2, wpa3, wpa2-wpa3"
-            )
+            raise RouterConfigError("lan_wifi.security must be one of: wpa2, wpa3, wpa2-wpa3")
 
         channel = cls._require_integer(wifi_data, "channel")
 

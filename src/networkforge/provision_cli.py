@@ -16,9 +16,7 @@ from .router_manager import RouterManager, RouterManagerError
 def main(argv: list[str] | None = None) -> int:
     """Validate, install or remove a managed router profile."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "action", choices=("validate", "install", "remove", "start", "stop")
-    )
+    parser.add_argument("action", choices=("validate", "install", "remove", "start", "stop"))
     parser.add_argument("--config", required=True, type=Path)
     args = parser.parse_args(argv)
     try:
