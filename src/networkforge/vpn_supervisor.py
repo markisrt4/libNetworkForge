@@ -29,15 +29,15 @@ class VpnSupervisor:
 
     def tick(self, now: float) -> bool:
         """! @brief Inspect protection and attempt recovery when retry is due."""
-        if not self.verify_protection():
+        protected = self.verify_protection()
+        if not protected:
             self.isolate()
-            return False
-        if self.inspect().healthy:
+        if protected and self.inspect().healthy:
             self.failures = 0
             self.next_attempt = 0.0
             self.grace_until = 0.0
             return True
-        if now < max(self.next_attempt, self.grace_until):
+        if now < self.next_attempt or (protected and now < self.grace_until):
             return False
         self.failures += 1
         delay = min(self.maximum_delay, self.initial_delay * 2 ** min(self.failures - 1, 30))
