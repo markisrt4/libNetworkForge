@@ -41,12 +41,15 @@ def test_encrypted_wireguard_recovery() -> None:
         return result.stdout
 
     def ping(address: str) -> bool:
-        return subprocess.run(
-            ["ip", "netns", "exec", lan, "ping", "-4", "-c", "1", "-W", "2", address],
-            capture_output=True,
-            check=False,
-            timeout=5,
-        ).returncode == 0
+        return (
+            subprocess.run(
+                ["ip", "netns", "exec", lan, "ping", "-4", "-c", "1", "-W", "2", address],
+                capture_output=True,
+                check=False,
+                timeout=5,
+            ).returncode
+            == 0
+        )
 
     try:
         for ns in (router, lan, peer):
@@ -58,8 +61,18 @@ def test_encrypted_wireguard_recovery() -> None:
             ("wan0", peer, "198.51.100"),
         ):
             run(
-                router, "ip", "link", "add", interface, "type", "veth",
-                "peer", "name", "eth0", "netns", remote,
+                router,
+                "ip",
+                "link",
+                "add",
+                interface,
+                "type",
+                "veth",
+                "peer",
+                "name",
+                "eth0",
+                "netns",
+                remote,
             )
             run(router, "ip", "addr", "add", f"{subnet}.1/24", "dev", interface)
             run(remote, "ip", "addr", "add", f"{subnet}.2/24", "dev", "eth0")
@@ -79,12 +92,28 @@ def test_encrypted_wireguard_recovery() -> None:
         run(router, "wg", "set", "wg0", "private-key", "/dev/stdin", data=router_key)
         run(peer, "wg", "set", "wg0", "private-key", "/dev/stdin", data=peer_key)
         run(
-            peer, "wg", "set", "wg0", "listen-port", "51820",
-            "peer", router_public, "allowed-ips", "10.77.0.1/32,192.0.2.0/24",
+            peer,
+            "wg",
+            "set",
+            "wg0",
+            "listen-port",
+            "51820",
+            "peer",
+            router_public,
+            "allowed-ips",
+            "10.77.0.1/32,192.0.2.0/24",
         )
         run(
-            router, "wg", "set", "wg0", "peer", peer_public,
-            "allowed-ips", "0.0.0.0/0", "endpoint", "198.51.100.2:51820",
+            router,
+            "wg",
+            "set",
+            "wg0",
+            "peer",
+            peer_public,
+            "allowed-ips",
+            "0.0.0.0/0",
+            "endpoint",
+            "198.51.100.2:51820",
         )
         run(peer, "ip", "link", "set", "wg0", "up")
         run(peer, "ip", "route", "replace", "192.0.2.0/24", "dev", "wg0")
