@@ -1,11 +1,12 @@
 """Tests for managed NetworkManager tunnel operations."""
 
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, call
 
 import pytest
 
 from networkforge.profile_lifecycle import LifecycleError, ProfileLifecycle
+from networkforge.profile_store import ProfileStore
 from networkforge.vpn_config import VpnProfileConfig, VpnProtocol, VpnRole
 from networkforge.vpn_nm_runtime import ManagedTunnelRuntime
 
@@ -14,7 +15,9 @@ IDENTIFIER = "managed"
 
 
 def runtime() -> tuple[ManagedTunnelRuntime, Mock]:
-    lifecycle = Mock(spec=[*dir(ProfileLifecycle), "_run"])
+    lifecycle = Mock(spec=[*dir(ProfileLifecycle), "_run", "store"])
+    lifecycle.store = Mock(spec=ProfileStore)
+    lifecycle.store.path_for.return_value = Path("/managed.nmconnection")
     lifecycle._verify_owned.return_value = IDENTIFIER
     lifecycle._active_devices.return_value = {}
     lifecycle._uuids.return_value = set()
@@ -24,18 +27,19 @@ def runtime() -> tuple[ManagedTunnelRuntime, Mock]:
 def test_start_owned_connection() -> None:
     tunnel, lifecycle = runtime()
     tunnel.start()
-    lifecycle._run.assert_called_once_with(
-        ["connection", "up", "uuid", IDENTIFIER, "ifname", "wg0"]
-    )
+    assert lifecycle._run.call_args_list == [
+        call(["connection", "load", "/managed.nmconnection"]),
+        call(["connection", "up", "uuid", IDENTIFIER, "ifname", "wg0"]),
+    ]
     lifecycle._verify_runtime.assert_called_once_with(CONFIG, IDENTIFIER)
 
 
 def test_start_already_active() -> None:
     tunnel, lifecycle = runtime()
     lifecycle._active_devices.return_value = {IDENTIFIER: {"wg0"}}
-    tunnel.start()
+    with pytest.raises(LifecycleError, match="Recover active VPN"):
+        tunnel.start()
     lifecycle._run.assert_not_called()
-    lifecycle._verify_runtime.assert_called_once_with(CONFIG, IDENTIFIER)
 
 
 def test_foreign_interface_rejected() -> None:
