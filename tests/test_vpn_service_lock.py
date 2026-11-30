@@ -9,9 +9,12 @@ from networkforge.vpn_service_lock import service_lock
 
 
 def test_exclusive_lock(tmp_path: Path) -> None:
-    with service_lock(tmp_path):
-        with pytest.raises(VpnProvisioningError, match="already running"), service_lock(tmp_path):
-            pytest.fail("Concurrent lock acquired")
+    with (
+        service_lock(tmp_path),
+        pytest.raises(VpnProvisioningError, match="already running"),
+        service_lock(tmp_path),
+    ):
+        pytest.fail("Concurrent lock acquired")
     with service_lock(tmp_path):
         assert (tmp_path / "networkforge-vpn.lock").stat().st_mode & 0o777 == 0o600
 
@@ -26,5 +29,8 @@ def test_untrusted_file(tmp_path: Path) -> None:
     path = tmp_path / "networkforge-vpn.lock"
     path.touch()
     path.chmod(0o644)
-    with pytest.raises(VpnProvisioningError, match="Untrusted VPN service lock"), service_lock(tmp_path):
+    with (
+        pytest.raises(VpnProvisioningError, match="Untrusted VPN service lock"),
+        service_lock(tmp_path),
+    ):
         pytest.fail("Untrusted file accepted")
