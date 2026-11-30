@@ -8,6 +8,10 @@ if [[ $(id -u) != 0 ]]; then
 fi
 source_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 bash "$source_dir/deploy/install-dependencies.sh" --check
+command -v systemd-analyze >/dev/null || {
+    echo "Missing dependency: systemd-analyze" >&2
+    exit 1
+}
 unit=/etc/systemd/system/networkforge-vpn.service
 guard_unit=/etc/systemd/system/networkforge-vpn-guard.service
 source_guard="$source_dir/deploy/systemd/networkforge-vpn-guard.service"
@@ -55,6 +59,8 @@ if [[ ! -e "$guard_unit" ]]; then
     install -m 0644 "$source_guard" "$guard_unit"
 fi
 install -d -m 0755 /etc/NetworkManager/dnsmasq-shared.d
+echo "Verifying installed VPN and boot guard services..."
+systemd-analyze verify "$guard_unit" "$unit"
 systemctl daemon-reload
 echo "VPN deployment prepared; no VPN profile installed or service enabled."
 echo "Configure private WireGuard credentials and VPN environment before provisioning."
