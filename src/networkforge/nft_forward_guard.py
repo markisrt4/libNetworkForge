@@ -6,6 +6,7 @@ import subprocess
 from collections.abc import Callable
 from uuid import UUID
 
+from .nft_guard_verify import matches_guard
 from .vpn_firewall import VpnForwardPolicy, render_forward_guard
 
 
@@ -52,7 +53,7 @@ def read_guard() -> str:
     """
     try:
         result = subprocess.run(
-            ["nft", "--numeric", "list", "table", "inet", "networkforge_vpn"],
+            ["nft", "--json", "--numeric", "list", "table", "inet", "networkforge_vpn"],
             capture_output=True,
             text=True,
             timeout=15,
@@ -94,9 +95,7 @@ class OwnedForwardGuard:
         @param policy Expected forwarding policy.
         @param owner Expected managed profile identifier.
         """
-        expected = owned_rules(policy, owner)
-        actual = self._read()
-        if actual.split() != expected.split():
+        if not matches_guard(self._read(), policy, owner):
             raise FirewallError("VPN forwarding guard does not match expected policy")
 
     def install(self, policy: VpnForwardPolicy, owner: UUID) -> None:
