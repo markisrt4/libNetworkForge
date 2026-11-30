@@ -23,6 +23,7 @@ from .vpn_dhcp_store import DhcpDnsStore
 from .vpn_hotspot_runtime import ManagedHotspotRuntime
 from .vpn_provisioning import VpnProvisioningError, read_private_config
 from .vpn_route_executor import RouteExecutionError, RouteExecutor
+from .vpn_service import run_service
 from .wireguard_config import parse_wireguard
 
 
@@ -30,7 +31,7 @@ def main(argv: list[str] | None = None) -> int:
     """! @brief Execute explicit VPN operations without exposing credentials."""
     parser = argparse.ArgumentParser(description="Manage a protected WireGuard router")
     parser.add_argument(
-        "action", choices=("validate", "install", "start", "status", "stop", "resume", "recover")
+        "action", choices=("validate", "install", "start", "status", "stop", "resume", "recover", "supervise")
     )
     parser.add_argument("--router-config", type=Path, required=True)
     parser.add_argument("--config", type=Path, required=True)
@@ -91,6 +92,8 @@ def main(argv: list[str] | None = None) -> int:
                     {"state": status.state.value, "traffic_protected": status.traffic_protected}
                 )
             )
+        elif args.action == "supervise":
+            run_service(runtime, plan)
         else:
             operations = {
                 "start": runtime.coordinator.start,
