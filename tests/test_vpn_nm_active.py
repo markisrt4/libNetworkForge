@@ -68,9 +68,21 @@ def test_managed_encrypted_tunnel(tmp_path: Path) -> None:
         peer_private = run("wg", "genkey")
         peer_public = run("wg", "pubkey", data=peer_private + "\n")
         run(
-            "ip", "netns", "exec", ns, "wg", "set", "wg0",
-            "private-key", "/dev/stdin", "listen-port", "51820",
-            "peer", public, "allowed-ips", "198.19.253.1/32",
+            "ip",
+            "netns",
+            "exec",
+            ns,
+            "wg",
+            "set",
+            "wg0",
+            "private-key",
+            "/dev/stdin",
+            "listen-port",
+            "51820",
+            "peer",
+            public,
+            "allowed-ips",
+            "198.19.253.1/32",
             data=peer_private + "\n",
         )
         run("ip", "-n", ns, "link", "set", "wg0", "up")
