@@ -24,6 +24,7 @@ from .vpn_hotspot_runtime import ManagedHotspotRuntime
 from .vpn_provisioning import VpnProvisioningError, read_private_config
 from .vpn_route_executor import RouteExecutionError, RouteExecutor
 from .vpn_service import run_service
+from .vpn_service_lock import service_lock
 from .wireguard_config import parse_wireguard
 
 
@@ -84,8 +85,9 @@ def main(argv: list[str] | None = None) -> int:
             raise VpnProvisioningError("VPN runtime operations require root privileges")
         lifecycle = ProfileLifecycle(ProfileStore())
         if args.action == "install":
-            lifecycle.install(router)
-            lifecycle.install(config)
+            with service_lock():
+                lifecycle.install(router)
+                lifecycle.install(config)
             return 0
         hotspot = ManagedHotspotRuntime(lifecycle, router)
         dhcp = DhcpRuntime(
@@ -103,7 +105,8 @@ def main(argv: list[str] | None = None) -> int:
                 )
             )
         elif args.action == "supervise":
-            run_service(runtime, plan)
+            with service_lock():
+                run_service(runtime, plan)
         else:
             operations = {
                 "start": runtime.coordinator.start,
@@ -111,7 +114,8 @@ def main(argv: list[str] | None = None) -> int:
                 "resume": runtime.coordinator.resume,
                 "recover": runtime.coordinator.recover,
             }
-            operations[args.action](plan, runtime.owner)
+            with service_lock():
+                operations[args.action](plan, runtime.owner)
     except (
         ValueError,
         OSError,
