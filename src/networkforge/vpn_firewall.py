@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
+
+from .firewall_rules import render_ipv4_masquerade, validate_interface
 
 
 @dataclass(frozen=True, slots=True)
@@ -18,8 +19,7 @@ class VpnForwardPolicy:
     def __post_init__(self) -> None:
         """! @brief Reject unsafe or overlapping interface identifiers."""
         for interface in (self.lan_interface, self.tunnel_interface):
-            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,14}", interface):
-                raise ValueError("Invalid firewall interface")
+            validate_interface(interface)
         if self.lan_interface == self.tunnel_interface:
             raise ValueError("LAN and tunnel interfaces must differ")
 
@@ -47,12 +47,7 @@ def render_forward_guard(policy: VpnForwardPolicy) -> str:
         )
     nat = ""
     if policy.masquerade_ipv4:
-        nat = (
-            "    chain vpn_nat {\n"
-            "        type nat hook postrouting priority 90; policy accept;\n"
-            f'        iifname "{lan}" oifname "{tunnel}" meta nfproto ipv4 masquerade\n'
-            "    }\n"
-        )
+        nat = render_ipv4_masquerade(lan, tunnel, chain="vpn_nat")
     return (
         "table inet networkforge_vpn {\n"
         "    chain forward_guard {\n"
