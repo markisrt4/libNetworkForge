@@ -28,6 +28,7 @@ def verify_family(
     @param table Dedicated table identifier.
     @param priority Lookup rule priority.
     @param active Whether tunnel routing should be present.
+    @param partial Allow missing managed lookup rules or routes during recovery.
     """
     terminal = [rule for rule in rules if rule.get("priority") == priority + 1]
     lookup = [rule for rule in rules if rule.get("priority") == priority]
