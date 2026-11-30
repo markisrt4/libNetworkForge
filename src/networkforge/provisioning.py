@@ -35,7 +35,8 @@ def read_password(path: Path) -> str:
 
 def profile_uuid(config: RouterConfig) -> str:
     """Return a stable identifier for the managed connection."""
-    return str(uuid.uuid5(uuid.NAMESPACE_URL, "networkforge:" + config.router.name))
+    prefix = "networkforge-vpn-hotspot:" if config.vpn.enabled else "networkforge:"
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, prefix + config.router.name))
 
 
 def render_hotspot(config: RouterConfig, password: str) -> str:
@@ -43,8 +44,10 @@ def render_hotspot(config: RouterConfig, password: str) -> str:
     wifi = config.lan_wifi
     if not wifi.enabled or wifi.interface == config.wan.interface:
         raise ProvisioningError("A dedicated Wi-Fi LAN interface is required")
-    if config.lan_ethernet.enabled or config.vpn.enabled or config.vpn.kill_switch:
-        raise ProvisioningError("Wired LAN and VPN provisioning are not supported yet")
+    if config.lan_ethernet.enabled:
+        raise ProvisioningError("Wired LAN provisioning is not supported yet")
+    if config.vpn.enabled != config.vpn.kill_switch:
+        raise ProvisioningError("Protected hotspot requires VPN and kill switch together")
     if config.dns.mode != "automatic" or config.dns.servers:
         raise ProvisioningError("Only automatic DNS is supported")
     if wifi.security != "wpa2" or wifi.band not in {"2.4ghz", "5ghz", "auto"}:
