@@ -42,9 +42,8 @@ def test_partial_failure(rollback_fails: bool) -> None:
             raise RouteExecutionError("injected failure")
         return ""
 
-    with patch.object(RouteExecutor, "verify") as verify:
-        with pytest.raises(RouteExecutionError):
-            activate(RouteExecutor(run))
+    with patch.object(RouteExecutor, "verify") as verify, pytest.raises(RouteExecutionError):
+        activate(RouteExecutor(run))
     assert calls == [*PLAN.activate, PLAN.deactivate[1]]
     assert [call.kwargs["active"] for call in verify.call_args_list] == (
         [False] if rollback_fails else [False, False]
@@ -58,15 +57,19 @@ def test_failed_postcondition_reverses_all_additions() -> None:
         calls.append(command)
         return ""
 
-    with patch.object(
-        RouteExecutor, "verify", side_effect=[None, RouteExecutionError("mismatch"), None]
+    with (
+        patch.object(
+            RouteExecutor, "verify", side_effect=[None, RouteExecutionError("mismatch"), None]
+        ),
+        pytest.raises(RouteExecutionError, match="mismatch"),
     ):
-        with pytest.raises(RouteExecutionError, match="mismatch"):
-            activate(RouteExecutor(run))
+        activate(RouteExecutor(run))
     assert calls == [*PLAN.activate, *PLAN.deactivate]
 
 
 def test_failed_precondition_does_not_mutate_kernel() -> None:
-    with patch.object(RouteExecutor, "verify", side_effect=RouteExecutionError("unsafe")):
-        with pytest.raises(RouteExecutionError, match="unsafe"):
-            activate(RouteExecutor(lambda _: pytest.fail("unexpected mutation")))
+    with (
+        patch.object(RouteExecutor, "verify", side_effect=RouteExecutionError("unsafe")),
+        pytest.raises(RouteExecutionError, match="unsafe"),
+    ):
+        activate(RouteExecutor(lambda _: pytest.fail("unexpected mutation")))
