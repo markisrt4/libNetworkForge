@@ -35,6 +35,7 @@ def main(argv: list[str] | None = None) -> int:
         "action",
         choices=(
             "validate",
+            "boot-guard",
             "install",
             "start",
             "status",
@@ -83,6 +84,19 @@ def main(argv: list[str] | None = None) -> int:
             raise VpnProvisioningError("Explicit dedicated-host confirmation required")
         if os.geteuid() != 0:
             raise VpnProvisioningError("VPN runtime operations require root privileges")
+        if args.action == "boot-guard":
+            from uuid import UUID
+
+            from .vpn_provisioning import vpn_profile_uuid
+
+            with service_lock():
+                guard = OwnedForwardGuard()
+                owner = UUID(vpn_profile_uuid(config))
+                try:
+                    guard.verify(plan.firewall, owner)
+                except FirewallError:
+                    guard.install(plan.firewall, owner)
+            return 0
         lifecycle = ProfileLifecycle(ProfileStore())
         if args.action == "install":
             with service_lock():
