@@ -104,11 +104,12 @@ def test_read_failure_retains_guard() -> None:
 
 @pytest.mark.parametrize("bits", [[2, 4], [4, 2]])
 def test_numeric_state(bits: list[int]) -> None:
-    raw = observed().replace('{"set": ["related", "established"]}', json.dumps({"|": bits}))
+    raw = observed().replace('{"set": ["related", "established"]}', json.dumps({"set": bits}))
     OwnedForwardGuard(reader=lambda: raw).verify(POLICY, OWNER)
 
 
-def test_wrong_numeric_state() -> None:
-    raw = observed().replace('{"set": ["related", "established"]}', '{"|": [2, 8]}')
+@pytest.mark.parametrize("expression", [{"|": [2, 4]}, {"set": [2, 8]}])
+def test_wrong_numeric_state(expression: dict[str, list[int]]) -> None:
+    raw = observed().replace('{"set": ["related", "established"]}', json.dumps(expression))
     with pytest.raises(FirewallError):
         OwnedForwardGuard(reader=lambda: raw).verify(POLICY, OWNER)
