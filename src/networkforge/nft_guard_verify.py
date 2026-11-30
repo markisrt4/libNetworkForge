@@ -92,6 +92,35 @@ def matches_guard(raw: str, policy: VpnForwardPolicy, owner: UUID) -> bool:
             },
         ),
     ]
+    if policy.masquerade_ipv4:
+        expected.extend(
+            [
+                (
+                    "chain",
+                    {
+                        **common,
+                        "name": "vpn_nat",
+                        "type": "nat",
+                        "hook": "postrouting",
+                        "prio": 90,
+                        "policy": "accept",
+                    },
+                ),
+                (
+                    "rule",
+                    {
+                        **common,
+                        "chain": "vpn_nat",
+                        "expr": [
+                            match("iifname", "==", lan),
+                            match("oifname", "==", tunnel),
+                            match("nfproto", "==", "ipv4"),
+                            {"masquerade": None},
+                        ],
+                    },
+                ),
+            ]
+        )
     if policy.protect_dns:
         for hook, key, op, interface in (
             ("input", "iifname", "==", lan),
