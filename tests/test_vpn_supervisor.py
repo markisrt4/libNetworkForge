@@ -26,7 +26,10 @@ def test_protection_failure_isolates() -> None:
     )
     assert not supervisor.tick(0)
     callbacks.isolate.assert_called_once_with()
-    callbacks.resume.assert_not_called()
+    callbacks.recover.assert_called_once_with()
+    callbacks.resume.assert_called_once_with()
+    assert not supervisor.tick(1)
+    callbacks.resume.assert_called_once_with()
 
 
 def test_retry_grace_and_reset() -> None:
