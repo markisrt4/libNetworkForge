@@ -7,6 +7,7 @@ from uuid import UUID
 
 from .nft_forward_guard import OwnedForwardGuard
 from .vpn_client_plan import ClientPlan
+from .vpn_dhcp_runtime import DhcpRuntime
 from .vpn_route_executor import RouteExecutionError, RouteExecutor
 
 
@@ -22,6 +23,7 @@ class ClientLifecycle:
     tunnel_verify: Callable[[], None]
 
     verify_plan: Callable[[ClientPlan], None] | None = None
+    dhcp: DhcpRuntime | None = None
 
     def _verify_plan(self, plan: ClientPlan) -> None:
         if self.verify_plan is not None:
@@ -37,6 +39,8 @@ class ClientLifecycle:
             self.firewall.install(plan.firewall, owner)
             self.routing.prepare(plan.commands)
             self.routing.verify(plan.firewall, plan.routes, plan.table, plan.priority, active=False)
+            if self.dhcp is not None:
+                self.dhcp.prepare(plan, owner)
             self._activate(plan, owner)
 
     def resume(self, plan: ClientPlan, owner: UUID) -> None:
@@ -51,6 +55,8 @@ class ClientLifecycle:
 
     def _activate(self, plan: ClientPlan, owner: UUID) -> None:
         try:
+            if self.dhcp is not None:
+                self.dhcp.store.verify(plan, owner)
             self.tunnel_start()
             self.tunnel_verify()
             self._verify_plan(plan)
@@ -58,8 +64,14 @@ class ClientLifecycle:
             self.routing.activate_verified(
                 plan.commands, plan.firewall, plan.routes, plan.table, plan.priority
             )
+            if self.dhcp is not None:
+                self.dhcp.activate(plan, owner)
         except Exception:
-            self.tunnel_stop()
+            try:
+                if self.dhcp is not None:
+                    self.dhcp.stop()
+            finally:
+                self.tunnel_stop()
             raise
 
     def stop(self, plan: ClientPlan, owner: UUID) -> None:
