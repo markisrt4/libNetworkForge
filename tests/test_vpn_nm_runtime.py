@@ -14,7 +14,7 @@ IDENTIFIER = "managed"
 
 
 def runtime() -> tuple[ManagedTunnelRuntime, Mock]:
-    lifecycle = Mock(spec=ProfileLifecycle)
+    lifecycle = Mock(spec=[*dir(ProfileLifecycle), "_run"])
     lifecycle._verify_owned.return_value = IDENTIFIER
     lifecycle._active_devices.return_value = {}
     lifecycle._uuids.return_value = set()
