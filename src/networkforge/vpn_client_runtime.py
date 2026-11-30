@@ -1,17 +1,19 @@
 """! @brief Compose managed client operations and inspect protection state."""
 
+import subprocess
 from dataclasses import dataclass
 from uuid import UUID
 
-from .nft_forward_guard import OwnedForwardGuard
-from .profile_lifecycle import ProfileLifecycle
+from .nft_forward_guard import FirewallError, OwnedForwardGuard
+from .profile_lifecycle import LifecycleError, ProfileLifecycle
+from .provisioning import ProvisioningError
 from .vpn_client_lifecycle import ClientLifecycle
 from .vpn_client_plan import ClientPlan
 from .vpn_config import VpnProfileConfig
 from .vpn_if import VpnState, VpnStatus
 from .vpn_nm_runtime import ManagedTunnelRuntime
 from .vpn_provisioning import vpn_profile_uuid
-from .vpn_route_executor import RouteExecutor
+from .vpn_route_executor import RouteExecutionError, RouteExecutor
 
 
 @dataclass(slots=True)
@@ -27,7 +29,7 @@ class ClientRuntime:
         with self.coordinator.lock():
             try:
                 active = self.tunnel.is_active()
-            except Exception:
+            except (LifecycleError, ProvisioningError, OSError, subprocess.SubprocessError):
                 return VpnStatus(VpnState.UNKNOWN)
             state = VpnState.ACTIVE if active else VpnState.INACTIVE
             try:
@@ -37,7 +39,7 @@ class ClientRuntime:
                 self.coordinator.routing.verify(
                     plan.firewall, plan.routes, plan.table, plan.priority, active=active
                 )
-            except Exception:
+            except (FirewallError, RouteExecutionError):
                 return VpnStatus(state)
             return VpnStatus(state, traffic_protected=True)
 
