@@ -36,7 +36,8 @@ def verify_family(
         "iif": lan,
         "action": "unreachable",
     }
-    if terminal != [expected_terminal]:
+    numeric_terminal = {**expected_terminal, "action": "7"}
+    if terminal not in ([expected_terminal], [numeric_terminal]):
         raise RouteExecutionError("Terminal VPN rejection rule differs")
     if not active:
         if lookup or routes:
