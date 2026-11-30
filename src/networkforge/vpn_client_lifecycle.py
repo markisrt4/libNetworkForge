@@ -8,7 +8,7 @@ from uuid import UUID
 from .nft_forward_guard import OwnedForwardGuard
 from .vpn_client_plan import ClientPlan
 from .vpn_dhcp_runtime import DhcpRuntime
-from .vpn_route_executor import RouteExecutionError, RouteExecutor
+from .vpn_route_executor import RouteExecutor
 
 
 @dataclass(slots=True)
@@ -102,16 +102,14 @@ class ClientLifecycle:
         with self.lock():
             try:
                 self.firewall.verify(plan.firewall, owner)
-                try:
-                    self.routing.verify(
-                        plan.firewall, plan.routes, plan.table, plan.priority, active=False
-                    )
-                except RouteExecutionError:
-                    self.routing.verify(
-                        plan.firewall, plan.routes, plan.table, plan.priority, active=True
-                    )
-                    self.routing.deactivate(plan.commands)
+                self.routing.reconcile(
+                    plan.commands, plan.firewall, plan.routes, plan.table, plan.priority
+                )
             finally:
-                self.tunnel_stop()
+                try:
+                    if self.dhcp is not None:
+                        self.dhcp.stop()
+                finally:
+                    self.tunnel_stop()
             self.routing.verify(plan.firewall, plan.routes, plan.table, plan.priority, active=False)
             self.firewall.verify(plan.firewall, owner)
