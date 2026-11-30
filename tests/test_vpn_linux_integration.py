@@ -122,6 +122,8 @@ def test_kernel_packet_guard(family: str) -> None:
         for namespace in (router, lan, wan, vpn):
             subprocess.run(["ip", "netns", "add", namespace], check=True, timeout=15)
             created.append(namespace)
+            run(namespace, "sysctl", "-w", "net.ipv6.conf.all.accept_dad=0")
+            run(namespace, "sysctl", "-w", "net.ipv6.conf.default.accept_dad=0")
         for index, (interface, peer, subnet) in enumerate(
             (
                 ("lan0", lan, "192.0.2"),
@@ -167,8 +169,21 @@ def test_kernel_packet_guard(family: str) -> None:
         wan_address = "198.51.100.2" if family == "-4" else "2001:db8:2::2"
         vpn_address = "203.0.113.2" if family == "-4" else "2001:db8:3::2"
         lan_address = "192.0.2.2" if family == "-4" else "2001:db8:1::2"
-        assert ping(wan_address)
-        assert ping(vpn_address)
+        assert ping(wan_address), (
+            run(router, "ip", family, "addr", "show"),
+            run(router, "ip", family, "route", "show"),
+            run(lan, "ip", family, "route", "show"),
+            run(wan, "ip", family, "route", "show"),
+        )
+        assert ping(vpn_address), {
+            "router_links": run(router, "ip", "link", "show"),
+            "router_rules": run(router, "ip", family, "rule", "show"),
+            "router_routes": run(router, "ip", family, "route", "show", "table", "all"),
+            "router_neighbors": run(router, "ip", family, "neigh", "show"),
+            "vpn_addresses": run(vpn, "ip", family, "addr", "show"),
+            "vpn_routes": run(vpn, "ip", family, "route", "show"),
+            "firewall": run(router, "nft", "list", "ruleset"),
+        }
         policy = VpnForwardPolicy("lan0", "wg0", protect_dns=True)
         guard = OwnedForwardGuard(
             lambda rules: run(router, "nft", "-f", "-", rules=rules),
@@ -201,13 +216,23 @@ table inet nf_dns_probe {
 """,
         )
         # A UDP datagram or TCP SYN is sufficient to exercise the firewall.
-        probe = (
-            "import socket,sys; "
-            "s=socket.socket(int(sys.argv[1]),int(sys.argv[2])); "
-            "s.settimeout(0.3); "
-            "a=(sys.argv[3],53); "
-            "s.sendto(b'probe',a) if s.type==socket.SOCK_DGRAM else s.connect_ex(a)"
-        )
+        probe = """
+import errno
+import socket
+import sys
+
+with socket.socket(int(sys.argv[1]), int(sys.argv[2])) as sock:
+    sock.settimeout(0.5)
+    address = (sys.argv[3], 53)
+    try:
+        if sock.type == socket.SOCK_DGRAM:
+            sock.sendto(b"probe", address)
+        else:
+            sock.connect_ex(address)
+    except OSError as exc:
+        if exc.errno not in (errno.EPERM, errno.EACCES):
+            raise
+"""
         af = "2" if family == "-4" else "10"
         router_address = "192.0.2.1" if family == "-4" else "2001:db8:1::1"
         for socket_type in ("1", "2"):
@@ -259,13 +284,55 @@ table inet nf_debug {
         executor.prepare(commands)
         assert not ping(vpn_address)
         executor.activate_verified(commands, policy, routes, 1000, 2000)
-        assert ping(vpn_address)
+        assert ping(vpn_address), {
+            "router_links": run(router, "ip", "link", "show"),
+            "router_rules": run(router, "ip", family, "rule", "show"),
+            "router_routes": run(router, "ip", family, "route", "show", "table", "all"),
+            "router_neighbors": run(router, "ip", family, "neigh", "show"),
+            "vpn_addresses": run(vpn, "ip", family, "addr", "show"),
+            "vpn_routes": run(vpn, "ip", family, "route", "show"),
+            "firewall": run(router, "nft", "list", "ruleset"),
+        }
         assert not ping(wan_address)
         run(router, "ip", "link", "set", "wg0", "down")
         assert not ping(vpn_address)
         assert not ping(wan_address)
         run(router, "ip", "link", "set", "wg0", "up")
-        assert ping(vpn_address)
+
+        # Link restoration alone must not bypass the kill switch.
+        assert not ping(vpn_address)
+        assert not ping(wan_address)
+
+        # Restore the simulated tunnel's address configuration.
+        run(
+            router,
+            "ip",
+            "-6",
+            "addr",
+            "replace",
+            "2001:db8:3::1/64",
+            "dev",
+            "wg0",
+            "nodad",
+        )
+
+        # Remove stale lookup rules, retaining terminal rejection.
+        for command in commands.deactivate:
+            if "rule" in command:
+                run(router, *command)
+
+        executor.verify(policy, routes, 1000, 2000, active=False)
+        executor.activate_verified(commands, policy, routes, 1000, 2000)
+
+        assert ping(vpn_address), {
+            "router_links": run(router, "ip", "link", "show"),
+            "router_rules": run(router, "ip", family, "rule", "show"),
+            "router_routes": run(router, "ip", family, "route", "show", "table", "all"),
+            "router_neighbors": run(router, "ip", family, "neigh", "show"),
+            "vpn_addresses": run(vpn, "ip", family, "addr", "show"),
+            "vpn_routes": run(vpn, "ip", family, "route", "show"),
+            "firewall": run(router, "nft", "list", "ruleset"),
+        }
         assert not ping(wan_address)
         executor.deactivate(commands)
         executor.verify(policy, routes, 1000, 2000, active=False)
