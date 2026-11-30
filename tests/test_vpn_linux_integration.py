@@ -316,10 +316,8 @@ table inet nf_debug {
             "nodad",
         )
 
-        # Remove stale lookup rules, retaining terminal rejection.
-        for command in commands.deactivate:
-            if "rule" in command:
-                run(router, *command)
+        # Exercise production reconciliation after kernel route loss.
+        executor.reconcile(commands, policy, routes, 1000, 2000)
 
         executor.verify(policy, routes, 1000, 2000, active=False)
         executor.activate_verified(commands, policy, routes, 1000, 2000)
