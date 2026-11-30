@@ -31,17 +31,14 @@ class ManagedTunnelRuntime:
             if uuid != identifier
         ):
             raise LifecycleError("VPN interface is occupied")
-        if identifier not in active:
-            self.lifecycle._run(
-                [
-                    "connection",
-                    "up",
-                    "uuid",
-                    identifier,
-                    "ifname",
-                    self.config.interface,
-                ]
-            )
+        if identifier in active:
+            raise LifecycleError("Recover active VPN before starting a verified connection")
+        self.lifecycle._run(["connection", "load", str(self.lifecycle.store.path_for(self.config))])
+        if self._identifier() != identifier or identifier in self.lifecycle._active_devices():
+            raise LifecycleError("VPN identity or activation changed during reload")
+        self.lifecycle._run(
+            ["connection", "up", "uuid", identifier, "ifname", self.config.interface]
+        )
         self.verify()
 
     def verify(self) -> None:
