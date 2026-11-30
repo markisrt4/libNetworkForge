@@ -1,19 +1,43 @@
 """Tests for ownership and verification of the VPN forwarding guard."""
 
+import json
 from uuid import UUID
 
 import pytest
 
-from networkforge.nft_forward_guard import FirewallError, OwnedForwardGuard, owned_rules
+from networkforge.nft_forward_guard import FirewallError, OwnedForwardGuard
 from networkforge.vpn_firewall import VpnForwardPolicy
 
 OWNER = UUID(int=1)
 POLICY = VpnForwardPolicy("wlan0", "wg0")
 
 
+def observed() -> str:
+    common = {"family": "inet", "table": "networkforge_vpn"}
+
+    def match(key: str, op: str, right: str) -> dict[str, object]:
+        return {"match": {"left": {"meta": {"key": key}}, "op": op, "right": right}}
+
+    expressions = [
+        [match("iifname", "==", "wlan0"), match("oifname", "!=", "wg0"), {"drop": None}],
+        [match("oifname", "==", "wlan0"), match("iifname", "!=", "wg0"), {"drop": None}],
+        [match("oifname", "==", "wlan0"),
+         {"match": {"left": {"ct": {"key": "state"}}, "op": "!=",
+                    "right": {"set": ["related", "established"]}}}, {"drop": None}],
+    ]
+    return json.dumps({"nftables": [
+        {"metainfo": {"json_schema_version": 1}},
+        {"table": {"family": "inet", "name": "networkforge_vpn",
+                   "comment": f"networkforge:{OWNER}", "handle": 1}},
+        {"chain": {**common, "name": "forward_guard", "type": "filter",
+                   "hook": "forward", "prio": -10, "policy": "accept"}},
+        *[{"rule": {**common, "chain": "forward_guard", "expr": expr}} for expr in expressions],
+    ]})
+
+
 def test_install_verifies() -> None:
     calls: list[str] = []
-    guard = OwnedForwardGuard(calls.append, lambda: owned_rules(POLICY, OWNER))
+    guard = OwnedForwardGuard(calls.append, observed)
     guard.install(POLICY, OWNER)
     assert len(calls) == 1
     assert f"networkforge:{OWNER}" in calls[0]
@@ -23,10 +47,10 @@ def test_install_verifies() -> None:
     "actual",
     [
         "",
-        owned_rules(POLICY, UUID(int=2)),
-        owned_rules(POLICY, OWNER).replace("drop", "accept", 1),
-        owned_rules(POLICY, OWNER).replace("priority -10", "priority 10"),
-        owned_rules(POLICY, OWNER).replace("wg0", "eth0"),
+        observed().replace(str(OWNER), str(UUID(int=2))),
+        observed().replace("drop", "accept", 1),
+        observed().replace("-10", "10"),
+        observed().replace("wg0", "eth0"),
     ],
 )
 def test_mismatch_retains_guard(actual: str) -> None:
