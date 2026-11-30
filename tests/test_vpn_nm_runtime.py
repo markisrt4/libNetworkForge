@@ -21,13 +21,23 @@ def runtime() -> tuple[ManagedTunnelRuntime, Mock]:
     lifecycle._verify_owned.return_value = IDENTIFIER
     lifecycle._active_devices.return_value = {}
     lifecycle._uuids.return_value = set()
+    values = {
+        "connection.uuid": IDENTIFIER,
+        "connection.type": "wireguard",
+        "connection.interface-name": "wg0",
+        "connection.autoconnect": "no",
+        "wireguard.peer-routes": "no",
+        "ipv4.never-default": "yes",
+        "ipv6.never-default": "yes",
+    }
+    lifecycle._run.side_effect = lambda args: values[args[3]] if args[0] == "--escape" else ""
     return ManagedTunnelRuntime(lifecycle, CONFIG), lifecycle
 
 
 def test_start_owned_connection() -> None:
     tunnel, lifecycle = runtime()
     tunnel.start()
-    assert lifecycle._run.call_args_list == [
+    assert [item for item in lifecycle._run.call_args_list if item.args[0][0] == "connection"] == [
         call(["connection", "load", "/managed.nmconnection"]),
         call(["connection", "up", "uuid", IDENTIFIER, "ifname", "wg0"]),
     ]
@@ -77,4 +87,4 @@ def test_inspect_state(active: bool) -> None:
     tunnel, lifecycle = runtime()
     lifecycle._uuids.return_value = {IDENTIFIER} if active else set()
     assert tunnel.is_active() is active
-    lifecycle._run.assert_not_called()
+    assert all(item.args[0][0] == "--escape" for item in lifecycle._run.call_args_list)
