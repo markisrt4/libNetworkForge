@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from .profile_lifecycle import LifecycleError, ProfileLifecycle
 from .vpn_config import VpnProfileConfig, VpnProtocol, VpnRole
+from .vpn_nm_settings import verify_loaded_settings
 
 
 @dataclass(slots=True)
@@ -36,6 +37,7 @@ class ManagedTunnelRuntime:
         self.lifecycle._run(["connection", "load", str(self.lifecycle.store.path_for(self.config))])
         if self._identifier() != identifier or identifier in self.lifecycle._active_devices():
             raise LifecycleError("VPN identity or activation changed during reload")
+        verify_loaded_settings(self.lifecycle._run, identifier, self.config.interface)
         self.lifecycle._run(
             ["connection", "up", "uuid", identifier, "ifname", self.config.interface]
         )
@@ -44,6 +46,7 @@ class ManagedTunnelRuntime:
     def verify(self) -> None:
         """! @brief Verify managed connection identity and active interface."""
         identifier = self._identifier()
+        verify_loaded_settings(self.lifecycle._run, identifier, self.config.interface)
         self.lifecycle._verify_runtime(self.config, identifier)
 
     def is_active(self) -> bool:
