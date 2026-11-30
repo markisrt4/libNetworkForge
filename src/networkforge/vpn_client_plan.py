@@ -1,7 +1,7 @@
 """! @brief Prepare protected client configuration without modifying the host."""
 
 from dataclasses import dataclass
-from ipaddress import ip_address
+from ipaddress import IPv4Address, IPv6Address, ip_address
 
 from .vpn_config import VpnProfileConfig
 from .vpn_firewall import VpnForwardPolicy
@@ -20,6 +20,7 @@ class ClientPlan:
     commands: PolicyRouteCommands
     table: int
     priority: int
+    dns_servers: tuple[IPv4Address | IPv6Address, ...] = ()
 
 
 def plan_protected_client(
@@ -53,4 +54,4 @@ def plan_protected_client(
             raise VpnProvisioningError("Invalid protected client DNS address")
     firewall = VpnForwardPolicy(lan, profile.interface, protect_dns=True)
     commands = plan_policy_routes(firewall, routes, table, priority)
-    return ClientPlan(firewall, routes, commands, table, priority)
+    return ClientPlan(firewall, routes, commands, table, priority, profile.dns_servers)
