@@ -1,0 +1,75 @@
+"""! @brief Verify VPN CLI dispatch without privileged networking."""
+
+from collections.abc import Iterator
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+from networkforge.vpn_cli import main
+
+ARGS = [
+    "--router-config", "/router.toml", "--config", "/wg.conf",
+    "--name", "travel", "--dns", "10.0.0.1",
+]
+
+
+@pytest.fixture
+def dependencies() -> Iterator[MagicMock]:
+    """! @brief Supply isolated CLI dependencies."""
+    with (
+        patch("networkforge.vpn_cli.RouterConfig") as router,
+        patch("networkforge.vpn_cli.read_private_config"),
+        patch("networkforge.vpn_cli.parse_wireguard"),
+        patch("networkforge.vpn_cli.plan_protected_client"),
+        patch("networkforge.vpn_cli.render_dhcp_dns"),
+        patch("networkforge.vpn_cli.ProfileLifecycle") as lifecycle,
+        patch("networkforge.vpn_cli.compose_client") as compose,
+        patch("networkforge.vpn_cli.os.geteuid", return_value=0),
+    ):
+        config = router.load.return_value
+        config.lan_wifi.enabled = True
+        config.lan_wifi.interface = "wlan0"
+        config.lan_ethernet.enabled = False
+        config.wan.interface = "eth0"
+        result = MagicMock()
+        result.lifecycle = lifecycle
+        result.compose = compose
+        result.router = config
+        yield result
+
+
+def test_validate_does_not_create_runtime(dependencies: MagicMock) -> None:
+    assert main(["validate", *ARGS]) == 0
+    dependencies.lifecycle.assert_not_called()
+
+
+def test_requires_dedicated_host(dependencies: MagicMock) -> None:
+    assert main(["start", *ARGS]) == 1
+    dependencies.lifecycle.assert_not_called()
+
+
+def test_requires_root(dependencies: MagicMock) -> None:
+    with patch("networkforge.vpn_cli.os.geteuid", return_value=1000):
+        assert main(["start", *ARGS, "--dedicated-host"]) == 1
+    dependencies.lifecycle.assert_not_called()
+
+
+def test_rejects_shared_interfaces(dependencies: MagicMock) -> None:
+    dependencies.router.wan.interface = "wlan0"
+    assert main(["validate", *ARGS]) == 1
+    dependencies.lifecycle.assert_not_called()
+
+
+def test_install_loads_both_profiles(dependencies: MagicMock) -> None:
+    assert main(["install", *ARGS, "--dedicated-host"]) == 0
+    assert dependencies.lifecycle.return_value.install.call_count == 2
+    dependencies.compose.assert_not_called()
+
+
+@pytest.mark.parametrize("action", ["start", "stop", "resume", "recover"])
+def test_dispatch(action: str, dependencies: MagicMock) -> None:
+    assert main([action, *ARGS, "--dedicated-host"]) == 0
+    runtime = dependencies.compose.return_value
+    operation = getattr(runtime.coordinator, action)
+    operation.assert_called_once()
+    assert operation.call_args.args[1] == runtime.owner
