@@ -11,7 +11,7 @@ def test_dual_stack_guard() -> None:
     assert "table inet networkforge_vpn" in rules
     assert 'iifname "wlan0" oifname != "wg0" drop' in rules
     assert 'oifname "wlan0" iifname != "wg0" drop' in rules
-    assert "ct state != established,related drop" in rules
+    assert "ct state != { established, related } drop" in rules
     assert "flush" not in rules
 
 
