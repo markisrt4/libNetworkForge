@@ -1,8 +1,8 @@
 [Unit]
 Description=NetworkForge protected WireGuard router
-Requires=NetworkManager.service
+Requires=NetworkManager.service networkforge-vpn-guard.service
 Conflicts=networkforge-router.service
-After=NetworkManager.service network-online.target nftables.service
+After=networkforge-vpn-guard.service NetworkManager.service network-online.target nftables.service
 Wants=network-online.target
 StartLimitIntervalSec=300
 StartLimitBurst=5
