@@ -71,5 +71,9 @@ def test_recovery_must_restore_verified_protection() -> None:
     )
     assert not supervisor.tick(0)
     assert [call[0] for call in callbacks.mock_calls] == [
-        "verify", "isolate", "recover", "verify", "resume"
+        "verify",
+        "isolate",
+        "recover",
+        "verify",
+        "resume",
     ]
