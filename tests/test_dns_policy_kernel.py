@@ -46,7 +46,7 @@ def test_kernel_dns_selectors(families: frozenset[int]) -> None:
             assert set(selected) == expected
             for priority, rule in selected.items():
                 assert rule["iif"] == "lo"
-                assert str(rule["ipproto"]) in ({"udp", "17"} if priority < 2012 else {"tcp", "6"})
+                assert str(rule["ipproto"]) in ({"udp", "17", "ipproto-17"} if priority < 2012 else {"tcp", "6", "ipproto-6"})
                 assert str(rule["dport"]) == "53"
                 if priority % 2:
                     assert str(rule["action"]) in {"unreachable", "7"}
