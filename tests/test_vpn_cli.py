@@ -85,7 +85,7 @@ def test_install_loads_both_profiles(dependencies: MagicMock) -> None:
     dependencies.compose.assert_not_called()
 
 
-@pytest.mark.parametrize("action", ["start", "stop", "resume", "recover"])
+@pytest.mark.parametrize("action", ["stop", "resume", "recover"])
 def test_dispatch(action: str, dependencies: MagicMock) -> None:
     assert main([action, *ARGS, "--dedicated-host"]) == 0
     runtime = dependencies.compose.return_value
@@ -127,3 +127,11 @@ def test_rejects_unsupported_platform(
     dependencies.platform.return_value = capabilities
     assert main(["start", *ARGS, "--dedicated-host"]) == 1
     dependencies.lifecycle.assert_not_called()
+
+
+def test_start_uses_guarded_initialization(dependencies: MagicMock) -> None:
+    with patch("networkforge.vpn_cli.initialize") as initialize:
+        assert main(["start", *ARGS, "--dedicated-host"]) == 0
+        initialize.assert_called_once()
+        assert initialize.call_args.args[0] is dependencies.compose.return_value
+        dependencies.compose.return_value.coordinator.start.assert_not_called()
