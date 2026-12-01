@@ -2,12 +2,11 @@
 
 import os
 import stat
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from uuid import UUID
 
-from ..atomic_files import AtomicPublicationError, publish_no_replace
+from ..atomic_files import AtomicPublicationError, write_private_no_replace
 from .config import DhcpConfigError
 
 
@@ -57,19 +56,10 @@ class DhcpFragmentStore:
             return path
         if existing is not None:
             raise DhcpConfigError("Conflicting DHCP configuration")
-        fd, name = tempfile.mkstemp(prefix=".networkforge-dhcp-", dir=self.directory)
-        temporary = Path(name)
         try:
-            with os.fdopen(fd, "w", encoding="utf-8") as stream:
-                stream.write(expected)
-                stream.flush()
-                os.fsync(stream.fileno())
-            try:
-                publish_no_replace(temporary, path)
-            except AtomicPublicationError as exc:
-                raise DhcpConfigError(str(exc)) from exc
-        finally:
-            temporary.unlink(missing_ok=True)
+            write_private_no_replace(path, expected, prefix=".networkforge-dhcp-")
+        except AtomicPublicationError as exc:
+            raise DhcpConfigError(str(exc)) from exc
         self.verify(content, owner)
         return path
 
