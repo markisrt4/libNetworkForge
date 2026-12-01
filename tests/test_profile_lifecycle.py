@@ -115,7 +115,16 @@ def test_start_failure_deactivates_partial_connection():
     store.lifecycle_lock.return_value = nullcontext()
     path = Path("/example/profile.nmconnection")
     store.path_for.return_value = path
-    runner = Mock(side_effect=[f"{profile_uuid(config)}:{path}", "", LifecycleError("up failed"), identifier, "", ""])
+    runner = Mock(
+        side_effect=[
+            f"{profile_uuid(config)}:{path}",
+            "",
+            LifecycleError("up failed"),
+            identifier,
+            "",
+            "",
+        ]
+    )
     with pytest.raises(LifecycleError, match="up failed"):
         ProfileLifecycle(store, runner).start(config)
     runner.assert_any_call(["connection", "down", "uuid", identifier])
@@ -150,7 +159,9 @@ def test_start_rejects_occupied_interface():
     store.lifecycle_lock.return_value = nullcontext()
     path = Path("/example/profile.nmconnection")
     store.path_for.return_value = path
-    runner = Mock(side_effect=[f"{profile_uuid(config)}:{path}", f"other:{config.lan_wifi.interface}"])
+    runner = Mock(
+        side_effect=[f"{profile_uuid(config)}:{path}", f"other:{config.lan_wifi.interface}"]
+    )
     with pytest.raises(LifecycleError, match="occupied"):
         ProfileLifecycle(store, runner).start(config)
     assert runner.call_count == 2

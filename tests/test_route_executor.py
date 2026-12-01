@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from networkforge.routing_plan import PolicyRouteCommands
 from networkforge.routing_executor import RouteExecutionError, RouteExecutor
+from networkforge.routing_plan import PolicyRouteCommands
 
 
 @pytest.mark.parametrize("entry", [{"priority": 2000}, {"priority": 2001}, {"table": 1000}])

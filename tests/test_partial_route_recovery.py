@@ -2,11 +2,11 @@
 
 import json
 from ipaddress import ip_network
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
 
-from types import SimpleNamespace
 from networkforge.routing.plan import plan_isolated_routes
 from networkforge.routing_executor import RouteExecutionError, RouteExecutor
 
@@ -46,7 +46,7 @@ def test_restore_missing_terminal_rules(missing: str) -> None:
 def test_foreign_rule_prevents_all_mutations(foreign: dict[str, str | int]) -> None:
     policy = SimpleNamespace(lan_interface="lan0", tunnel_interface="wg0")
     routes = SimpleNamespace(destinations=(ip_network("0.0.0.0/0"), ip_network("::/0")))
-    plan = plan_policy_routes(policy, routes, 1000, 2000)
+    plan = plan_isolated_routes("lan0", "wg0", {4, 6}, 1000, 2000)
     runner = Mock(
         side_effect=lambda command: (
             json.dumps([foreign]) if command[1] == "-6" and "rule" in command else "[]"

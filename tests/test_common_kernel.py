@@ -25,6 +25,7 @@ def namespace():
     name = f"nf-common-{uuid4().hex[:10]}"
     subprocess.run(["ip", "netns", "add", name], check=True, timeout=15)
     try:
+
         def run(*args, input_text=None, check=True):
             return subprocess.run(
                 ["ip", "netns", "exec", name, *args],
@@ -52,8 +53,7 @@ def test_owned_nat_table(namespace):
     table.install(owned, lambda text: namespace("nft", "-f", "-", input_text=text))
     before = json.loads(namespace("nft", "-j", "list", "table", "inet", table.name).stdout)
     assert any(
-        item.get("chain", {}).get("name") == f"owner_{owner.hex}"
-        for item in before["nftables"]
+        item.get("chain", {}).get("name") == f"owner_{owner.hex}" for item in before["nftables"]
     )
     assert any("masquerade" in str(item.get("rule", {})) for item in before["nftables"])
     with pytest.raises(subprocess.CalledProcessError):

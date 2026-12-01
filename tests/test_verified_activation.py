@@ -1,11 +1,11 @@
 """Tests for verified policy routing activation and recovery."""
 
 from ipaddress import IPv4Network
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
 
-from types import SimpleNamespace
 from networkforge.routing.plan import plan_isolated_routes
 from networkforge.routing_executor import RouteExecutionError, RouteExecutor
 

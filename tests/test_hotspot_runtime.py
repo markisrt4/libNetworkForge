@@ -5,9 +5,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from networkforge.hotspot_runtime import ManagedHotspotRuntime
 from networkforge.nm_backend import NetworkManagerBackend
 from networkforge.profile_lifecycle import LifecycleError
-from networkforge.hotspot_runtime import ManagedHotspotRuntime
 
 
 @pytest.fixture
