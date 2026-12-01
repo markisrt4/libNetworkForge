@@ -1,22 +1,5 @@
-"""! @brief Common DNS server address validation."""
+"""! @brief Compatibility imports for dns_config."""
 
-from ipaddress import IPv4Address, IPv6Address
+from .dns.config import DnsConfigError, validate_dns_servers
 
-
-class DnsConfigError(ValueError):
-    """! @brief Invalid DNS server configuration."""
-
-
-def validate_dns_servers(servers: tuple[IPv4Address | IPv6Address, ...]) -> None:
-    """! @brief Require explicit usable unicast DNS server addresses."""
-    if not servers:
-        raise DnsConfigError("At least one DNS server is required")
-    for server in servers:
-        if (
-            not isinstance(server, (IPv4Address, IPv6Address))
-            or server.is_unspecified
-            or server.is_loopback
-            or server.is_multicast
-            or server.is_link_local
-        ):
-            raise DnsConfigError("Invalid DNS server address")
+__all__ = ["DnsConfigError", "validate_dns_servers"]
