@@ -35,7 +35,4 @@ class ManagedHotspotRuntime:
     def stop(self) -> None:
         """! @brief Stop the owned hotspot even if runtime verification fails."""
         identifier = self.lifecycle._verify_owned(self.config)
-        if identifier in self.lifecycle._uuids(active=True):
-            self.lifecycle._run(["connection", "down", "uuid", identifier])
-        if identifier in self.lifecycle._uuids(active=True):
-            raise LifecycleError("Managed hotspot remains active")
+        self.lifecycle.deactivate(identifier, error="Managed hotspot remains active")
