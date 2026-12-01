@@ -29,11 +29,13 @@ class TcpHandler(socketserver.StreamRequestHandler):
             self.wfile.write(struct.pack("!H", len(ANSWER)) + ANSWER)
 
 
-def serve(address: str) -> None:
+def serve(address: str, interface: str) -> None:
     with (
         socketserver.UDPServer((address, 53), UdpHandler) as udp,
         socketserver.TCPServer((address, 53), TcpHandler) as tcp,
     ):
+        for server in (udp, tcp):
+            server.socket.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, interface.encode() + b"\x00")
         Thread(target=udp.serve_forever, daemon=True).start()
         print("ready", flush=True)
         tcp.serve_forever()
@@ -60,6 +62,6 @@ def query(address: str, transport: str) -> bool:
 
 if __name__ == "__main__":
     if sys.argv[1] == "serve":
-        serve(sys.argv[2])
+        serve(sys.argv[2], sys.argv[3])
     else:
         raise SystemExit(0 if query(sys.argv[2], sys.argv[3]) else 1)
