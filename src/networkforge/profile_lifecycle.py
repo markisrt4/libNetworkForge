@@ -7,7 +7,15 @@ from functools import wraps
 from pathlib import Path
 from typing import Concatenate, ParamSpec, TypeVar
 
-from .nm_backend import LifecycleError, NetworkManagerBackend, run_nmcli
+from .nm_backend import (
+    LifecycleError,
+    NetworkManagerBackend,
+    activate_connection,
+    require_active_interface,
+    require_free_interface,
+    require_owned_profile,
+    run_nmcli,
+)
 from .profile_store import ProfileStore
 from .provisioning import profile_uuid
 from .router_config import RouterConfig
@@ -100,16 +108,17 @@ class ProfileLifecycle(NetworkManagerBackend):
         )
         path = self.store.path_for(config)
         filenames = self._filenames(identifier)
-        if filenames != [str(path)] or self.store._existing(path) is None:
-            raise LifecycleError("Connection is not a managed profile")
+        require_owned_profile(filenames, path, self.store._existing)
         return identifier
 
     def _verify_runtime(self, config: RouterConfig | VpnProfileConfig, identifier: str) -> None:
         interface = (
             config.interface if isinstance(config, VpnProfileConfig) else config.lan_wifi.interface
         )
-        if self._active_devices().get(identifier) != {interface}:
-            raise LifecycleError("Managed connection is not active on the LAN interface")
+        require_active_interface(
+            self._active_devices(), identifier, interface,
+            error="Managed connection is not active on the LAN interface",
+        )
         if isinstance(config, VpnProfileConfig):
             return
         addresses = self._run(["-g", "IP4.ADDRESS", "device", "show", interface]).splitlines()
@@ -129,13 +138,14 @@ class ProfileLifecycle(NetworkManagerBackend):
         if self.store.path_for(protected).exists():
             raise LifecycleError("Protected hotspot installed; ordinary activation refused")
         interface = config.lan_wifi.interface
-        if any(interface in devices for uuid, devices in active.items() if uuid != identifier):
-            raise LifecycleError("LAN interface is occupied by another connection")
+        require_free_interface(
+            active, identifier, interface, error="LAN interface is occupied by another connection"
+        )
         if identifier in active:
             self._verify_runtime(config, identifier)
             return
         try:
-            self._run(["connection", "up", "uuid", identifier, "ifname", interface])
+            activate_connection(self._run, identifier, interface=interface)
             self._verify_runtime(config, identifier)
         except (LifecycleError, OSError, subprocess.SubprocessError):
             if identifier in self._uuids(active=True):
