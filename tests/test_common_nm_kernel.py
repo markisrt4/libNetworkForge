@@ -55,9 +55,9 @@ def test_dummy_profile_lifecycle():
                 raise LifecycleError("Injected verification failure")
 
             with pytest.raises(LifecycleError, match="Injected"):
-                backend.activate_verified(identifier, interface, reject)
+                backend.activate_verified(identifier, None, reject)
             assert identifier not in backend._uuids(active=True)
-            backend.activate_verified(identifier, interface, verify)
+            backend.activate_verified(identifier, None, verify)
             backend.deactivate(identifier, error="Dummy remains active")
             assert identifier not in backend._uuids(active=True)
         finally:
