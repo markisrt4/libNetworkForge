@@ -70,8 +70,17 @@ def test_dns_route_without_firewall(version: int, protocol: str) -> None:
 
     def lookup(port: str = "53") -> subprocess.CompletedProcess[str]:
         return run(
-            "ip", family, "-j", "route", "get", destination,
-            "ipproto", protocol, "dport", port, check=False,
+            "ip",
+            family,
+            "-j",
+            "route",
+            "get",
+            destination,
+            "ipproto",
+            protocol,
+            "dport",
+            port,
+            check=False,
         )
 
     plan = plan_local_dns(frozenset({version}), 1000, 2010)
