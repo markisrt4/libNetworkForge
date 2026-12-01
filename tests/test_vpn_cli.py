@@ -18,6 +18,7 @@ def _bound_runtime(compose: MagicMock, config: object) -> MagicMock:
     runtime.tunnel.config = config
     return runtime
 
+
 ARGS = [
     "--router-config",
     "/router.toml",
@@ -153,7 +154,9 @@ def test_stop_uses_protected_recovery(dependencies: MagicMock) -> None:
     runtime.coordinator.stop.assert_not_called()
 
 
-def test_status_uses_public_backend(dependencies: MagicMock, capsys: pytest.CaptureFixture[str]) -> None:
+def test_status_uses_public_backend(
+    dependencies: MagicMock, capsys: pytest.CaptureFixture[str]
+) -> None:
     runtime = dependencies.compose.return_value
     runtime.status.return_value = VpnStatus(VpnState.INACTIVE, traffic_protected=True)
     assert main(["status", *ARGS, "--dedicated-host"]) == 0
