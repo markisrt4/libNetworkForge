@@ -2,11 +2,10 @@
 
 import os
 import stat
-import tempfile
 from contextlib import AbstractContextManager
 from pathlib import Path
 
-from .atomic_files import AtomicPublicationError, publish_no_replace
+from .atomic_files import AtomicPublicationError, publish_no_replace, write_private_no_replace
 from .lifecycle_lock import lifecycle_lock
 from .provisioning import ProvisioningError, profile_uuid, read_password, render_hotspot
 from .router_config import RouterConfig
@@ -58,7 +57,7 @@ class ProfileStore:
             fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         except FileNotFoundError:
             return None
-        with os.fdopen(fd) as stream:
+        with os.fdopen(fd, encoding="utf-8") as stream:
             info = os.fstat(stream.fileno())
             if (
                 not stat.S_ISREG(info.st_mode)
@@ -84,17 +83,10 @@ class ProfileStore:
             return path
         if existing is not None:
             raise ProvisioningError("Remove the inactive managed profile before replacing it")
-        fd, name = tempfile.mkstemp(prefix=".networkforge-", dir=self.directory)
-        temporary = Path(name)
         try:
-            with os.fdopen(fd, "w", encoding="utf-8") as stream:
-                stream.write(content)
-                stream.flush()
-                os.fsync(stream.fileno())
-            # Publish without replacing any file created concurrently.
-            _publish_no_replace(temporary, path)
-        finally:
-            temporary.unlink(missing_ok=True)
+            write_private_no_replace(path, content, prefix=".networkforge-")
+        except AtomicPublicationError as exc:
+            raise ProvisioningError(str(exc)) from exc
         return path
 
     def verify_vpn_content(self, config: VpnProfileConfig, content: str) -> None:
