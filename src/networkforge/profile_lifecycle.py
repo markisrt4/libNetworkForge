@@ -116,7 +116,9 @@ class ProfileLifecycle(NetworkManagerBackend):
             config.interface if isinstance(config, VpnProfileConfig) else config.lan_wifi.interface
         )
         require_active_interface(
-            self._active_devices(), identifier, interface,
+            self._active_devices(),
+            identifier,
+            interface,
             error="Managed connection is not active on the LAN interface",
         )
         if isinstance(config, VpnProfileConfig):
