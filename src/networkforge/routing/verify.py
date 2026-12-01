@@ -18,6 +18,7 @@ def verify_family(
     priority: int,
     active: bool,
     partial: bool = False,
+    missing_terminal: bool = False,
 ) -> None:
     """! @brief Require exact dedicated rules and routes for one address family.
 
@@ -29,6 +30,7 @@ def verify_family(
     @param priority Lookup rule priority.
     @param active Whether tunnel routing should be present.
     @param partial Allow missing managed lookup rules or routes during recovery.
+    @param missing_terminal Allow an absent terminal rule during guarded recovery.
     """
     terminal = [rule for rule in rules if rule.get("priority") == priority + 1]
     lookup = [rule for rule in rules if rule.get("priority") == priority]
@@ -39,7 +41,9 @@ def verify_family(
         "action": "unreachable",
     }
     numeric_terminal = {**expected_terminal, "action": "7"}
-    if terminal not in ([expected_terminal], [numeric_terminal]):
+    if terminal not in ([expected_terminal], [numeric_terminal]) and not (
+        partial and missing_terminal and not terminal
+    ):
         raise RouteExecutionError("Terminal VPN rejection rule differs")
     if any(str(rule.get("table")) == str(table) for rule in rules if rule not in lookup):
         raise RouteExecutionError("Foreign reference to VPN table")
