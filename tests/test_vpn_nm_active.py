@@ -78,9 +78,9 @@ def test_managed_encrypted_tunnel(tmp_path: Path, coordinated: bool) -> None:
     dhcp_store = DhcpDnsStore(dhcp_directory, dedicated_host=True)
 
     def lan_active() -> bool:
-        return "UP" in run("ip", "-o", "link", "show", "dev", lan).split("<", 1)[1].split(
-            ">", 1
-        )[0].split(",")
+        return "UP" in run("ip", "-o", "link", "show", "dev", lan).split("<", 1)[1].split(">", 1)[
+            0
+        ].split(",")
 
     def start_lan() -> None:
         run("ip", "link", "set", lan, "up")
