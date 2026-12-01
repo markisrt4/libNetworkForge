@@ -92,7 +92,7 @@ class NetworkManagerBackend:
             raise LifecycleError("Connection remains loaded after removal")
 
     def activate_verified(
-        self, identifier: str, interface: str, verify: Callable[[], None]
+        self, identifier: str, interface: str | None, verify: Callable[[], None]
     ) -> None:
         """! @brief Activate an inactive connection and roll back failed verification."""
         try:
