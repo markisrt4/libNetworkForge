@@ -9,6 +9,7 @@ from uuid import uuid4
 import pytest
 
 from networkforge.dns.policy import plan_local_dns
+from networkforge.dns.policy_verify import verify_local_dns
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("NETWORKFORGE_KERNEL_TESTS") != "1",
@@ -39,21 +40,7 @@ def test_kernel_dns_selectors(families: frozenset[int]) -> None:
             run(*command)
         for version in (4, 6):
             rules = json.loads(run("ip", f"-{version}", "-N", "-j", "rule", "show"))
-            selected = {
-                rule["priority"]: rule for rule in rules if 2010 <= rule["priority"] <= 2013
-            }
-            expected = {2010, 2011, 2012, 2013} if version in families else {2011, 2013}
-            assert set(selected) == expected
-            for priority, rule in selected.items():
-                assert rule["iif"] == "lo"
-                assert str(rule["ipproto"]) in (
-                    {"udp", "17", "ipproto-17"} if priority < 2012 else {"tcp", "6", "ipproto-6"}
-                )
-                assert str(rule["dport"]) == "53"
-                if priority % 2:
-                    assert str(rule["action"]) in {"unreachable", "7"}
-                else:
-                    assert str(rule["table"]) == "1000"
+            verify_local_dns(rules, table=1000, priority=2010, active=version in families)
         for command in plan.deactivate:
             run(*command)
         for version in (4, 6):
