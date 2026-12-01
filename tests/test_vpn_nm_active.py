@@ -15,6 +15,8 @@ from networkforge.profile_store import ProfileStore
 from networkforge.vpn_client_plan import plan_protected_client
 from networkforge.vpn_client_runtime import compose_client
 from networkforge.vpn_config import VpnProfileConfig, VpnProtocol, VpnRole
+from networkforge.vpn_dhcp_runtime import DhcpRuntime
+from networkforge.vpn_dhcp_store import DhcpDnsStore
 from networkforge.vpn_nm_runtime import ManagedTunnelRuntime
 from networkforge.vpn_provisioning import vpn_profile_uuid
 from networkforge.vpn_route_executor import RouteExecutor
@@ -70,8 +72,29 @@ def test_managed_encrypted_tunnel(tmp_path: Path, coordinated: bool) -> None:
     assert not Path("/sys/class/net", interface).exists()
     guard = OwnedForwardGuard()
     routing = RouteExecutor()
-    runtime = compose_client(lifecycle, profile, guard, routing)
     lan = "nl" + token
+    dhcp_directory = tmp_path / "dhcp"
+    dhcp_directory.mkdir(mode=0o700)
+    dhcp_store = DhcpDnsStore(dhcp_directory, dedicated_host=True)
+
+    def lan_active() -> bool:
+        return "UP" in run("ip", "-o", "link", "show", "dev", lan).split("<", 1)[1].split(
+            ">", 1
+        )[0].split(",")
+
+    def start_lan() -> None:
+        run("ip", "link", "set", lan, "up")
+
+    def stop_lan() -> None:
+        run("ip", "link", "set", lan, "down")
+
+    dhcp = DhcpRuntime(
+        dhcp_store,
+        lan_active,
+        start_lan,
+        stop_lan,
+    )
+    runtime = compose_client(lifecycle, profile, guard, routing, dhcp if coordinated else None)
     if coordinated:
         assert "networkforge_vpn" not in run("nft", "list", "tables")
         routing.require_unused(1000, 2000)
@@ -118,18 +141,25 @@ def test_managed_encrypted_tunnel(tmp_path: Path, coordinated: bool) -> None:
         lifecycle.install(profile)
         if coordinated:
             run("ip", "link", "add", lan, "type", "dummy")
-            run("ip", "link", "set", lan, "up")
+            assert not lan_active()
             plan = plan_protected_client(
                 profile, parse_wireguard(source.read_text()), lan, 1000, 2000
             )
             runtime.coordinator.start(plan, runtime.owner)
+            assert lan_active()
+            dhcp_store.verify(plan, runtime.owner)
             assert runtime.status(plan).traffic_protected
             run("ping", "-4", "-I", interface, "-c", "2", "-W", "3", "198.19.253.2")
             runtime.coordinator.stop(plan, runtime.owner)
+            assert not lan_active()
+            dhcp_store.verify(plan, runtime.owner)
             assert runtime.status(plan).traffic_protected
             runtime.coordinator.resume(plan, runtime.owner)
+            assert lan_active()
             assert runtime.status(plan).traffic_protected
             runtime.coordinator.recover(plan, runtime.owner)
+            assert not lan_active()
+            dhcp_store.remove(plan, runtime.owner)
             assert not tunnel.is_active()
             guard.verify(plan.firewall, runtime.owner)
             for command in plan.commands.prepare:
