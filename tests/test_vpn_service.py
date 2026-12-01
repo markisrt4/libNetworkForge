@@ -102,3 +102,26 @@ def test_initialize_requires_dns_protection() -> None:
         initialize(runtime, plan)
     runtime.coordinator.assert_not_called()
     runtime.coordinator.dhcp.stop.assert_not_called()
+
+
+def test_foreign_guard_prevents_startup() -> None:
+    runtime = MagicMock()
+    plan = MagicMock()
+    coordinator = runtime.coordinator
+    coordinator.firewall.verify.side_effect = FirewallError("foreign guard")
+    coordinator.start.side_effect = FirewallError("exclusive creation refused")
+    with pytest.raises(FirewallError, match="exclusive creation"):
+        initialize(runtime, plan)
+    coordinator.dhcp.stop.assert_called_once_with()
+    coordinator.tunnel_stop.assert_called_once_with()
+    coordinator.resume.assert_not_called()
+
+
+def test_failed_guard_reverification_prevents_resume() -> None:
+    runtime = MagicMock()
+    coordinator = runtime.coordinator
+    coordinator.firewall.verify.side_effect = [None, FirewallError("guard changed")]
+    with pytest.raises(FirewallError, match="guard changed"):
+        initialize(runtime, MagicMock())
+    coordinator.dhcp.prepare.assert_not_called()
+    coordinator.resume.assert_not_called()
