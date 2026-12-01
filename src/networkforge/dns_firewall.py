@@ -62,8 +62,13 @@ def dns_guard_inventory(
                         **common,
                         "chain": chain,
                         "expr": [
-                            {"match": {"left": {"meta": {"key": key}}, "op": op,
-                                       "right": interface}},
+                            {
+                                "match": {
+                                    "left": {"meta": {"key": key}},
+                                    "op": op,
+                                    "right": interface,
+                                }
+                            },
                             {
                                 "match": {
                                     "left": {"payload": {"protocol": protocol, "field": "dport"}},
