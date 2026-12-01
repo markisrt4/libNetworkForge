@@ -82,7 +82,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if not args.dedicated_host:
             raise VpnProvisioningError("Explicit dedicated-host confirmation required")
-        tools = ("nft",) if args.action == "boot-guard" else ("nmcli",)
+        tools: tuple[str, ...] = ("nft",) if args.action == "boot-guard" else ("nmcli",)
         if args.action not in {"boot-guard", "install"}:
             tools = ("nmcli", "ip", "nft")
         if args.action == "supervise":
