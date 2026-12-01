@@ -14,7 +14,6 @@ from .router_config import RouterConfig
 from .vpn_config import VpnProfileConfig
 from .vpn_provisioning import vpn_profile_uuid
 
-
 __all__ = ["LifecycleError", "ProfileLifecycle", "run_nmcli"]
 
 P = ParamSpec("P")
