@@ -33,4 +33,3 @@ def publish_no_replace(source: Path, destination: Path) -> None:
     if rename(-100, os.fsencode(source), -100, os.fsencode(destination), 1):
         error = ctypes.get_errno()
         raise OSError(error, os.strerror(error), str(destination))
-

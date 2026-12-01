@@ -18,7 +18,9 @@ class PlatformCapabilities:
     @property
     def router_candidate(self) -> bool:
         """! @brief Indicate whether basic Linux deployment prerequisites exist."""
-        return self.platform == "linux" and not self.android and self.root and not self.missing_tools
+        return (
+            self.platform == "linux" and not self.android and self.root and not self.missing_tools
+        )
 
 
 def inspect_platform(tools: tuple[str, ...] = ("ip", "nft", "nmcli")) -> PlatformCapabilities:
