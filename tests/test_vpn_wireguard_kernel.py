@@ -252,9 +252,9 @@ def test_encrypted_wireguard_recovery(masquerade: bool, dhcp: bool, tmp_path: Pa
             assert "via 192.0.2.1" in run(lan, "ip", "route", "show", "default")
         assert ping("10.77.0.2")
         if dhcp:
-            for address in ("10.77.0.2", "198.51.100.2"):
+            for address, device in (("10.77.0.2", "wg0"), ("198.51.100.2", "eth0")):
                 process = subprocess.Popen(
-                    ["ip", "netns", "exec", peer, sys.executable, str(probe), "serve", address],
+                    ["ip", "netns", "exec", peer, sys.executable, str(probe), "serve", address, device],
                     stdout=subprocess.PIPE,
                     text=True,
                 )
