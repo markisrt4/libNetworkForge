@@ -2,7 +2,6 @@
 
 import argparse
 import json
-import os
 import subprocess
 import sys
 from dataclasses import replace
@@ -10,6 +9,7 @@ from ipaddress import ip_address
 from pathlib import Path
 
 from .nft_forward_guard import FirewallError, OwnedForwardGuard
+from .platform_capabilities import inspect_platform
 from .profile_lifecycle import LifecycleError, ProfileLifecycle
 from .profile_store import ProfileStore
 from .provisioning import ProvisioningError
@@ -82,8 +82,13 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if not args.dedicated_host:
             raise VpnProvisioningError("Explicit dedicated-host confirmation required")
-        if os.geteuid() != 0:
-            raise VpnProvisioningError("VPN runtime operations require root privileges")
+        tools = ("nft",) if args.action == "boot-guard" else ("nmcli",)
+        if args.action not in {"boot-guard", "install"}:
+            tools = ("nmcli", "ip", "nft")
+        if args.action == "supervise":
+            tools += ("wg",)
+        if not inspect_platform(tools).router_candidate:
+            raise VpnProvisioningError("VPN runtime prerequisites are unavailable")
         if args.action == "boot-guard":
             from uuid import UUID
 
