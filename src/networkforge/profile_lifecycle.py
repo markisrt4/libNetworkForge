@@ -1,6 +1,5 @@
 """Coordinate managed keyfiles with NetworkManager."""
 
-import subprocess
 from collections.abc import Callable
 from dataclasses import replace
 from functools import wraps
@@ -10,7 +9,6 @@ from typing import Concatenate, ParamSpec, TypeVar
 from .nm_backend import (
     LifecycleError,
     NetworkManagerBackend,
-    activate_connection,
     require_active_interface,
     require_free_interface,
     require_owned_profile,
@@ -71,16 +69,9 @@ class ProfileLifecycle(NetworkManagerBackend):
             return self.store.install(config)
         existed = path.exists()
         path = self.store.install(config)
-        try:
-            self._run(["connection", "load", str(path)])
-            if identifier not in self._uuids():
-                raise LifecycleError("Managed connection was not loaded")
-        except (LifecycleError, OSError, subprocess.SubprocessError):
-            # Only undo a new file if NetworkManager confirms it is not loaded.
-            # If state cannot be determined, preserve the file for recovery.
-            if not existed and identifier not in self._uuids():
-                self.store.remove(config)
-            raise
+        self.load_profile(
+            identifier, path, existed=existed, remove=lambda: self.store.remove(config)
+        )
         return path
 
     @_serialized
@@ -95,9 +86,7 @@ class ProfileLifecycle(NetworkManagerBackend):
             raise LifecycleError("Stop the managed connection before removal")
         removed = self.store.remove(config)
         if removed:
-            self._run(["connection", "reload"])
-            if identifier in self._uuids():
-                raise LifecycleError("Connection remains loaded after removal")
+            self.reload_removed_profile(identifier)
         return removed
 
     def _verify_owned(self, config: RouterConfig | VpnProfileConfig) -> str:
@@ -146,15 +135,9 @@ class ProfileLifecycle(NetworkManagerBackend):
         if identifier in active:
             self._verify_runtime(config, identifier)
             return
-        try:
-            activate_connection(self._run, identifier, interface=interface)
-            self._verify_runtime(config, identifier)
-        except (LifecycleError, OSError, subprocess.SubprocessError):
-            if identifier in self._uuids(active=True):
-                self._run(["connection", "down", "uuid", identifier])
-                if identifier in self._uuids(active=True):
-                    raise LifecycleError("Activation rollback did not complete") from None
-            raise
+        self.activate_verified(
+            identifier, interface, lambda: self._verify_runtime(config, identifier)
+        )
 
     @_serialized
     def stop(self, config: RouterConfig | VpnProfileConfig) -> None:
