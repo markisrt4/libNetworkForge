@@ -14,6 +14,7 @@ from .profile_lifecycle import LifecycleError, ProfileLifecycle
 from .profile_store import ProfileStore
 from .provisioning import ProvisioningError
 from .router_config import RouterConfig, VpnConfig
+from .vpn_backend import ProtectedClientBackend
 from .vpn_client_plan import plan_protected_client
 from .vpn_client_runtime import compose_client
 from .vpn_config import VpnProfileConfig, VpnProtocol, VpnRole
@@ -23,7 +24,7 @@ from .vpn_dhcp_store import DhcpDnsStore
 from .vpn_hotspot_runtime import ManagedHotspotRuntime
 from .vpn_provisioning import VpnProvisioningError, read_private_config
 from .vpn_route_executor import RouteExecutionError, RouteExecutor
-from .vpn_service import initialize, run_service
+from .vpn_service import run_service
 from .vpn_service_lock import service_lock
 from .wireguard_config import parse_wireguard
 
@@ -116,22 +117,23 @@ def main(argv: list[str] | None = None) -> int:
             hotspot.stop,
         )
         runtime = compose_client(lifecycle, config, OwnedForwardGuard(), RouteExecutor(), dhcp)
+        backend = ProtectedClientBackend(lifecycle, runtime, plan)
         if args.action == "status":
-            status = runtime.status(plan)
+            status = backend.get_status(config)
             print(
                 json.dumps(
                     {"state": status.state.value, "traffic_protected": status.traffic_protected}
                 )
             )
         elif args.action == "start":
-            with service_lock():
-                initialize(runtime, plan)
+            backend.start(config)
+        elif args.action == "stop":
+            backend.stop(config)
         elif args.action == "supervise":
             with service_lock():
                 run_service(runtime, plan)
         else:
             operations = {
-                "stop": runtime.coordinator.stop,
                 "resume": runtime.coordinator.resume,
                 "recover": runtime.coordinator.recover,
             }
