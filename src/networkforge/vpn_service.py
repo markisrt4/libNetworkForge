@@ -76,6 +76,31 @@ def initialize(runtime: ClientRuntime, plan: ClientPlan) -> None:
         coordinator.resume(plan, runtime.owner)
 
 
+def recover_protection(runtime: ClientRuntime, plan: ClientPlan) -> None:
+    """! @brief Restore a missing guard while isolated, then reconcile routing."""
+    if not plan.firewall.protect_dns:
+        raise ValueError("Recovery requires DNS isolation")
+    isolate(runtime)
+    coordinator = runtime.coordinator
+    with coordinator.lock():
+        coordinator._verify_plan(plan)
+        try:
+            coordinator.firewall.verify(plan.firewall, runtime.owner)
+        except FirewallError:
+            # Exclusive creation cannot replace an existing foreign or modified table.
+            coordinator.firewall.install(plan.firewall, runtime.owner)
+        coordinator.firewall.verify(plan.firewall, runtime.owner)
+    coordinator.recover(plan, runtime.owner)
+    with coordinator.lock():
+        coordinator._verify_plan(plan)
+        coordinator.firewall.verify(plan.firewall, runtime.owner)
+        coordinator.routing.verify(
+            plan.firewall, plan.routes, plan.table, plan.priority, active=False
+        )
+        if coordinator.dhcp is not None:
+            coordinator.dhcp.prepare(plan, runtime.owner)
+
+
 def run_service(runtime: ClientRuntime, plan: ClientPlan, interval: float = 5.0) -> None:
     """! @brief Initialize and supervise a protected client."""
     if interval <= 0:
@@ -88,7 +113,7 @@ def run_service(runtime: ClientRuntime, plan: ClientPlan, interval: float = 5.0)
     supervisor = VpnSupervisor(
         lambda: inspect_handshake(plan.firewall.tunnel_interface),
         lambda: runtime.status(plan).traffic_protected,
-        lambda: runtime.coordinator.recover(plan, runtime.owner),
+        lambda: recover_protection(runtime, plan),
         lambda: runtime.coordinator.resume(plan, runtime.owner),
         lambda: isolate(runtime),
     )
