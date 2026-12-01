@@ -93,3 +93,10 @@ and NetworkManager operations while preserving existing router UUIDs.
 Kernel tests are opt-in using NETWORKFORGE_KERNEL_TESTS=1 and require root,
 iproute2 and nftables. They use disposable network namespaces. Physical Wi-Fi
 hotspot and client connectivity qualification remains a separate deployment test.
+
+The packet-level NAT test uses three isolated namespaces and UDP round trips.
+The separate NETWORKFORGE_NM_TESTS=1 opt-in exercises a temporary dummy
+connection on a running NetworkManager host. Run it on a disposable test VM.
+Use `bash deploy/install-dependencies.sh --check` to inspect common userspace
+dependencies on Debian-family hosts. Installation is explicit via `--install`;
+it may affect network management and should be performed from a local console.
