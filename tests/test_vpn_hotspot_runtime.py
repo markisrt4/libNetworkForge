@@ -5,6 +5,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from networkforge.nm_backend import NetworkManagerBackend
 from networkforge.profile_lifecycle import LifecycleError
 from networkforge.vpn_hotspot_runtime import ManagedHotspotRuntime
 
@@ -18,6 +19,7 @@ def runtime() -> ManagedHotspotRuntime:
     lifecycle._verify_owned.return_value = "owned"
     lifecycle._active_devices.return_value = {}
     lifecycle._uuids.return_value = set()
+    lifecycle.deactivate.side_effect = NetworkManagerBackend.deactivate.__get__(lifecycle)
     return ManagedHotspotRuntime(lifecycle, config)
 
 
