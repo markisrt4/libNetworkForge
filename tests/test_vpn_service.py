@@ -74,3 +74,31 @@ def test_boot_guard_start_prepares_routes() -> None:
     runtime.coordinator.dhcp.prepare.assert_called_once_with(plan, runtime.owner)
     runtime.coordinator.resume.assert_called_once_with(plan, runtime.owner)
     runtime.coordinator.recover.assert_not_called()
+
+
+def test_retained_start_reprepares_dhcp_after_recovery() -> None:
+    runtime = MagicMock()
+    plan = MagicMock()
+    coordinator = runtime.coordinator
+    coordinator.routing.require_unused.side_effect = RouteExecutionError("occupied")
+    initialize(runtime, plan)
+    calls = [entry[0] for entry in coordinator.mock_calls]
+    assert calls.index("recover") < calls.index("dhcp.prepare") < calls.index("resume")
+
+
+def test_failed_dhcp_preparation_prevents_resume() -> None:
+    runtime = MagicMock()
+    runtime.coordinator.dhcp.prepare.side_effect = OSError("failed")
+    with pytest.raises(OSError, match="failed"):
+        initialize(runtime, MagicMock())
+    runtime.coordinator.resume.assert_not_called()
+
+
+def test_initialize_requires_dns_protection() -> None:
+    runtime = MagicMock()
+    plan = MagicMock()
+    plan.firewall.protect_dns = False
+    with pytest.raises(ValueError, match="DNS isolation"):
+        initialize(runtime, plan)
+    runtime.coordinator.assert_not_called()
+    runtime.coordinator.dhcp.stop.assert_not_called()
