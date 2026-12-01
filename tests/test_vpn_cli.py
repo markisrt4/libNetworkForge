@@ -10,6 +10,13 @@ from networkforge.nft_forward_guard import FirewallError
 from networkforge.platform_capabilities import PlatformCapabilities
 from networkforge.router_config import RouterConfig
 from networkforge.vpn_cli import main
+from networkforge.vpn_if import VpnState, VpnStatus
+
+
+def _bound_runtime(compose: MagicMock, config: object) -> MagicMock:
+    runtime = compose.return_value
+    runtime.tunnel.config = config
+    return runtime
 
 ARGS = [
     "--router-config",
@@ -35,6 +42,7 @@ def dependencies() -> Iterator[MagicMock]:
         patch("networkforge.vpn_cli.ProfileLifecycle") as lifecycle,
         patch("networkforge.vpn_cli.compose_client") as compose,
         patch("networkforge.vpn_cli.service_lock"),
+        patch("networkforge.vpn_backend.service_lock"),
         patch(
             "networkforge.vpn_cli.inspect_platform",
             return_value=PlatformCapabilities("linux", False, True, ()),
@@ -46,6 +54,7 @@ def dependencies() -> Iterator[MagicMock]:
         result.platform = platform
         result.lifecycle = lifecycle
         result.compose = compose
+        compose.side_effect = lambda _lifecycle, config, *_args: _bound_runtime(compose, config)
         result.router = config
         yield result
 
@@ -85,7 +94,7 @@ def test_install_loads_both_profiles(dependencies: MagicMock) -> None:
     dependencies.compose.assert_not_called()
 
 
-@pytest.mark.parametrize("action", ["stop", "resume", "recover"])
+@pytest.mark.parametrize("action", ["resume", "recover"])
 def test_dispatch(action: str, dependencies: MagicMock) -> None:
     assert main([action, *ARGS, "--dedicated-host"]) == 0
     runtime = dependencies.compose.return_value
@@ -130,8 +139,23 @@ def test_rejects_unsupported_platform(
 
 
 def test_start_uses_guarded_initialization(dependencies: MagicMock) -> None:
-    with patch("networkforge.vpn_cli.initialize") as initialize:
+    with patch("networkforge.vpn_backend.initialize") as initialize:
         assert main(["start", *ARGS, "--dedicated-host"]) == 0
         initialize.assert_called_once()
         assert initialize.call_args.args[0] is dependencies.compose.return_value
         dependencies.compose.return_value.coordinator.start.assert_not_called()
+
+
+def test_stop_uses_protected_recovery(dependencies: MagicMock) -> None:
+    assert main(["stop", *ARGS, "--dedicated-host"]) == 0
+    runtime = dependencies.compose.return_value
+    runtime.coordinator.recover.assert_called_once()
+    runtime.coordinator.stop.assert_not_called()
+
+
+def test_status_uses_public_backend(dependencies: MagicMock, capsys: pytest.CaptureFixture[str]) -> None:
+    runtime = dependencies.compose.return_value
+    runtime.status.return_value = VpnStatus(VpnState.INACTIVE, traffic_protected=True)
+    assert main(["status", *ARGS, "--dedicated-host"]) == 0
+    assert '"traffic_protected": true' in capsys.readouterr().out
+    runtime.status.assert_called_once()
