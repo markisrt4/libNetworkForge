@@ -73,6 +73,40 @@ class NetworkManagerBackend:
             raise LifecycleError(error)
 
 
+    def load_profile(
+        self, identifier: str, path: Path, *, existed: bool, remove: Callable[[], bool]
+    ) -> None:
+        """! @brief Load a keyfile and roll back a new file only if confirmed unloaded."""
+        try:
+            self._run(["connection", "load", str(path)])
+            if identifier not in self._uuids():
+                raise LifecycleError("Managed connection was not loaded")
+        except (LifecycleError, OSError, subprocess.SubprocessError):
+            if not existed and identifier not in self._uuids():
+                remove()
+            raise
+
+    def reload_removed_profile(self, identifier: str) -> None:
+        """! @brief Refresh NetworkManager and confirm a removed UUID is absent."""
+        self._run(["connection", "reload"])
+        if identifier in self._uuids():
+            raise LifecycleError("Connection remains loaded after removal")
+
+    def activate_verified(
+        self, identifier: str, interface: str, verify: Callable[[], None]
+    ) -> None:
+        """! @brief Activate an inactive connection and roll back failed verification."""
+        try:
+            activate_connection(self._run, identifier, interface=interface)
+            verify()
+        except (LifecycleError, OSError, subprocess.SubprocessError):
+            if identifier in self._uuids(active=True):
+                self._run(["connection", "down", "uuid", identifier])
+                if identifier in self._uuids(active=True):
+                    raise LifecycleError("Activation rollback did not complete") from None
+            raise
+
+
 def require_owned_profile(
     filenames: list[str], path: Path, read_owned: Callable[[Path], str | None]
 ) -> None:
