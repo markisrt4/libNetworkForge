@@ -12,7 +12,9 @@ from .vpn_service_lock import service_lock
 class ProtectedClientBackend(VpnIf):
     """! @brief Expose a bound client without bypassing protection orchestration."""
 
-    def __init__(self, lifecycle: ProfileLifecycle, runtime: ClientRuntime, plan: ClientPlan) -> None:
+    def __init__(
+        self, lifecycle: ProfileLifecycle, runtime: ClientRuntime, plan: ClientPlan
+    ) -> None:
         self._lifecycle = lifecycle
         self._runtime = runtime
         self._plan = plan
