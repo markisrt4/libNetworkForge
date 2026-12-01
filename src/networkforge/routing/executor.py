@@ -133,6 +133,7 @@ class RouteExecutor:
         """! @brief Remove verified residual routing while retaining terminal rejection."""
         families = {network.version for network in routes.destinations}
         pending: list[tuple[str, ...]] = []
+        missing: list[tuple[str, ...]] = []
         for version in (4, 6):
             family = f"-{version}"
             try:
@@ -156,7 +157,10 @@ class RouteExecutor:
                 priority=priority,
                 active=version in families,
                 partial=True,
+                missing_terminal=True,
             )
+            if not any(rule.get("priority") == priority + 1 for rule in rules):
+                missing.extend(command for command in plan.prepare if command[1] == family)
             for command in plan.deactivate:
                 if command[1] != family:
                     continue
@@ -167,7 +171,7 @@ class RouteExecutor:
                     and dedicated
                 ):
                     pending.append(command)
-        for command in pending:
+        for command in missing + pending:
             self.runner(command)
         self.verify(policy, routes, table, priority, active=False)
 
