@@ -25,11 +25,11 @@ def test_protection_failure_isolates() -> None:
         callbacks.inspect, callbacks.verify, callbacks.recover, callbacks.resume, callbacks.isolate
     )
     assert not supervisor.tick(0)
-    callbacks.isolate.assert_called_once_with()
+    assert callbacks.isolate.call_count == 2
     callbacks.recover.assert_called_once_with()
-    callbacks.resume.assert_called_once_with()
+    callbacks.resume.assert_not_called()
     assert not supervisor.tick(1)
-    callbacks.resume.assert_called_once_with()
+    callbacks.resume.assert_not_called()
 
 
 def test_retry_grace_and_reset() -> None:
@@ -61,3 +61,15 @@ def test_failed_recovery_retains_backoff() -> None:
         supervisor.tick(0)
     assert not supervisor.tick(1)
     callbacks.resume.assert_not_called()
+
+
+def test_recovery_must_restore_verified_protection() -> None:
+    callbacks = Mock()
+    callbacks.verify.side_effect = [False, True]
+    supervisor = VpnSupervisor(
+        callbacks.inspect, callbacks.verify, callbacks.recover, callbacks.resume, callbacks.isolate
+    )
+    assert not supervisor.tick(0)
+    assert [call[0] for call in callbacks.mock_calls] == [
+        "verify", "isolate", "recover", "verify", "resume"
+    ]
