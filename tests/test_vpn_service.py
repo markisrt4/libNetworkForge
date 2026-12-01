@@ -6,7 +6,7 @@ import pytest
 
 from networkforge.nft_forward_guard import FirewallError
 from networkforge.vpn_route_executor import RouteExecutionError
-from networkforge.vpn_service import initialize, isolate, run_service
+from networkforge.vpn_service import initialize, isolate, recover_protection, run_service
 
 
 def test_isolate_stops_hotspot_before_tunnel() -> None:
@@ -125,3 +125,50 @@ def test_failed_guard_reverification_prevents_resume() -> None:
         initialize(runtime, MagicMock())
     coordinator.dhcp.prepare.assert_not_called()
     coordinator.resume.assert_not_called()
+
+
+def test_recover_missing_guard() -> None:
+    runtime = MagicMock()
+    plan = MagicMock()
+    coordinator = runtime.coordinator
+    coordinator.firewall.verify.side_effect = [FirewallError("missing"), None, None]
+    recover_protection(runtime, plan)
+    coordinator.firewall.install.assert_called_once_with(plan.firewall, runtime.owner)
+    coordinator.recover.assert_called_once_with(plan, runtime.owner)
+    calls = [entry[0] for entry in coordinator.mock_calls]
+    assert calls.index("dhcp.stop") < calls.index("tunnel_stop")
+    assert calls.index("tunnel_stop") < calls.index("firewall.install")
+    assert calls.index("firewall.install") < calls.index("recover")
+    assert calls.index("recover") < calls.index("dhcp.prepare")
+    coordinator.resume.assert_not_called()
+
+
+def test_recover_existing_guard_without_replacement() -> None:
+    runtime = MagicMock()
+    plan = MagicMock()
+    recover_protection(runtime, plan)
+    runtime.coordinator.firewall.install.assert_not_called()
+    runtime.coordinator.recover.assert_called_once_with(plan, runtime.owner)
+
+
+def test_recover_foreign_guard_refuses_replacement() -> None:
+    runtime = MagicMock()
+    coordinator = runtime.coordinator
+    coordinator.firewall.verify.side_effect = FirewallError("foreign")
+    coordinator.firewall.install.side_effect = FirewallError("already exists")
+    with pytest.raises(FirewallError, match="already exists"):
+        recover_protection(runtime, MagicMock())
+    coordinator.recover.assert_not_called()
+    coordinator.dhcp.prepare.assert_not_called()
+    coordinator.resume.assert_not_called()
+
+
+def test_recover_failed_isolation_prevents_guard_installation() -> None:
+    runtime = MagicMock()
+    coordinator = runtime.coordinator
+    coordinator.dhcp.stop.side_effect = OSError("failed")
+    with pytest.raises(OSError, match="failed"):
+        recover_protection(runtime, MagicMock())
+    coordinator.tunnel_stop.assert_called_once_with()
+    coordinator.firewall.install.assert_not_called()
+    coordinator.recover.assert_not_called()
