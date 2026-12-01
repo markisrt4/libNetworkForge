@@ -12,9 +12,7 @@ class DnsPolicyCommands:
     deactivate: tuple[tuple[str, ...], ...]
 
 
-def plan_local_dns(
-    families: frozenset[int], table: int, priority: int
-) -> DnsPolicyCommands:
+def plan_local_dns(families: frozenset[int], table: int, priority: int) -> DnsPolicyCommands:
     """! @brief Route conventional local DNS through an isolated routing table.
 
     Reserve four consecutive priorities independently of the LAN rules.

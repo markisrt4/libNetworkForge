@@ -13,7 +13,12 @@ def test_dual_stack_dns_policy() -> None:
             prefix = ("ip", f"-{version}", "rule")
             selector = ("iif", "lo", "ipproto", protocol, "dport", "53")
             assert (
-                *prefix, "add", "priority", str(2011 + 2 * offset), *selector, "unreachable"
+                *prefix,
+                "add",
+                "priority",
+                str(2011 + 2 * offset),
+                *selector,
+                "unreachable",
             ) in plan.prepare
             lookup = ("priority", str(2010 + 2 * offset), *selector, "lookup", "1000")
             assert (*prefix, "add", *lookup) in plan.activate
