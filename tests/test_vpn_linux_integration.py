@@ -197,6 +197,7 @@ def test_kernel_packet_guard(family: str, flush_guard: bool) -> None:
             "firewall": run(router, "nft", "list", "ruleset"),
         }
         policy = VpnForwardPolicy("lan0", "wg0", protect_dns=True)
+
         def write_guard(rules: str) -> None:
             try:
                 run(router, "nft", "-f", "-", rules=rules)
@@ -206,7 +207,14 @@ def test_kernel_packet_guard(family: str, flush_guard: bool) -> None:
         def read_guard() -> str:
             try:
                 return run(
-                    router, "nft", "--json", "--numeric", "list", "table", "inet", "networkforge_vpn"
+                    router,
+                    "nft",
+                    "--json",
+                    "--numeric",
+                    "list",
+                    "table",
+                    "inet",
+                    "networkforge_vpn",
                 )
             except (OSError, subprocess.SubprocessError):
                 raise FirewallError("Cannot verify nftables table") from None
