@@ -7,8 +7,10 @@ import sys
 from threading import Thread
 
 QUERY = bytes.fromhex("123401000001000000000000") + b"\x05forge\x04test\x00\x00\x01\x00\x01"
-ANSWER = bytes.fromhex("123481800001000100000000") + QUERY[12:] + bytes.fromhex(
-    "c00c000100010000003c0004cb00712a"
+ANSWER = (
+    bytes.fromhex("123481800001000100000000")
+    + QUERY[12:]
+    + bytes.fromhex("c00c000100010000003c0004cb00712a")
 )
 
 
@@ -48,9 +50,10 @@ def query(address: str, transport: str) -> bool:
                 return sock.recv(512) == ANSWER
             sock.sendall(struct.pack("!H", len(QUERY)) + QUERY)
             with sock.makefile("rb") as stream:
-                return stream.read(2) == struct.pack("!H", len(ANSWER)) and stream.read(
-                    len(ANSWER)
-                ) == ANSWER
+                return (
+                    stream.read(2) == struct.pack("!H", len(ANSWER))
+                    and stream.read(len(ANSWER)) == ANSWER
+                )
     except OSError:
         return False
 

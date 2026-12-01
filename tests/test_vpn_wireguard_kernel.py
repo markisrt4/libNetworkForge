@@ -40,11 +40,24 @@ def test_encrypted_wireguard_recovery(masquerade: bool, dhcp: bool, tmp_path: Pa
     probe = Path(__file__).with_name("wireguard_dns_probe.py")
 
     def resolves(address: str, transport: str) -> bool:
-        return subprocess.run(
-            ["ip", "netns", "exec", lan, sys.executable, str(probe), "query", address, transport],
-            check=False,
-            timeout=5,
-        ).returncode == 0
+        return (
+            subprocess.run(
+                [
+                    "ip",
+                    "netns",
+                    "exec",
+                    lan,
+                    sys.executable,
+                    str(probe),
+                    "query",
+                    address,
+                    transport,
+                ],
+                check=False,
+                timeout=5,
+            ).returncode
+            == 0
+        )
 
     def run(ns: str, *args: str, data: str | None = None) -> str:
         result = subprocess.run(
