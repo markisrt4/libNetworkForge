@@ -1,5 +1,6 @@
 """! @brief Opt-in encrypted WireGuard kernel integration."""
 
+import json
 import os
 import shutil
 import subprocess
@@ -83,6 +84,15 @@ def test_encrypted_wireguard_recovery(masquerade: bool, dhcp: bool, tmp_path: Pa
             == 0
         )
 
+    def dns_counts() -> list[int]:
+        inventory = json.loads(run(peer, "nft", "-j", "list", "table", "inet", "nf_dns_observe"))
+        return [
+            expr["counter"]["packets"]
+            for item in inventory["nftables"]
+            for expr in item.get("rule", {}).get("expr", [])
+            if "counter" in expr
+        ]
+
     try:
         for ns in (router, lan, peer):
             subprocess.run(["ip", "netns", "add", ns], check=True, timeout=15)
@@ -114,6 +124,30 @@ def test_encrypted_wireguard_recovery(masquerade: bool, dhcp: bool, tmp_path: Pa
         run(router, "sysctl", "-w", "net.ipv4.ip_forward=1")
         run(peer, "ip", "route", "add", "192.0.2.0/24", "via", "198.51.100.1")
         assert ping("198.51.100.2")
+        if dhcp:
+            run(
+                peer,
+                "nft",
+                "-f",
+                "-",
+                data="""
+table inet nf_dns_observe {
+    chain ingress {
+        type filter hook prerouting priority -300; policy accept;
+        iifname "eth0" udp dport 53 counter
+        iifname "eth0" tcp dport 53 counter
+        iifname "wg0" udp dport 53 counter
+        iifname "wg0" tcp dport 53 counter
+    }
+}
+""",
+            )
+            # Positive control: plaintext probes must reach the WAN observer.
+            for transport in ("udp", "tcp"):
+                assert not resolves("198.51.100.2", transport)
+            baseline = dns_counts()
+            assert all(count > 0 for count in baseline[:2])
+            assert baseline[2:] == [0, 0]
         for ns, address in ((router, "10.77.0.1/24"), (peer, "10.77.0.2/24")):
             run(ns, "ip", "link", "add", "wg0", "type", "wireguard")
             run(ns, "ip", "addr", "add", address, "dev", "wg0")
@@ -275,6 +309,9 @@ def test_encrypted_wireguard_recovery(masquerade: bool, dhcp: bool, tmp_path: Pa
             for transport in ("udp", "tcp"):
                 assert resolves(dns_address, transport)
                 assert not resolves("198.51.100.2", transport)
+            connected_counts = dns_counts()
+            assert connected_counts[:2] == baseline[:2]
+            assert all(count > 0 for count in connected_counts[2:])
         handshake = run(router, "wg", "show", "wg0", "latest-handshakes").split()
         assert len(handshake) == 2 and int(handshake[1]) > 0
         transfer = run(router, "wg", "show", "wg0", "transfer").split()
@@ -286,6 +323,7 @@ def test_encrypted_wireguard_recovery(masquerade: bool, dhcp: bool, tmp_path: Pa
             for transport in ("udp", "tcp"):
                 assert not resolves("10.77.0.2", transport)
                 assert not resolves("198.51.100.2", transport)
+            assert dns_counts() == connected_counts
         guard.verify(policy, owner)
         executor.reconcile(commands, policy, routes, 1000, 2000)
         run(router, "ip", "link", "set", "wg0", "up")
@@ -295,6 +333,12 @@ def test_encrypted_wireguard_recovery(masquerade: bool, dhcp: bool, tmp_path: Pa
             for transport in ("udp", "tcp"):
                 assert resolves("10.77.0.2", transport)
                 assert not resolves("198.51.100.2", transport)
+            recovered_counts = dns_counts()
+            assert recovered_counts[:2] == baseline[:2]
+            assert all(
+                after > before
+                for after, before in zip(recovered_counts[2:], connected_counts[2:], strict=True)
+            )
         guard.verify(policy, owner)
         executor.deactivate(commands)
         executor.verify(policy, routes, 1000, 2000, active=False)
