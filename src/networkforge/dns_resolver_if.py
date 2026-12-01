@@ -22,11 +22,17 @@ class DnsResolverIf(ABC):
 
     @abstractmethod
     def configure(self, config: DnsResolverConfig) -> None:
-        """! @brief Apply the requested upstream configuration."""
+        """! @brief Apply the requested upstream configuration.
+
+        @param config Requested upstream DNS configuration.
+        """
 
     @abstractmethod
     def verify(self, config: DnsResolverConfig) -> None:
-        """! @brief Raise if effective upstream configuration differs."""
+        """! @brief Raise if effective upstream configuration differs.
+
+        @param config Expected upstream DNS configuration.
+        """
 
     @abstractmethod
     def clear(self) -> None:
