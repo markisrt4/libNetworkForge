@@ -58,7 +58,4 @@ class ManagedTunnelRuntime:
     def stop(self) -> None:
         """! @brief Stop only the owned UUID and confirm deactivation."""
         identifier = self._identifier()
-        if identifier in self.lifecycle._uuids(active=True):
-            self.lifecycle._run(["connection", "down", "uuid", identifier])
-        if identifier in self.lifecycle._uuids(active=True):
-            raise LifecycleError("Managed VPN remains active")
+        self.lifecycle.deactivate(identifier, error="Managed VPN remains active")
