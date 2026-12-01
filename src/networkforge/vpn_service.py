@@ -42,6 +42,8 @@ def isolate(runtime: ClientRuntime) -> None:
 def initialize(runtime: ClientRuntime, plan: ClientPlan) -> None:
     """! @brief Start fresh or recover an already verified owned guard."""
     coordinator = runtime.coordinator
+    if not plan.firewall.protect_dns:
+        raise ValueError("Protected activation requires DNS isolation")
     isolate(runtime)
     try:
         coordinator.firewall.verify(plan.firewall, runtime.owner)
@@ -61,10 +63,16 @@ def initialize(runtime: ClientRuntime, plan: ClientPlan) -> None:
                 coordinator.routing.verify(
                     plan.firewall, plan.routes, plan.table, plan.priority, active=False
                 )
-                if coordinator.dhcp is not None:
-                    coordinator.dhcp.prepare(plan, runtime.owner)
         if not fresh:
             coordinator.recover(plan, runtime.owner)
+        with coordinator.lock():
+            coordinator._verify_plan(plan)
+            coordinator.firewall.verify(plan.firewall, runtime.owner)
+            coordinator.routing.verify(
+                plan.firewall, plan.routes, plan.table, plan.priority, active=False
+            )
+            if coordinator.dhcp is not None:
+                coordinator.dhcp.prepare(plan, runtime.owner)
         coordinator.resume(plan, runtime.owner)
 
 
