@@ -43,6 +43,9 @@ class VpnSupervisor:
         delay = min(self.maximum_delay, self.initial_delay * 2 ** min(self.failures - 1, 30))
         self.next_attempt = now + delay
         self.recover()
+        if not self.verify_protection():
+            self.isolate()
+            return False
         self.resume()
         self.grace_until = now + self.handshake_grace
         return False
