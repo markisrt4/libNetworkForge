@@ -35,7 +35,9 @@ def serve(address: str, interface: str) -> None:
         socketserver.TCPServer((address, 53), TcpHandler) as tcp,
     ):
         for server in (udp, tcp):
-            server.socket.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, interface.encode() + b"\x00")
+            server.socket.setsockopt(
+                socket.SOL_SOCKET, socket.SO_BINDTODEVICE, interface.encode() + b"\x00"
+            )
         Thread(target=udp.serve_forever, daemon=True).start()
         print("ready", flush=True)
         tcp.serve_forever()
