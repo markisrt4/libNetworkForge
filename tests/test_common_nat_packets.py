@@ -37,8 +37,34 @@ def test_nat_packet_round_trip():
             run("ip", "netns", "add", name)
             cleanup.callback(run, "ip", "netns", "delete", name)
             ns(name, "ip", "link", "set", "lo", "up")
-        ns(router, "ip", "link", "add", "lan0", "type", "veth", "peer", "name", "eth0", "netns", lan)
-        ns(router, "ip", "link", "add", "wan0", "type", "veth", "peer", "name", "eth0", "netns", wan)
+        ns(
+            router,
+            "ip",
+            "link",
+            "add",
+            "lan0",
+            "type",
+            "veth",
+            "peer",
+            "name",
+            "eth0",
+            "netns",
+            lan,
+        )
+        ns(
+            router,
+            "ip",
+            "link",
+            "add",
+            "wan0",
+            "type",
+            "veth",
+            "peer",
+            "name",
+            "eth0",
+            "netns",
+            wan,
+        )
         for name, device, address in (
             (lan, "eth0", "192.0.2.2/24"),
             (router, "lan0", "192.0.2.1/24"),
@@ -55,7 +81,9 @@ def test_nat_packet_round_trip():
             + render_ipv4_masquerade("lan0", "wan0", chain="shared_nat")
             + "}\n"
         )
-        table.install(table.owned(rules, uuid4()), lambda text: ns(router, "nft", "-f", "-", input_text=text))
+        table.install(
+            table.owned(rules, uuid4()), lambda text: ns(router, "nft", "-f", "-", input_text=text)
+        )
         server_code = (
             "import socket; s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); "
             "s.bind(('198.51.100.2', 19001)); s.settimeout(5); "
@@ -69,7 +97,9 @@ def test_nat_packet_round_trip():
         )
         with subprocess.Popen(
             ["ip", "netns", "exec", wan, sys.executable, "-c", server_code],
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
         ) as server:
             try:
                 assert server.stdout is not None
