@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from .nm_backend import activate_connection, require_free_interface
 from .profile_lifecycle import LifecycleError, ProfileLifecycle
 from .vpn_config import VpnProfileConfig, VpnProtocol, VpnRole
 from .vpn_nm_settings import verify_loaded_settings
@@ -26,19 +27,16 @@ class ManagedTunnelRuntime:
         """! @brief Activate only the owned UUID on its configured interface."""
         identifier = self._identifier()
         active = self.lifecycle._active_devices()
-        if any(
-            self.config.interface in devices
-            for uuid, devices in active.items()
-            if uuid != identifier
-        ):
-            raise LifecycleError("VPN interface is occupied")
+        require_free_interface(
+            active, identifier, self.config.interface, error="VPN interface is occupied"
+        )
         if identifier in active:
             raise LifecycleError("Recover active VPN before starting a verified connection")
         self.lifecycle._run(["connection", "load", str(self.lifecycle.store.path_for(self.config))])
         if self._identifier() != identifier or identifier in self.lifecycle._active_devices():
             raise LifecycleError("VPN identity or activation changed during reload")
         verify_loaded_settings(self.lifecycle._run, identifier, self.config.interface)
-        self.lifecycle._run(["connection", "up", "uuid", identifier])
+        activate_connection(self.lifecycle._run, identifier)
         self.verify()
 
     def verify(self) -> None:
