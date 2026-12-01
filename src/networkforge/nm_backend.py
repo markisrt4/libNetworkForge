@@ -72,7 +72,6 @@ class NetworkManagerBackend:
         if identifier in self._uuids(active=True):
             raise LifecycleError(error)
 
-
     def load_profile(
         self, identifier: str, path: Path, *, existed: bool, remove: Callable[[], bool]
     ) -> None:

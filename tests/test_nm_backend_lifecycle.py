@@ -42,9 +42,7 @@ def test_activation_rollback(remaining: str) -> None:
     expected = "rollback did not complete" if remaining else "verification failed"
     with pytest.raises(LifecycleError, match=expected):
         NetworkManagerBackend(runner).activate_verified("owned", "eth0", verify)
-    assert runner.call_args_list[0] == call(
-        ["connection", "up", "uuid", "owned", "ifname", "eth0"]
-    )
+    assert runner.call_args_list[0] == call(["connection", "up", "uuid", "owned", "ifname", "eth0"])
     assert runner.call_args_list[2] == call(["connection", "down", "uuid", "owned"])
 
 
