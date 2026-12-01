@@ -3,6 +3,7 @@
 import os
 import shutil
 import subprocess
+import sys
 import time
 from ipaddress import IPv4Address, ip_network
 from pathlib import Path
@@ -35,6 +36,15 @@ def test_encrypted_wireguard_recovery(masquerade: bool, dhcp: bool, tmp_path: Pa
     created: list[str] = []
     server: subprocess.Popen[str] | None = None
     client: subprocess.Popen[str] | None = None
+    dns_servers: list[subprocess.Popen[str]] = []
+    probe = Path(__file__).with_name("wireguard_dns_probe.py")
+
+    def resolves(address: str, transport: str) -> bool:
+        return subprocess.run(
+            ["ip", "netns", "exec", lan, sys.executable, str(probe), "query", address, transport],
+            check=False,
+            timeout=5,
+        ).returncode == 0
 
     def run(ns: str, *args: str, data: str | None = None) -> str:
         result = subprocess.run(
@@ -228,6 +238,20 @@ def test_encrypted_wireguard_recovery(masquerade: bool, dhcp: bool, tmp_path: Pa
             assert (tmp_path / "dns").read_text().strip() == "10.77.0.2"
             assert "via 192.0.2.1" in run(lan, "ip", "route", "show", "default")
         assert ping("10.77.0.2")
+        if dhcp:
+            for address in ("10.77.0.2", "198.51.100.2"):
+                process = subprocess.Popen(
+                    ["ip", "netns", "exec", peer, sys.executable, str(probe), "serve", address],
+                    stdout=subprocess.PIPE,
+                    text=True,
+                )
+                dns_servers.append(process)
+                assert process.stdout is not None
+                assert process.stdout.readline().strip() == "ready"
+            dns_address = (tmp_path / "dns").read_text().strip()
+            for transport in ("udp", "tcp"):
+                assert resolves(dns_address, transport)
+                assert not resolves("198.51.100.2", transport)
         handshake = run(router, "wg", "show", "wg0", "latest-handshakes").split()
         assert len(handshake) == 2 and int(handshake[1]) > 0
         transfer = run(router, "wg", "show", "wg0", "transfer").split()
@@ -235,16 +259,33 @@ def test_encrypted_wireguard_recovery(masquerade: bool, dhcp: bool, tmp_path: Pa
         run(router, "ip", "link", "set", "wg0", "down")
         assert not ping("10.77.0.2")
         assert not ping("198.51.100.2")
+        if dhcp:
+            for transport in ("udp", "tcp"):
+                assert not resolves("10.77.0.2", transport)
+                assert not resolves("198.51.100.2", transport)
         guard.verify(policy, owner)
         executor.reconcile(commands, policy, routes, 1000, 2000)
         run(router, "ip", "link", "set", "wg0", "up")
         executor.activate_verified(commands, policy, routes, 1000, 2000)
         assert ping("10.77.0.2")
+        if dhcp:
+            for transport in ("udp", "tcp"):
+                assert resolves("10.77.0.2", transport)
+                assert not resolves("198.51.100.2", transport)
         guard.verify(policy, owner)
         executor.deactivate(commands)
         executor.verify(policy, routes, 1000, 2000, active=False)
         assert not ping("198.51.100.2")
     finally:
+        for process in dns_servers:
+            process.terminate()
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=5)
+            if process.stdout is not None:
+                process.stdout.close()
         if client is not None:
             client.terminate()
             try:
