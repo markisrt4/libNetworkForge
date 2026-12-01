@@ -63,14 +63,14 @@ class RouteExecutor:
                 if not isinstance(route, dict):
                     raise RouteExecutionError("Invalid kernel route entry")
                 if str(route.get("table")) == str(table):
-                    raise RouteExecutionError("VPN routing table is occupied")
+                    raise RouteExecutionError("Dedicated routing table is occupied")
             for rule in rules:
                 if not isinstance(rule, dict):
                     raise RouteExecutionError("Invalid kernel rule entry")
                 if str(rule.get("priority")) in {str(priority), str(priority + 1)}:
-                    raise RouteExecutionError("VPN rule priority is occupied")
+                    raise RouteExecutionError("Dedicated rule priority is occupied")
                 if str(rule.get("table")) == str(table):
-                    raise RouteExecutionError("VPN routing table is referenced")
+                    raise RouteExecutionError("Dedicated routing table is referenced")
 
     def prepare(self, plan: PolicyRouteCommands) -> None:
         """! @brief Install terminal rejection rules before tunnel activation."""
