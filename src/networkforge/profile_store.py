@@ -1,20 +1,16 @@
 """Install and remove exclusively managed NetworkManager keyfiles."""
 
-import os
-import stat
-from contextlib import AbstractContextManager
 from pathlib import Path
 
-from .atomic_files import AtomicPublicationError, publish_no_replace, write_private_no_replace
-from .lifecycle_lock import lifecycle_lock
+from .atomic_files import AtomicPublicationError, publish_no_replace
+from .keyfile_store import DEFAULT_DIRECTORY, MARKER, KeyfileStore
 from .provisioning import ProvisioningError, profile_uuid, read_password, render_hotspot
 from .router_config import RouterConfig
 from .vpn_config import VpnProfileConfig
 from .vpn_provisioning import read_private_config, vpn_profile_uuid
 from .wireguard_keyfile import render_wireguard
 
-DEFAULT_DIRECTORY = Path("/etc/NetworkManager/system-connections")
-MARKER = "# Managed by libNetworkForge\n"
+__all__ = ["DEFAULT_DIRECTORY", "MARKER", "ProfileStore"]
 
 
 def _publish_no_replace(source: Path, destination: Path) -> None:
@@ -25,82 +21,34 @@ def _publish_no_replace(source: Path, destination: Path) -> None:
         raise ProvisioningError(str(exc)) from exc
 
 
-class ProfileStore:
-    """Manage inactive hotspot keyfiles in a trusted directory."""
+class ProfileStore(KeyfileStore):
+    """Render router and VPN profiles for the common keyfile store."""
 
-    def __init__(self, directory: Path = DEFAULT_DIRECTORY) -> None:
-        self.directory = directory
-
-    def lifecycle_lock(self) -> AbstractContextManager[None]:
-        """Serialize lifecycle operations in the trusted profile directory."""
-        self._check_directory()
-        return lifecycle_lock(self.directory)
-
-    def path_for(self, config: RouterConfig | VpnProfileConfig) -> Path:
-        """Return the dedicated managed profile path."""
-        identifier = (
+    def _identifier(self, config: RouterConfig | VpnProfileConfig) -> str:
+        return (
             vpn_profile_uuid(config)
             if isinstance(config, VpnProfileConfig)
             else profile_uuid(config)
         )
-        return self.directory / f"networkforge-{identifier}.nmconnection"
 
-    def _check_directory(self) -> None:
-        info = self.directory.lstat()
-        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o022:
-            raise ProvisioningError(
-                "Profile directory must be trusted and writable only by its owner"
-            )
-
-    def _existing(self, path: Path) -> str | None:
-        try:
-            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-        except FileNotFoundError:
-            return None
-        with os.fdopen(fd, encoding="utf-8") as stream:
-            info = os.fstat(stream.fileno())
-            if (
-                not stat.S_ISREG(info.st_mode)
-                or info.st_uid != os.geteuid()
-                or info.st_mode & 0o077
-            ):
-                raise ProvisioningError("Existing profile is not a private owned file")
-            content = stream.read()
-        if not content.startswith(MARKER):
-            raise ProvisioningError("Refusing to modify an unmanaged profile")
-        return content
+    def path_for(self, config: RouterConfig | VpnProfileConfig) -> Path:
+        """Return the dedicated managed profile path."""
+        return self.keyfile_path(self._identifier(config))
 
     def install(self, config: RouterConfig | VpnProfileConfig) -> Path:
-        """Write a new profile atomically; reject changes to existing profiles."""
+        """Render and install an inactive profile."""
         self._check_directory()
-        path = self.path_for(config)
         if isinstance(config, VpnProfileConfig):
-            content = MARKER + render_wireguard(config, read_private_config(config.config_file))
+            content = render_wireguard(config, read_private_config(config.config_file))
         else:
-            content = MARKER + render_hotspot(config, read_password(config.lan_wifi.password_file))
-        existing = self._existing(path)
-        if existing == content:
-            return path
-        if existing is not None:
-            raise ProvisioningError("Remove the inactive managed profile before replacing it")
-        try:
-            write_private_no_replace(path, content, prefix=".networkforge-")
-        except AtomicPublicationError as exc:
-            raise ProvisioningError(str(exc)) from exc
-        return path
+            content = render_hotspot(config, read_password(config.lan_wifi.password_file))
+        return self.install_keyfile(self._identifier(config), content)
 
     def verify_vpn_content(self, config: VpnProfileConfig, content: str) -> None:
         """! @brief Verify installed keyfile against the private source snapshot."""
-        self._check_directory()
-        expected = MARKER + render_wireguard(config, content)
-        if self._existing(self.path_for(config)) != expected:
+        if not self.verify_keyfile(self._identifier(config), render_wireguard(config, content)):
             raise ProvisioningError("Installed VPN profile differs from source configuration")
 
     def remove(self, config: RouterConfig | VpnProfileConfig) -> bool:
         """Remove an owned keyfile; caller must first ensure it is inactive."""
-        self._check_directory()
-        path = self.path_for(config)
-        if self._existing(path) is None:
-            return False
-        path.unlink()
-        return True
+        return self.remove_keyfile(self._identifier(config))
