@@ -3,6 +3,7 @@
 import os
 import shutil
 import subprocess
+from ipaddress import IPv4Address
 from pathlib import Path
 from uuid import uuid4
 
@@ -10,9 +11,14 @@ import pytest
 
 from networkforge.profile_lifecycle import ProfileLifecycle, run_nmcli
 from networkforge.profile_store import ProfileStore
+from networkforge.nft_forward_guard import OwnedForwardGuard
+from networkforge.vpn_client_plan import plan_protected_client
+from networkforge.vpn_client_runtime import compose_client
 from networkforge.vpn_config import VpnProfileConfig, VpnProtocol, VpnRole
 from networkforge.vpn_nm_runtime import ManagedTunnelRuntime
 from networkforge.vpn_provisioning import vpn_profile_uuid
+from networkforge.vpn_route_executor import RouteExecutor
+from networkforge.wireguard_config import parse_wireguard
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("NETWORKFORGE_NM_ACTIVE_TESTS") != "1",
@@ -20,7 +26,8 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def test_managed_encrypted_tunnel(tmp_path: Path) -> None:
+@pytest.mark.parametrize("coordinated", [False, True])
+def test_managed_encrypted_tunnel(tmp_path: Path, coordinated: bool) -> None:
     if os.geteuid() != 0 or not all(shutil.which(t) for t in ("nmcli", "ip", "wg", "ping")):
         pytest.fail("Active acceptance requires root, nmcli, ip, wg and ping")
 
@@ -29,13 +36,18 @@ def test_managed_encrypted_tunnel(tmp_path: Path) -> None:
             args, input=data, capture_output=True, text=True, check=True, timeout=20
         ).stdout.strip()
 
+    if coordinated and os.environ.get("NETWORKFORGE_NM_COORDINATED_TESTS") != "1":
+        pytest.skip("Explicit dedicated VM firewall acceptance opt-in required")
+    if coordinated and not shutil.which("nft"):
+        pytest.fail("Coordinated acceptance requires nftables")
     token = uuid4().hex[:8]
     ns = "nf-peer-" + token
     wan = "nw" + token
     interface = "nt" + token
     source = tmp_path / "source.conf"
     profile = VpnProfileConfig(
-        "test-" + token, interface, VpnProtocol.WIREGUARD, VpnRole.CLIENT, source
+        "test-" + token, interface, VpnProtocol.WIREGUARD, VpnRole.CLIENT, source,
+        dns_servers=(IPv4Address("198.19.253.2"),),
     )
     identifier = vpn_profile_uuid(profile)
     store = ProfileStore(Path("/run/NetworkManager/system-connections"))
@@ -52,6 +64,13 @@ def test_managed_encrypted_tunnel(tmp_path: Path) -> None:
     assert not store.path_for(profile).exists()
     assert not Path("/sys/class/net", wan).exists()
     assert not Path("/sys/class/net", interface).exists()
+    guard = OwnedForwardGuard()
+    routing = RouteExecutor()
+    runtime = compose_client(lifecycle, profile, guard, routing)
+    lan = "nl" + token
+    if coordinated:
+        assert "networkforge_vpn" not in run("nft", "list", "tables")
+        routing.require_unused(1000, 2000)
     run("ip", "netns", "add", ns)
     try:
         run("ip", "link", "add", wan, "type", "veth", "peer", "name", "eth0", "netns", ns)
@@ -93,17 +112,37 @@ def test_managed_encrypted_tunnel(tmp_path: Path) -> None:
             "Endpoint = 198.18.253.2:51820\n"
         )
         lifecycle.install(profile)
-        with store.lifecycle_lock():
-            tunnel.start()
-            assert tunnel.is_active()
-            assert "198.19.253.1/30" in run("ip", "-4", "addr", "show", "dev", interface)
-            assert run("ip", "-4", "route", "show", "default") == defaults
-            assert run("ip", "-6", "route", "show", "default") == defaults6
+        if coordinated:
+            run("ip", "link", "add", lan, "type", "dummy")
+            run("ip", "link", "set", lan, "up")
+            plan = plan_protected_client(
+                profile, parse_wireguard(source.read_text()), lan, 1000, 2000
+            )
+            runtime.coordinator.start(plan, runtime.owner)
+            assert runtime.status(plan).traffic_protected
             run("ping", "-4", "-I", interface, "-c", "2", "-W", "3", "198.19.253.2")
-            handshake = run("wg", "show", interface, "latest-handshakes").split()
-            assert len(handshake) == 2 and int(handshake[1]) > 0
-            tunnel.stop()
+            runtime.coordinator.stop(plan, runtime.owner)
+            assert runtime.status(plan).traffic_protected
+            runtime.coordinator.resume(plan, runtime.owner)
+            assert runtime.status(plan).traffic_protected
+            runtime.coordinator.recover(plan, runtime.owner)
             assert not tunnel.is_active()
+            guard.verify(plan.firewall, runtime.owner)
+            for command in plan.commands.prepare:
+                run(*command[:3], "del", *command[4:])
+            run("nft", "delete", "table", "inet", "networkforge_vpn")
+        else:
+            with store.lifecycle_lock():
+                tunnel.start()
+                assert tunnel.is_active()
+                assert "198.19.253.1/30" in run("ip", "-4", "addr", "show", "dev", interface)
+                assert run("ip", "-4", "route", "show", "default") == defaults
+                assert run("ip", "-6", "route", "show", "default") == defaults6
+                run("ping", "-4", "-I", interface, "-c", "2", "-W", "3", "198.19.253.2")
+                handshake = run("wg", "show", interface, "latest-handshakes").split()
+                assert len(handshake) == 2 and int(handshake[1]) > 0
+                tunnel.stop()
+                assert not tunnel.is_active()
     finally:
         try:
             if identifier in lifecycle._uuids():
@@ -112,6 +151,8 @@ def test_managed_encrypted_tunnel(tmp_path: Path) -> None:
                 lifecycle.remove(profile)
         finally:
             try:
+                if Path("/sys/class/net", lan).exists():
+                    run("ip", "link", "delete", lan)
                 if Path("/sys/class/net", wan).exists():
                     run("ip", "link", "delete", wan)
             finally:
