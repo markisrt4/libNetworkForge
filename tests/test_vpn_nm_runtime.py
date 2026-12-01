@@ -5,6 +5,7 @@ from unittest.mock import Mock, call
 
 import pytest
 
+from networkforge.nm_backend import NetworkManagerBackend
 from networkforge.profile_lifecycle import LifecycleError, ProfileLifecycle
 from networkforge.profile_store import ProfileStore
 from networkforge.vpn_config import VpnProfileConfig, VpnProtocol, VpnRole
@@ -21,6 +22,7 @@ def runtime() -> tuple[ManagedTunnelRuntime, Mock]:
     lifecycle._verify_owned.return_value = IDENTIFIER
     lifecycle._active_devices.return_value = {}
     lifecycle._uuids.return_value = set()
+    lifecycle.deactivate.side_effect = NetworkManagerBackend.deactivate.__get__(lifecycle)
     values = {
         "connection.uuid": IDENTIFIER,
         "connection.type": "wireguard",
