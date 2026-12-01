@@ -8,6 +8,9 @@ import pytest
 COMMON = (
     "atomic_files",
     "dhcp_config",
+    "dhcp/config",
+    "dhcp/runtime",
+    "dhcp/store",
     "dhcp_runtime",
     "dhcp_store",
     "dns_config",
