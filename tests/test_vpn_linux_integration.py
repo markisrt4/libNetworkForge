@@ -363,6 +363,19 @@ table inet nf_debug {
             )
             runtime = ClientRuntime(coordinator, MagicMock(), owner)
             plan = ClientPlan(policy, routes, commands, 1000, 2000)
+            # A foreign owner must survive a failed recovery transaction unchanged.
+            foreign_owner = uuid4()
+            guard.install(policy, foreign_owner)
+            before = json.loads(read_guard())
+            with pytest.raises(FirewallError):
+                recover_protection(runtime, plan)
+            assert json.loads(read_guard()) == before
+            guard.verify(policy, foreign_owner)
+            assert not ping(vpn_address)
+            assert not ping(wan_address)
+
+            # Only the test administrator removes the foreign table.
+            run(router, "nft", "delete", "table", "inet", "networkforge_vpn")
             recover_protection(runtime, plan)
             guard.verify(policy, owner)
             assert not ping(wan_address)
