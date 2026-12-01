@@ -1,12 +1,12 @@
 """Install and remove exclusively managed NetworkManager keyfiles."""
 
-import ctypes
 import os
 import stat
 import tempfile
 from contextlib import AbstractContextManager
 from pathlib import Path
 
+from .atomic_files import AtomicPublicationError, publish_no_replace
 from .lifecycle_lock import lifecycle_lock
 from .provisioning import ProvisioningError, profile_uuid, read_password, render_hotspot
 from .router_config import RouterConfig
@@ -20,28 +20,10 @@ MARKER = "# Managed by libNetworkForge\n"
 
 def _publish_no_replace(source: Path, destination: Path) -> None:
     """Publish atomically without replacing an existing destination."""
-    link = getattr(os, "link", None)
-    if link is not None:
-        link(source, destination)
-        return
-
-    # Android Python omits hard links; Linux renameat2 provides equivalent
-    # no-replace semantics without exposing a partially written keyfile.
-    libc = ctypes.CDLL(None, use_errno=True)
-    rename = getattr(libc, "renameat2", None)
-    if rename is None:
-        raise ProvisioningError("Atomic no-replace publication is unavailable")
-    rename.argtypes = [
-        ctypes.c_int,
-        ctypes.c_char_p,
-        ctypes.c_int,
-        ctypes.c_char_p,
-        ctypes.c_uint,
-    ]
-    rename.restype = ctypes.c_int
-    if rename(-100, os.fsencode(source), -100, os.fsencode(destination), 1):
-        error = ctypes.get_errno()
-        raise OSError(error, os.strerror(error), str(destination))
+    try:
+        publish_no_replace(source, destination)
+    except AtomicPublicationError as exc:
+        raise ProvisioningError(str(exc)) from exc
 
 
 class ProfileStore:
