@@ -2,7 +2,8 @@
 
 from dataclasses import dataclass
 
-from .profile_lifecycle import LifecycleError, ProfileLifecycle
+from .nm_backend import activate_connection, require_free_interface
+from .profile_lifecycle import ProfileLifecycle
 from .router_config import RouterConfig
 
 
@@ -26,10 +27,9 @@ class ManagedHotspotRuntime:
         identifier = self.lifecycle._verify_owned(self.config)
         interface = self.config.lan_wifi.interface
         active = self.lifecycle._active_devices()
-        if any(interface in devices for uuid, devices in active.items() if uuid != identifier):
-            raise LifecycleError("Hotspot interface is occupied")
+        require_free_interface(active, identifier, interface, error="Hotspot interface is occupied")
         if identifier not in active:
-            self.lifecycle._run(["connection", "up", "uuid", identifier, "ifname", interface])
+            activate_connection(self.lifecycle._run, identifier, interface=interface)
         self.lifecycle._verify_runtime(self.config, identifier)
 
     def stop(self) -> None:
