@@ -1,7 +1,8 @@
 """! @brief Common NetworkManager command and connection discovery backend."""
 
 import subprocess
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from pathlib import Path
 
 
 class LifecycleError(RuntimeError):
@@ -70,3 +71,37 @@ class NetworkManagerBackend:
             self._run(["connection", "down", "uuid", identifier])
         if identifier in self._uuids(active=True):
             raise LifecycleError(error)
+
+
+def require_owned_profile(
+    filenames: list[str], path: Path, read_owned: Callable[[Path], str | None]
+) -> None:
+    """! @brief Require a unique loaded filename and an owned keyfile."""
+    if filenames != [str(path)] or read_owned(path) is None:
+        raise LifecycleError("Connection is not a managed profile")
+
+
+def require_free_interface(
+    active: Mapping[str, set[str]], identifier: str, interface: str, *, error: str
+) -> None:
+    """! @brief Reject an interface occupied by a different connection."""
+    if any(interface in devices for uuid, devices in active.items() if uuid != identifier):
+        raise LifecycleError(error)
+
+
+def require_active_interface(
+    active: Mapping[str, set[str]], identifier: str, interface: str, *, error: str
+) -> None:
+    """! @brief Require the connection to be active on exactly one expected interface."""
+    if active.get(identifier) != {interface}:
+        raise LifecycleError(error)
+
+
+def activate_connection(
+    runner: Callable[[list[str]], str], identifier: str, *, interface: str | None = None
+) -> None:
+    """! @brief Activate a previously verified connection by UUID."""
+    arguments = ["connection", "up", "uuid", identifier]
+    if interface is not None:
+        arguments.extend(["ifname", interface])
+    runner(arguments)
