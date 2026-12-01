@@ -2,6 +2,7 @@
 
 import ctypes
 import os
+import tempfile
 from pathlib import Path
 
 
@@ -33,3 +34,17 @@ def publish_no_replace(source: Path, destination: Path) -> None:
     if rename(-100, os.fsencode(source), -100, os.fsencode(destination), 1):
         error = ctypes.get_errno()
         raise OSError(error, os.strerror(error), str(destination))
+
+
+def write_private_no_replace(destination: Path, content: str, *, prefix: str) -> None:
+    """! @brief Publish private UTF-8 content without replacing an existing file."""
+    fd, name = tempfile.mkstemp(prefix=prefix, dir=destination.parent)
+    temporary = Path(name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+        publish_no_replace(temporary, destination)
+    finally:
+        temporary.unlink(missing_ok=True)
