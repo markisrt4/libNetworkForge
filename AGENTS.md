@@ -41,3 +41,12 @@
 
 - Before running or recommending `git switch`, check for an unfinished merge using `git rev-parse -q --verify MERGE_HEAD`. If a merge is in progress, do not switch branches or pull; remain on the current branch and inspect `git status`.
 - This rule overrides the normal requirement to include `git switch` and `git pull --ff-only` before testing. Resolve and complete the existing merge first, or obtain explicit approval before aborting it. Never automatically reset, stash, or discard merge work to permit a branch switch.
+
+## Python packaging standard
+
+- Use setuptools with `setuptools.build_meta` and `setuptools>=68` in
+  `pyproject.toml`. Do not introduce alternative build backends without approval.
+- For libraries using a src layout, use setuptools package discovery scoped to
+  the intended package. Preserve source distribution contents with MANIFEST.in.
+- Validate wheel and source distribution contents and installation, including
+  offline builds using the provisioned Forge CI environment.
