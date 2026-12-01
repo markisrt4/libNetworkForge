@@ -5,16 +5,22 @@ import os
 import shutil
 import subprocess
 import sys
+from contextlib import nullcontext
 from ipaddress import ip_network
+from unittest.mock import MagicMock
 from uuid import uuid4
 
 import pytest
 
 from networkforge.nft_forward_guard import FirewallError, OwnedForwardGuard
+from networkforge.vpn_client_lifecycle import ClientLifecycle
+from networkforge.vpn_client_plan import ClientPlan
+from networkforge.vpn_client_runtime import ClientRuntime
 from networkforge.vpn_firewall import VpnForwardPolicy
 from networkforge.vpn_policy_routes import plan_policy_routes
 from networkforge.vpn_route_executor import RouteExecutor
 from networkforge.vpn_routes import VpnRoutePlan
+from networkforge.vpn_service import recover_protection
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("NETWORKFORGE_KERNEL_TESTS") != "1",
@@ -329,9 +335,25 @@ table inet nf_debug {
         )
 
         if flush_guard:
-            # Reinstall only after the simulated tunnel has lost its active route.
-            guard.install(policy, owner)
+            # Exercise the production recovery path with real kernel backends.
+            coordinator = ClientLifecycle(
+                guard,
+                executor,
+                nullcontext,
+                lambda: None,
+                lambda: run(router, "ip", "link", "set", "wg0", "down"),
+                lambda: None,
+            )
+            runtime = ClientRuntime(coordinator, MagicMock(), owner)
+            plan = ClientPlan(policy, routes, commands, 1000, 2000)
+            recover_protection(runtime, plan)
             guard.verify(policy, owner)
+            assert not ping(wan_address)
+            run(router, "ip", "link", "set", "wg0", "up")
+            run(
+                router, "ip", "-6", "addr", "replace",
+                "2001:db8:3::1/64", "dev", "wg0", "nodad",
+            )
 
         # Exercise production reconciliation after kernel route loss.
         executor.reconcile(commands, policy, routes, 1000, 2000)
