@@ -351,8 +351,15 @@ table inet nf_debug {
             assert not ping(wan_address)
             run(router, "ip", "link", "set", "wg0", "up")
             run(
-                router, "ip", "-6", "addr", "replace",
-                "2001:db8:3::1/64", "dev", "wg0", "nodad",
+                router,
+                "ip",
+                "-6",
+                "addr",
+                "replace",
+                "2001:db8:3::1/64",
+                "dev",
+                "wg0",
+                "nodad",
             )
 
         # Exercise production reconciliation after kernel route loss.
