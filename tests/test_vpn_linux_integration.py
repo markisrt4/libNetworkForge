@@ -54,7 +54,8 @@ def test_kernel_guard_round_trip() -> None:
         subprocess.run(["ip", "netns", "delete", namespace], check=True, timeout=15)
 
 
-def test_kernel_policy_routes() -> None:
+@pytest.mark.parametrize("interrupted", [False, True])
+def test_kernel_policy_routes(interrupted: bool) -> None:
     if os.geteuid() != 0 or not shutil.which("ip"):
         pytest.fail("Kernel tests require root and iproute2")
     namespace = f"nf-test-{uuid4().hex[:12]}"
@@ -80,7 +81,11 @@ def test_kernel_policy_routes() -> None:
         commands = plan_policy_routes(policy, routes, 1000, 2000)
         executor = RouteExecutor(run)
         executor.require_unused(1000, 2000)
-        executor.prepare(commands)
+        if interrupted:
+            run(commands.prepare[0])
+            executor.reconcile(commands, policy, routes, 1000, 2000)
+        else:
+            executor.prepare(commands)
         executor.verify(policy, routes, 1000, 2000, active=False)
         executor.activate_verified(commands, policy, routes, 1000, 2000)
         executor.deactivate(commands)
