@@ -95,7 +95,8 @@ def test_kernel_policy_routes(interrupted: bool) -> None:
 
 
 @pytest.mark.parametrize("family", ["-4", "-6"])
-def test_kernel_packet_guard(family: str) -> None:
+@pytest.mark.parametrize("flush_guard", [False, True])
+def test_kernel_packet_guard(family: str, flush_guard: bool) -> None:
     if os.geteuid() != 0 or not all(shutil.which(tool) for tool in ("ip", "nft", "ping")):
         pytest.fail("Packet tests require root, iproute2, nftables and ping")
     prefix = f"nf-{uuid4().hex[:8]}"
@@ -196,7 +197,8 @@ def test_kernel_packet_guard(family: str) -> None:
                 router, "nft", "--json", "--numeric", "list", "table", "inet", "networkforge_vpn"
             ),
         )
-        guard.install(policy, uuid4())
+        owner = uuid4()
+        guard.install(policy, owner)
         # Observe actual DNS packets after the production hooks.
         run(
             router,
@@ -299,6 +301,11 @@ table inet nf_debug {
             "firewall": run(router, "nft", "list", "ruleset"),
         }
         assert not ping(wan_address)
+        if flush_guard:
+            # Simulate an external nftables reload while policy routing remains.
+            run(router, "nft", "flush", "ruleset")
+            assert not ping(wan_address)
+            assert ping(vpn_address)
         run(router, "ip", "link", "set", "wg0", "down")
         assert not ping(vpn_address)
         assert not ping(wan_address)
@@ -320,6 +327,11 @@ table inet nf_debug {
             "wg0",
             "nodad",
         )
+
+        if flush_guard:
+            # Reinstall only after the simulated tunnel has lost its active route.
+            guard.install(policy, owner)
+            guard.verify(policy, owner)
 
         # Exercise production reconciliation after kernel route loss.
         executor.reconcile(commands, policy, routes, 1000, 2000)
