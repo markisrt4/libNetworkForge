@@ -42,6 +42,7 @@ def test_common_dependencies(module: str) -> None:
             parts = name.split(".")
             assert not any(
                 part.startswith(("vpn_", "wireguard_", "openvpn_"))
-                or part in {"profile_store", "profile_lifecycle", "nft_forward_guard", "nft_guard_verify"}
+                or part
+                in {"profile_store", "profile_lifecycle", "nft_forward_guard", "nft_guard_verify"}
                 for part in parts
             ), f"{module} imports policy-specific module {name}"
