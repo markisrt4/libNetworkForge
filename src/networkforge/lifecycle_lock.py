@@ -7,7 +7,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from .provisioning import ProvisioningError
+from .provisioning_error import ProvisioningError
 
 
 @contextmanager

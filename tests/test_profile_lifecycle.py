@@ -65,7 +65,7 @@ def test_loaded_managed_profile_is_idempotent(tmp_path):
     store.lifecycle_lock.return_value = nullcontext()
     store.path_for.return_value = path
     store.install.return_value = path
-    runner = Mock(side_effect=["", profile_uuid(config), str(path)])
+    runner = Mock(side_effect=["", profile_uuid(config), f"{profile_uuid(config)}:{path}"])
     assert ProfileLifecycle(store, runner).install(config) == path
     assert runner.call_count == 3
 
@@ -95,7 +95,7 @@ def test_start_verifies_active_uuid():
     store.path_for.return_value = path
     runner = Mock(
         side_effect=[
-            str(path),
+            f"{profile_uuid(config)}:{path}",
             "",
             "",
             f"{identifier}:{config.lan_wifi.interface}",
@@ -115,7 +115,16 @@ def test_start_failure_deactivates_partial_connection():
     store.lifecycle_lock.return_value = nullcontext()
     path = Path("/example/profile.nmconnection")
     store.path_for.return_value = path
-    runner = Mock(side_effect=[str(path), "", LifecycleError("up failed"), identifier, "", ""])
+    runner = Mock(
+        side_effect=[
+            f"{profile_uuid(config)}:{path}",
+            "",
+            LifecycleError("up failed"),
+            identifier,
+            "",
+            "",
+        ]
+    )
     with pytest.raises(LifecycleError, match="up failed"):
         ProfileLifecycle(store, runner).start(config)
     runner.assert_any_call(["connection", "down", "uuid", identifier])
@@ -128,7 +137,7 @@ def test_stop_verifies_inactive_uuid():
     store.lifecycle_lock.return_value = nullcontext()
     path = Path("/example/profile.nmconnection")
     store.path_for.return_value = path
-    runner = Mock(side_effect=[str(path), identifier, "", ""])
+    runner = Mock(side_effect=[f"{profile_uuid(config)}:{path}", identifier, "", ""])
     ProfileLifecycle(store, runner).stop(config)
     runner.assert_any_call(["connection", "down", "uuid", identifier])
 
@@ -150,7 +159,9 @@ def test_start_rejects_occupied_interface():
     store.lifecycle_lock.return_value = nullcontext()
     path = Path("/example/profile.nmconnection")
     store.path_for.return_value = path
-    runner = Mock(side_effect=[str(path), f"other:{config.lan_wifi.interface}"])
+    runner = Mock(
+        side_effect=[f"{profile_uuid(config)}:{path}", f"other:{config.lan_wifi.interface}"]
+    )
     with pytest.raises(LifecycleError, match="occupied"):
         ProfileLifecycle(store, runner).start(config)
     assert runner.call_count == 2
@@ -165,7 +176,7 @@ def test_start_rolls_back_invalid_runtime(wrong_interface):
     path = Path("/example/profile.nmconnection")
     store.path_for.return_value = path
     interface = "wrong0" if wrong_interface else config.lan_wifi.interface
-    responses = [str(path), "", "", f"{identifier}:{interface}"]
+    responses = [f"{profile_uuid(config)}:{path}", "", "", f"{identifier}:{interface}"]
     if not wrong_interface:
         responses.append("192.0.2.1/24")
     runner = Mock(side_effect=[*responses, identifier, "", ""])
@@ -182,7 +193,7 @@ def test_existing_active_profile_is_not_rolled_back():
     path = Path("/example/profile.nmconnection")
     store.path_for.return_value = path
     active = f"{identifier}:{config.lan_wifi.interface}"
-    runner = Mock(side_effect=[str(path), active, active, "192.0.2.1/24"])
+    runner = Mock(side_effect=[f"{profile_uuid(config)}:{path}", active, active, "192.0.2.1/24"])
     with pytest.raises(LifecycleError, match="IPv4"):
         ProfileLifecycle(store, runner).start(config)
     assert runner.call_count == 4

@@ -10,7 +10,15 @@
 | router_if, router_status | Router abstraction and status data |
 | network_manager_router | Existing name-based hotspot control and status |
 | provisioning | Password validation, deterministic UUID and keyfile rendering |
-| profile_store | Private managed keyfile storage |
+| atomic_files, keyfile_store | Private atomic publication and managed keyfile storage |
+| profile_store | Router-specific keyfile adapter |
+| nm_backend | Shared NetworkManager discovery and lifecycle operations |
+| hotspot_runtime | Managed hotspot operations under caller-held lock |
+| dhcp | DHCP option rendering, fragment storage and runtime |
+| dns | DNS validation, resolver interface, firewall and policy routing primitives |
+| firewall | nftables table ownership, inventory and NAT rendering |
+| routing | Isolated routing planning, execution, verification and recovery |
+| platform | Linux capability discovery |
 | lifecycle_lock | Nonblocking process-level file locking |
 | profile_lifecycle | Managed UUID installation, activation and removal |
 | provision_cli | Explicit administrative entry point |
@@ -70,3 +78,25 @@ The systemd oneshot unit records successful startup, not ongoing health.
 NetworkManager shared IPv4 mode supplies DHCP, DNS forwarding and NAT;
 actual client connectivity must be tested separately. The default route is
 not proof of internet access. No VPN leak protection or WAN failover exists.
+
+## Shared networking infrastructure
+
+The common packages provide explicit primitives, not automatic router policy.
+The ordinary router continues to use NetworkManager shared IPv4 mode. DNS
+policy rules, isolated routing and nftables tables are available to callers
+but are not automatically installed by ordinary hotspot activation.
+
+Common packages must not import VPN implementation modules. Compatibility
+modules preserve flat import paths. Router adapters compose the shared storage
+and NetworkManager operations while preserving existing router UUIDs.
+
+Kernel tests are opt-in using NETWORKFORGE_KERNEL_TESTS=1 and require root,
+iproute2 and nftables. They use disposable network namespaces. Physical Wi-Fi
+hotspot and client connectivity qualification remains a separate deployment test.
+
+The packet-level NAT test uses three isolated namespaces and UDP round trips.
+The separate NETWORKFORGE_NM_TESTS=1 opt-in exercises a temporary dummy
+connection on a running NetworkManager host. Run it on a disposable test VM.
+Use `bash deploy/install-dependencies.sh --check` to inspect common userspace
+dependencies on Debian-family hosts. Installation is explicit via `--install`;
+it may affect network management and should be performed from a local console.

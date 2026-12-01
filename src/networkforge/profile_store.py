@@ -1,114 +1,28 @@
 """Install and remove exclusively managed NetworkManager keyfiles."""
 
-import ctypes
-import os
-import stat
-import tempfile
-from contextlib import AbstractContextManager
 from pathlib import Path
 
-from .lifecycle_lock import lifecycle_lock
-from .provisioning import ProvisioningError, profile_uuid, read_password, render_hotspot
+from .atomic_files import publish_no_replace as _publish_no_replace
+from .keyfile_store import DEFAULT_DIRECTORY, MARKER, KeyfileStore
+from .provisioning import profile_uuid, read_password, render_hotspot
 from .router_config import RouterConfig
 
-DEFAULT_DIRECTORY = Path("/etc/NetworkManager/system-connections")
-MARKER = "# Managed by libNetworkForge\n"
+__all__ = ["DEFAULT_DIRECTORY", "MARKER", "ProfileStore", "_publish_no_replace"]
 
 
-def _publish_no_replace(source: Path, destination: Path) -> None:
-    """Publish atomically without replacing an existing destination."""
-    link = getattr(os, "link", None)
-    if link is not None:
-        link(source, destination)
-        return
-
-    # Android Python omits hard links; Linux renameat2 provides equivalent
-    # no-replace semantics without exposing a partially written keyfile.
-    libc = ctypes.CDLL(None, use_errno=True)
-    rename = getattr(libc, "renameat2", None)
-    if rename is None:
-        raise ProvisioningError("Atomic no-replace publication is unavailable")
-    rename.argtypes = [
-        ctypes.c_int,
-        ctypes.c_char_p,
-        ctypes.c_int,
-        ctypes.c_char_p,
-        ctypes.c_uint,
-    ]
-    rename.restype = ctypes.c_int
-    if rename(-100, os.fsencode(source), -100, os.fsencode(destination), 1):
-        error = ctypes.get_errno()
-        raise OSError(error, os.strerror(error), str(destination))
-
-
-class ProfileStore:
+class ProfileStore(KeyfileStore):
     """Manage inactive hotspot keyfiles in a trusted directory."""
-
-    def __init__(self, directory: Path = DEFAULT_DIRECTORY) -> None:
-        self.directory = directory
-
-    def lifecycle_lock(self) -> AbstractContextManager[None]:
-        """Serialize lifecycle operations in the trusted profile directory."""
-        self._check_directory()
-        return lifecycle_lock(self.directory)
 
     def path_for(self, config: RouterConfig) -> Path:
         """Return the dedicated managed profile path."""
-        return self.directory / f"networkforge-{profile_uuid(config)}.nmconnection"
-
-    def _check_directory(self) -> None:
-        info = self.directory.lstat()
-        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o022:
-            raise ProvisioningError(
-                "Profile directory must be trusted and writable only by its owner"
-            )
-
-    def _existing(self, path: Path) -> str | None:
-        try:
-            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-        except FileNotFoundError:
-            return None
-        with os.fdopen(fd) as stream:
-            info = os.fstat(stream.fileno())
-            if (
-                not stat.S_ISREG(info.st_mode)
-                or info.st_uid != os.geteuid()
-                or info.st_mode & 0o077
-            ):
-                raise ProvisioningError("Existing profile is not a private owned file")
-            content = stream.read()
-        if not content.startswith(MARKER):
-            raise ProvisioningError("Refusing to modify an unmanaged profile")
-        return content
+        return self.keyfile_path(profile_uuid(config))
 
     def install(self, config: RouterConfig) -> Path:
-        """Write a new profile atomically; reject changes to existing profiles."""
+        """Render and publish an inactive router profile."""
         self._check_directory()
-        path = self.path_for(config)
-        content = MARKER + render_hotspot(config, read_password(config.lan_wifi.password_file))
-        existing = self._existing(path)
-        if existing == content:
-            return path
-        if existing is not None:
-            raise ProvisioningError("Remove the inactive managed profile before replacing it")
-        fd, name = tempfile.mkstemp(prefix=".networkforge-", dir=self.directory)
-        temporary = Path(name)
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as stream:
-                stream.write(content)
-                stream.flush()
-                os.fsync(stream.fileno())
-            # Publish without replacing any file created concurrently.
-            _publish_no_replace(temporary, path)
-        finally:
-            temporary.unlink(missing_ok=True)
-        return path
+        content = render_hotspot(config, read_password(config.lan_wifi.password_file))
+        return self.install_keyfile(profile_uuid(config), content)
 
     def remove(self, config: RouterConfig) -> bool:
-        """Remove an owned keyfile; caller must first ensure it is inactive."""
-        self._check_directory()
-        path = self.path_for(config)
-        if self._existing(path) is None:
-            return False
-        path.unlink()
-        return True
+        """Remove an owned inactive profile."""
+        return self.remove_keyfile(profile_uuid(config))

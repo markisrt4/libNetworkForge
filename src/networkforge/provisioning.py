@@ -7,11 +7,10 @@ import stat
 import uuid
 from pathlib import Path
 
+from .provisioning_error import ProvisioningError
 from .router_config import RouterConfig
 
-
-class ProvisioningError(ValueError):
-    """Invalid or unsupported provisioning configuration."""
+__all__ = ["ProvisioningError", "profile_uuid", "read_password", "render_hotspot"]
 
 
 def _value(value: str) -> str:
