@@ -7,8 +7,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from uuid import UUID
 
+from .atomic_files import AtomicPublicationError, publish_no_replace
 from .dhcp_config import DhcpConfigError
-from .profile_store import _publish_no_replace
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,7 +64,10 @@ class DhcpFragmentStore:
                 stream.write(expected)
                 stream.flush()
                 os.fsync(stream.fileno())
-            _publish_no_replace(temporary, path)
+            try:
+                publish_no_replace(temporary, path)
+            except AtomicPublicationError as exc:
+                raise DhcpConfigError(str(exc)) from exc
         finally:
             temporary.unlink(missing_ok=True)
         self.verify(content, owner)
