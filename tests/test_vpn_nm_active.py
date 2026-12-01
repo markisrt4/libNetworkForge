@@ -9,9 +9,9 @@ from uuid import uuid4
 
 import pytest
 
+from networkforge.nft_forward_guard import OwnedForwardGuard
 from networkforge.profile_lifecycle import ProfileLifecycle, run_nmcli
 from networkforge.profile_store import ProfileStore
-from networkforge.nft_forward_guard import OwnedForwardGuard
 from networkforge.vpn_client_plan import plan_protected_client
 from networkforge.vpn_client_runtime import compose_client
 from networkforge.vpn_config import VpnProfileConfig, VpnProtocol, VpnRole
@@ -46,7 +46,11 @@ def test_managed_encrypted_tunnel(tmp_path: Path, coordinated: bool) -> None:
     interface = "nt" + token
     source = tmp_path / "source.conf"
     profile = VpnProfileConfig(
-        "test-" + token, interface, VpnProtocol.WIREGUARD, VpnRole.CLIENT, source,
+        "test-" + token,
+        interface,
+        VpnProtocol.WIREGUARD,
+        VpnRole.CLIENT,
+        source,
         dns_servers=(IPv4Address("198.19.253.2"),),
     )
     identifier = vpn_profile_uuid(profile)
