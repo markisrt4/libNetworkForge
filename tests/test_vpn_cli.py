@@ -7,6 +7,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from networkforge.nft_forward_guard import FirewallError
+from networkforge.platform_capabilities import PlatformCapabilities
 from networkforge.router_config import RouterConfig
 from networkforge.vpn_cli import main
 
@@ -34,11 +35,15 @@ def dependencies() -> Iterator[MagicMock]:
         patch("networkforge.vpn_cli.ProfileLifecycle") as lifecycle,
         patch("networkforge.vpn_cli.compose_client") as compose,
         patch("networkforge.vpn_cli.service_lock"),
-        patch("networkforge.vpn_cli.os.geteuid", return_value=0),
+        patch(
+            "networkforge.vpn_cli.inspect_platform",
+            return_value=PlatformCapabilities("linux", False, True, ()),
+        ) as platform,
     ):
         config = RouterConfig.load(Path(__file__).resolve().parents[1] / "config/renegade.toml")
         router.load.return_value = config
         result = MagicMock()
+        result.platform = platform
         result.lifecycle = lifecycle
         result.compose = compose
         result.router = config
@@ -47,6 +52,7 @@ def dependencies() -> Iterator[MagicMock]:
 
 def test_validate_does_not_create_runtime(dependencies: MagicMock) -> None:
     assert main(["validate", *ARGS]) == 0
+    dependencies.platform.assert_not_called()
     dependencies.lifecycle.assert_not_called()
 
 
@@ -56,8 +62,8 @@ def test_requires_dedicated_host(dependencies: MagicMock) -> None:
 
 
 def test_requires_root(dependencies: MagicMock) -> None:
-    with patch("networkforge.vpn_cli.os.geteuid", return_value=1000):
-        assert main(["start", *ARGS, "--dedicated-host"]) == 1
+    dependencies.platform.return_value = PlatformCapabilities("linux", False, False, ())
+    assert main(["start", *ARGS, "--dedicated-host"]) == 1
     dependencies.lifecycle.assert_not_called()
 
 
@@ -94,6 +100,7 @@ def test_boot_guard_without_networkmanager(dependencies: MagicMock, existing: bo
         if not existing:
             guard.return_value.verify.side_effect = FirewallError("missing")
         assert main(["boot-guard", *ARGS, "--dedicated-host"]) == 0
+        dependencies.platform.assert_called_once_with(("nft",))
         assert guard.return_value.install.call_count == int(not existing)
         dependencies.lifecycle.assert_not_called()
         dependencies.compose.assert_not_called()
@@ -105,3 +112,18 @@ def test_boot_guard_refuses_unverified_table(dependencies: MagicMock) -> None:
         guard.return_value.install.side_effect = FirewallError("occupied")
         assert main(["boot-guard", *ARGS, "--dedicated-host"]) == 1
         dependencies.lifecycle.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "capabilities",
+    [
+        PlatformCapabilities("android", True, True, ()),
+        PlatformCapabilities("linux", False, True, ("nft",)),
+    ],
+)
+def test_rejects_unsupported_platform(
+    dependencies: MagicMock, capabilities: PlatformCapabilities
+) -> None:
+    dependencies.platform.return_value = capabilities
+    assert main(["start", *ARGS, "--dedicated-host"]) == 1
+    dependencies.lifecycle.assert_not_called()
