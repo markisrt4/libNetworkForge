@@ -40,16 +40,20 @@ class ClientRuntime:
                     return VpnStatus(state)
                 if self.coordinator.dhcp is not None:
                     self.coordinator.dhcp.store.verify(plan, self.owner)
+                    if self.coordinator.dhcp.is_active() != active:
+                        return VpnStatus(state)
                 self.coordinator.firewall.verify(plan.firewall, self.owner)
                 self.coordinator.routing.verify(
                     plan.firewall, plan.routes, plan.table, plan.priority, active=active
                 )
             except (
                 FirewallError,
+                LifecycleError,
                 RouteExecutionError,
                 ProvisioningError,
                 VpnProvisioningError,
                 OSError,
+                subprocess.SubprocessError,
             ):
                 return VpnStatus(state)
             return VpnStatus(state, traffic_protected=True)
