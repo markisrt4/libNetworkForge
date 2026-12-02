@@ -1,8 +1,8 @@
 """! @brief Shared VPN server peer identity and address validation."""
 
+import re
 from dataclasses import dataclass
 from ipaddress import IPv4Address, IPv6Address
-import re
 
 from .vpn_server_config import VpnServerConfig
 
@@ -26,9 +26,7 @@ class VpnServerPeer:
             raise ValueError("Only one peer address per family is supported")
 
 
-def validate_server_peers(
-    server: VpnServerConfig, peers: tuple[VpnServerPeer, ...]
-) -> None:
+def validate_server_peers(server: VpnServerConfig, peers: tuple[VpnServerPeer, ...]) -> None:
     """! @brief Reject duplicate identities, collisions and out-of-subnet addresses."""
     names: set[str] = set()
     assigned: set[IPv4Address | IPv6Address] = set()
@@ -44,9 +42,7 @@ def validate_server_peers(
                 and address in interface.network
                 and address != interface.ip
                 and address != interface.network.network_address
-                and not (
-                    address.version == 4 and address == interface.network.broadcast_address
-                )
+                and not (address.version == 4 and address == interface.network.broadcast_address)
                 for interface in server.addresses
             ):
                 raise ValueError("VPN peer address is not usable in server subnet")

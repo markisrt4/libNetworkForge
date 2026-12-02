@@ -12,8 +12,9 @@ from networkforge.vpn_server_peer import VpnServerPeer, validate_server_peers
 
 def _server() -> VpnServerConfig:
     return VpnServerConfig(
-        VpnProfileConfig("server", "wg-server", VpnProtocol.WIREGUARD, VpnRole.SERVER,
-                         Path("/etc/server.conf")),
+        VpnProfileConfig(
+            "server", "wg-server", VpnProtocol.WIREGUARD, VpnRole.SERVER, Path("/etc/server.conf")
+        ),
         51820,
         (ip_interface("10.80.0.1/24"), ip_interface("fd80::1/64")),
     )
