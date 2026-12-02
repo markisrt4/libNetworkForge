@@ -22,8 +22,11 @@ pytestmark = pytest.mark.skipif(
 
 
 def test_managed_server_recovery_and_revocation(tmp_path):
-    if os.geteuid() != 0 or not all(shutil.which(t) for t in ("nmcli", "wg", "nft", "ip")):
-        pytest.fail("Server acceptance requires root with NetworkManager, wg, nft and iproute2")
+    if os.geteuid() != 0:
+        pytest.fail("NetworkManager server acceptance requires root")
+    missing = [tool for tool in ("nmcli", "wg", "nft", "ip") if shutil.which(tool) is None]
+    if missing:
+        pytest.fail("Missing NetworkManager acceptance tools on root's PATH: " + ", ".join(missing))
     token = uuid4().hex[:10]
     store = ServerStore(tmp_path / "server")
     profiles = KeyfileStore()

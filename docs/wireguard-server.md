@@ -91,10 +91,14 @@ network namespaces, nftables, iproute2 and ping.
 
 ```sh
 sudo NETWORKFORGE_KERNEL_TESTS=1 .venv-quality/bin/python -m pytest tests/test_managed_wireguard_server_kernel.py
-sudo NETWORKFORGE_NM_TESTS=1 .venv-quality/bin/python -m pytest tests/test_wireguard_server_nm_integration.py
+sudo env TMPDIR=/tmp NETWORKFORGE_NM_TESTS=1 .venv-quality/bin/python -m pytest tests/test_wireguard_server_nm_integration.py
 ```
 
-Run NetworkManager acceptance on a disposable host with UDP 51839 available.
+Run NetworkManager acceptance on a disposable host with a running NetworkManager
+daemon and UDP 51839 available. On Debian or Ubuntu, the `network-manager`,
+`wireguard-tools`, `nftables`, and `iproute2` packages provide `nmcli`, `wg`,
+`nft`, and `ip` respectively. The acceptance command uses `/tmp` to give
+pytest a root-owned path for server state.
 Validate separately on the deployment router with NetworkManager and systemd. Check cold boot,
 NetworkManager and nftables restarts, IPv4 and IPv6 handshakes, LAN access
 with a return route, internet NAT, peer isolation, re-enrollment after

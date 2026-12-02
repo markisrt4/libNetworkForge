@@ -2,7 +2,9 @@
 
 import base64
 import stat
+import tempfile
 from ipaddress import ip_interface, ip_network
+from pathlib import Path
 
 import pytest
 
@@ -25,9 +27,16 @@ def _key(value):
 
 
 @pytest.fixture
-def server(tmp_path, monkeypatch):
-    store = ServerStore(tmp_path / "server")
-    admin = WireGuardServerAdmin(store, KeyfileStore(tmp_path))
+def trusted_directory():
+    # A user-selected pytest temp path can traverse shared or symlinked directories.
+    with tempfile.TemporaryDirectory(prefix="networkforge-server-test-", dir="/tmp") as directory:
+        yield Path(directory)
+
+
+@pytest.fixture
+def server(trusted_directory, monkeypatch):
+    store = ServerStore(trusted_directory / "server")
+    admin = WireGuardServerAdmin(store, KeyfileStore(trusted_directory))
     profile = VpnProfileConfig("home", "wg-home", VpnProtocol.WIREGUARD, VpnRole.SERVER, store.path)
     config = VpnServerConfig(
         profile, 51820, (ip_interface("10.77.0.1/29"), ip_interface("fd77::1/64"))
@@ -132,9 +141,20 @@ def test_qr_uses_stdin_and_private_publication(server, monkeypatch, tmp_path):
     assert stat.S_IMODE(output.stat().st_mode) == 0o600
 
 
-def test_state_directory_rejects_symlink(server, tmp_path):
+def test_state_directory_rejects_symlink(server, trusted_directory):
     admin, _ = server
-    alias = tmp_path / "alias"
+    alias = trusted_directory / "alias"
     alias.symlink_to(admin.store.directory, target_is_directory=True)
     with pytest.raises(ValueError, match="privately owned"), ServerStore(alias).lock():
         pytest.fail("A symlink must never be locked")
+
+
+def test_state_directory_rejects_writable_parent(trusted_directory):
+    parent = trusted_directory / "shared"
+    parent.mkdir()
+    parent.chmod(0o770)
+    with (
+        pytest.raises(ValueError, match="Untrusted VPN server state parent directory"),
+        ServerStore(parent / "server").lock(),
+    ):
+        pytest.fail("A writable ancestor must be rejected")
