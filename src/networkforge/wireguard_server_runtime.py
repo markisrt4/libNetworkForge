@@ -1,9 +1,8 @@
 """! @brief NetworkManager and nftables lifecycle for a managed WireGuard server."""
 
 import json
-import socket
 import subprocess
-from ipaddress import ip_interface, ip_network
+from ipaddress import ip_interface
 from pathlib import Path
 from uuid import UUID
 
@@ -20,6 +19,7 @@ from .vpn_if import VpnState
 from .vpn_nm_settings import verify_loaded_settings
 from .vpn_provisioning import read_private_config, vpn_profile_uuid
 from .vpn_server_if import VpnServerIf, VpnServerStatus
+from .vpn_server_network import verify_free_server_network, verify_server_forwarding
 from .wireguard_server_firewall import ServerFirewall
 from .wireguard_server_keyfile import render_wireguard_server
 from .wireguard_server_state import WireGuardServerState
@@ -74,37 +74,10 @@ class WireGuardServerRuntime(NetworkManagerBackend, VpnServerIf):
             self._install()
 
     def _verify_network_is_free(self) -> None:
-        try:
-            socket.if_nametoindex(self.profile.interface)
-        except OSError:
-            pass
-        else:
-            raise LifecycleError("A kernel interface already uses the server name")
-        try:
-            for address in self.state.config.addresses:
-                output = subprocess.run(
-                    ["ip", f"-{address.version}", "-j", "route", "show", "table", "all"],
-                    capture_output=True,
-                    text=True,
-                    check=True,
-                    timeout=10,
-                ).stdout
-                for route in json.loads(output):
-                    destination = route.get("dst", "default")
-                    if destination != "default" and address.network.overlaps(
-                        ip_network(destination)
-                    ):
-                        raise LifecycleError("Server tunnel subnet overlaps a host route")
-        except (OSError, subprocess.SubprocessError, ValueError):
-            raise LifecycleError("Cannot verify server subnet availability") from None
+        verify_free_server_network(self.state.config)
 
     def _verify_forwarding(self) -> None:
-        config = self.state.config
-        if config.allow_lan or config.allow_internet or config.allow_peer_forwarding:
-            settings = {4: "ipv4/ip_forward", 6: "ipv6/conf/all/forwarding"}
-            for address in config.addresses:
-                if Path("/proc/sys/net", settings[address.version]).read_text().strip() != "1":
-                    raise LifecycleError("Required host IP forwarding is disabled")
+        verify_server_forwarding(self.state.config)
 
     def _verify_addresses(self) -> None:
         raw = subprocess.run(

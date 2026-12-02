@@ -141,3 +141,6 @@ it may affect network management and should be performed from a local console.
 
 The [WireGuard server guide](wireguard-server.md) describes the server's
 persistent peer registry, independent firewall and NetworkManager lifecycle.
+
+The [OpenVPN server guide](openvpn-server.md) describes certificate
+enrollment, the shared server policy, and the systemd-managed TUN process.

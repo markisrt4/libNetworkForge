@@ -17,6 +17,7 @@ dev = ["pytest>=8", "ruff==0.17.6", "mypy>=1.11"]
 [project.scripts]
 networkforge-vpn = "networkforge.vpn_cli:main"
 networkforge-vpn-server = "networkforge.vpn_server_cli:main"
+networkforge-openvpn-server = "networkforge.openvpn_server_cli:main"
 networkforge-provision = "networkforge.provision_cli:main"
 networkforge-probe = "networkforge.component_test.interface_probe_cli:main"
 networkforge-router = "networkforge.component_test.network_manager_router_cli:main"
