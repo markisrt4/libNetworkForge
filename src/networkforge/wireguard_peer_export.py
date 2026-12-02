@@ -23,9 +23,10 @@ def render_client_profile(
     validate_server_peers(server, (peer,))
     if not routes:
         raise ValueError("Client requires explicit routes")
-    if any("\n" in value or "\r" in value or "#" in value for value in (
-        keys.private_key, server_public_key, endpoint, preshared_key or ""
-    )):
+    if any(
+        "\n" in value or "\r" in value or "#" in value
+        for value in (keys.private_key, server_public_key, endpoint, preshared_key or "")
+    ):
         raise ValueError("Invalid WireGuard enrollment field")
     lines = [
         "[Interface]",

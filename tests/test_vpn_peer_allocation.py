@@ -12,8 +12,9 @@ from networkforge.vpn_server_config import VpnServerConfig
 
 def test_allocate_and_exhaust() -> None:
     server = VpnServerConfig(
-        VpnProfileConfig("server", "wg-server", VpnProtocol.WIREGUARD, VpnRole.SERVER,
-                         Path("/etc/server.conf")),
+        VpnProfileConfig(
+            "server", "wg-server", VpnProtocol.WIREGUARD, VpnRole.SERVER, Path("/etc/server.conf")
+        ),
         51820,
         (ip_interface("10.80.0.1/30"),),
     )
