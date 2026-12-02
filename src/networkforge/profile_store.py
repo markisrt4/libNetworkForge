@@ -10,7 +10,7 @@ from .vpn_config import VpnProfileConfig
 from .vpn_provisioning import read_private_config, vpn_profile_uuid
 from .wireguard_keyfile import render_wireguard
 
-__all__ = ["DEFAULT_DIRECTORY", "MARKER", "ProfileStore"]
+__all__ = ["DEFAULT_DIRECTORY", "MARKER", "ProfileStore", "_publish_no_replace"]
 
 
 def _publish_no_replace(source: Path, destination: Path) -> None:

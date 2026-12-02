@@ -2,21 +2,20 @@
 
 import json
 from ipaddress import ip_network
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
 
-from networkforge.vpn_firewall import VpnForwardPolicy
-from networkforge.vpn_policy_routes import plan_policy_routes
-from networkforge.vpn_route_executor import RouteExecutionError, RouteExecutor
-from networkforge.vpn_routes import VpnRoutePlan
+from networkforge.routing.plan import plan_isolated_routes
+from networkforge.routing_executor import RouteExecutionError, RouteExecutor
 
 
 @pytest.mark.parametrize("missing", ["-4", "-6", "both"])
 def test_restore_missing_terminal_rules(missing: str) -> None:
-    policy = VpnForwardPolicy("lan0", "wg0")
-    routes = VpnRoutePlan("wg0", (ip_network("0.0.0.0/0"), ip_network("::/0")))
-    plan = plan_policy_routes(policy, routes, 1000, 2000)
+    policy = SimpleNamespace(lan_interface="lan0", tunnel_interface="wg0")
+    routes = SimpleNamespace(destinations=(ip_network("0.0.0.0/0"), ip_network("::/0")))
+    plan = plan_isolated_routes("lan0", "wg0", {4, 6}, 1000, 2000)
     terminal = {"priority": 2001, "src": "all", "iif": "lan0", "action": "7"}
     present = {family for family in ("-4", "-6") if missing not in (family, "both")}
     calls: list[tuple[str, ...]] = []
@@ -45,9 +44,9 @@ def test_restore_missing_terminal_rules(missing: str) -> None:
     ],
 )
 def test_foreign_rule_prevents_all_mutations(foreign: dict[str, str | int]) -> None:
-    policy = VpnForwardPolicy("lan0", "wg0")
-    routes = VpnRoutePlan("wg0", (ip_network("0.0.0.0/0"), ip_network("::/0")))
-    plan = plan_policy_routes(policy, routes, 1000, 2000)
+    policy = SimpleNamespace(lan_interface="lan0", tunnel_interface="wg0")
+    routes = SimpleNamespace(destinations=(ip_network("0.0.0.0/0"), ip_network("::/0")))
+    plan = plan_isolated_routes("lan0", "wg0", {4, 6}, 1000, 2000)
     runner = Mock(
         side_effect=lambda command: (
             json.dumps([foreign]) if command[1] == "-6" and "rule" in command else "[]"

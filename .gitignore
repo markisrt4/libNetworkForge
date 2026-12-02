@@ -7,6 +7,5 @@ __pycache__/
 build/
 
 # Python packaging artifacts
-/dist/
-/build/
+dist/
 *.egg-info/

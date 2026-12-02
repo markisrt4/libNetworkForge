@@ -3,11 +3,15 @@ name: Shared Forge quality
 on:
   pull_request:
   push:
-    branches: [main, 'feature/forge-ci-integration']
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   quality:
@@ -24,14 +28,30 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Install project dependencies and shared engine
-        run: |
-          bash scripts/install_forge_ci.sh
-          .venv-quality/bin/python -m pip install -e '.[dev]'
-      - name: Shared quality validation
+      - name: Install pinned quality environment
+        run: bash ci/setup_quality_env.sh
+      - name: Shared static validation
         run: |
           source .venv-quality/bin/activate
-          forge-ci validate
+          forge-ci check
+          forge-ci types
+          forge-ci docs
+          forge-ci size
+      - name: Unit tests
+        run: |
+          source .venv-quality/bin/activate
+          forge-ci test -- --junitxml=test-results.xml
+      - name: Upload JUnit report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: junit-python-${{ matrix.python-version }}
+          path: test-results.xml
+          if-no-files-found: ignore
+      - name: Build distributions
+        run: |
+          source .venv-quality/bin/activate
+          forge-ci build
       - name: Upload distributions
         if: success()
         uses: actions/upload-artifact@v7

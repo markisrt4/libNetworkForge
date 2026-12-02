@@ -13,8 +13,12 @@
 | atomic_files, keyfile_store | Common private atomic publication and keyfile storage |
 | profile_store | Router and VPN profile rendering adapter |
 | nm_backend | Common NetworkManager discovery, ownership and lifecycle operations |
-| dhcp, dns | Common DHCP configuration, storage, runtime and DNS policy primitives |
-| firewall, routing | Common nftables and policy-routing primitives |
+| hotspot_runtime | Managed hotspot operations under caller-held lock |
+| dhcp | DHCP option rendering, fragment storage and runtime |
+| dns | DNS validation, resolver interface, firewall and policy routing primitives |
+| firewall | nftables table ownership, inventory and NAT rendering |
+| routing | Isolated routing planning, execution, verification and recovery |
+| platform | Linux capability discovery |
 | vpn_client_lifecycle, vpn_client_plan | Protected VPN client orchestration and policy |
 | lifecycle_lock | Nonblocking process-level file locking |
 | profile_lifecycle | Managed UUID installation, activation and removal |
@@ -113,3 +117,22 @@ configuration types; they are not policy-independent infrastructure.
 The architecture boundary test checks static imports in common packages
 and selected common modules, including imports inside functions.
 It does not prove the absence of dynamic imports or indirect dependencies.
+
+
+## Common infrastructure qualification
+
+The common packages provide explicit primitives, not automatic router policy.
+The ordinary router continues to use NetworkManager shared IPv4 mode.
+DNS policy rules, isolated routing and nftables tables are not automatically
+installed by ordinary hotspot activation.
+
+Kernel tests are opt-in using NETWORKFORGE_KERNEL_TESTS=1 and require root,
+iproute2 and nftables. They use disposable network namespaces. Physical Wi-Fi
+hotspot and client connectivity qualification remains a separate deployment test.
+
+The packet-level NAT test uses three isolated namespaces and UDP round trips.
+The separate NETWORKFORGE_NM_TESTS=1 opt-in exercises a temporary dummy
+connection on a running NetworkManager host. Run it on a disposable test VM.
+Use `bash deploy/install-dependencies.sh --check` to inspect common userspace
+dependencies on Debian-family hosts. Installation is explicit via `--install`;
+it may affect network management and should be performed from a local console.

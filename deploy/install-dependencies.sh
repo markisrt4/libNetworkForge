@@ -19,7 +19,7 @@ check_dependencies() {
     local entry tool package
     for entry in python3:python3 nmcli:network-manager ip:iproute2 \
         nft:nftables wg:wireguard-tools dnsmasq:dnsmasq-base \
-        ping:iputils-ping modprobe:kmod iw:iw ethtool:ethtool lsusb:usbutils; do
+        ping:iputils-ping sysctl:procps modprobe:kmod iw:iw ethtool:ethtool lsusb:usbutils; do
         tool=${entry%%:*}
         package=${entry#*:}
         if command -v "$tool" >/dev/null; then

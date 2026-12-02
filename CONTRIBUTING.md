@@ -15,6 +15,13 @@ python -m pytest
 bash ci/dev_check.sh
 ```
 
+Hosted validation is provided by centralized Forge CI (`markisrt4/forge-ci`).
+The `Forge CI / validation` commit status reports the exact tested revision.
+Python 3.11, 3.12 and 3.13 unit, type and package checks run on GitHub-hosted
+Ubuntu; shared static checks run on the isolated quality runner. Local commands
+are available for targeted development and hardware diagnostics, not routine
+full-suite duplication.
+
 Use ruff format and ruff check directly. The quality gate includes strict mypy,
 documentation checks and tests. Use Ubuntu CI for automated tests; reserve
 real NetworkManager, USB and routing tests for an isolated hardware target.
@@ -27,7 +34,7 @@ On Termux, use the same quality environment and capture diagnostics:
     log=$(mktemp)
     bash ci/dev_check.sh 2>&1 | tee "$log"
     status=$?
-    termux-clipboard-set < "$log"
+    forge-clipboard < "$log" || true
     rm -f "$log"
     exit "$status"
 )

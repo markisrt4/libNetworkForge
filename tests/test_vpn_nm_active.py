@@ -73,14 +73,16 @@ def test_managed_encrypted_tunnel(tmp_path: Path, coordinated: bool) -> None:
     guard = OwnedForwardGuard()
     routing = RouteExecutor()
     lan = "nl" + token
+    plan = None
     dhcp_directory = tmp_path / "dhcp"
     dhcp_directory.mkdir(mode=0o700)
     dhcp_store = DhcpDnsStore(dhcp_directory, dedicated_host=True)
 
     def lan_active() -> bool:
-        return "UP" in run("ip", "-o", "link", "show", "dev", lan).split("<", 1)[1].split(">", 1)[
-            0
-        ].split(",")
+        state = run("ip", "-o", "link", "show", "dev", lan)
+        active = "UP" in state.split("<", 1)[1].split(">", 1)[0].split(",")
+        print(f"LAN active={active}: {state}", flush=True)
+        return active
 
     def start_lan() -> None:
         run("ip", "link", "set", lan, "up")
@@ -140,7 +142,12 @@ def test_managed_encrypted_tunnel(tmp_path: Path, coordinated: bool) -> None:
         )
         lifecycle.install(profile)
         if coordinated:
-            run("ip", "link", "add", lan, "type", "dummy")
+            run(
+                "ip", "link", "add", lan, "type", "veth",
+                "peer", "name", "lanpeer", "netns", ns,
+            )
+            run_nmcli(["device", "set", lan, "managed", "no"])
+            run("ip", "link", "set", lan, "down")
             assert not lan_active()
             plan = plan_protected_client(
                 profile, parse_wireguard(source.read_text()), lan, 1000, 2000
@@ -162,9 +169,6 @@ def test_managed_encrypted_tunnel(tmp_path: Path, coordinated: bool) -> None:
             dhcp_store.remove(plan, runtime.owner)
             assert not tunnel.is_active()
             guard.verify(plan.firewall, runtime.owner)
-            for command in plan.commands.prepare:
-                run(*command[:3], "del", *command[4:])
-            run("nft", "delete", "table", "inet", "networkforge_vpn")
         else:
             with store.lifecycle_lock():
                 tunnel.start()
@@ -185,12 +189,36 @@ def test_managed_encrypted_tunnel(tmp_path: Path, coordinated: bool) -> None:
                 lifecycle.remove(profile)
         finally:
             try:
-                if Path("/sys/class/net", lan).exists():
-                    run("ip", "link", "delete", lan)
-                if Path("/sys/class/net", wan).exists():
-                    run("ip", "link", "delete", wan)
+                if plan is not None:
+                    if Path("/sys/class/net", lan).exists():
+                        stop_lan()
+                        assert not lan_active()
+                    if Path("/sys/class/net", interface).exists():
+                        pytest.fail("Tunnel remains present; retain protection")
+                    if "table inet networkforge_vpn" in run("nft", "list", "tables").splitlines():
+                        guard.verify(plan.firewall, runtime.owner)
+                        routing.reconcile(
+                            plan.commands,
+                            plan.firewall,
+                            plan.routes,
+                            plan.table,
+                            plan.priority,
+                        )
+                        for command in plan.commands.prepare:
+                            run(*command[:3], "del", *command[4:])
+                        routing.require_unused(plan.table, plan.priority)
+                        run("nft", "delete", "table", "inet", "networkforge_vpn")
             finally:
-                run("ip", "netns", "delete", ns)
-                source.unlink(missing_ok=True)
+                try:
+                    if Path("/sys/class/net", lan).exists():
+                        run("ip", "link", "delete", lan)
+                    if Path("/sys/class/net", wan).exists():
+                        run("ip", "link", "delete", wan)
+                finally:
+                    run("ip", "netns", "delete", ns)
+                    source.unlink(missing_ok=True)
+    if coordinated:
+        routing.require_unused(1000, 2000)
+        assert "table inet networkforge_vpn" not in run("nft", "list", "tables").splitlines()
     assert run("ip", "-4", "route", "show", "default") == defaults
     assert run("ip", "-6", "route", "show", "default") == defaults6

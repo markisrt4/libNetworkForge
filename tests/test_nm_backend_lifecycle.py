@@ -68,3 +68,11 @@ def test_interface_checks() -> None:
         require_free_interface(active, "owned", "eth1", error="occupied")
     with pytest.raises(LifecycleError, match="wrong interface"):
         require_active_interface(active, "owned", "eth1", error="wrong interface")
+
+
+def test_virtual_activation_omits_device_selector() -> None:
+    runner = Mock(return_value="")
+    verify = Mock()
+    NetworkManagerBackend(runner).activate_verified("owned", None, verify)
+    runner.assert_called_once_with(["connection", "up", "uuid", "owned"])
+    verify.assert_called_once_with()
