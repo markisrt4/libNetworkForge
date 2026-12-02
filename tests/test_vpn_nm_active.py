@@ -143,8 +143,17 @@ def test_managed_encrypted_tunnel(tmp_path: Path, coordinated: bool) -> None:
         lifecycle.install(profile)
         if coordinated:
             run(
-                "ip", "link", "add", lan, "type", "veth",
-                "peer", "name", "lanpeer", "netns", ns,
+                "ip",
+                "link",
+                "add",
+                lan,
+                "type",
+                "veth",
+                "peer",
+                "name",
+                "lanpeer",
+                "netns",
+                ns,
             )
             run_nmcli(["device", "set", lan, "managed", "no"])
             run("ip", "link", "set", lan, "down")
