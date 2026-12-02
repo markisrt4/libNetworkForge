@@ -40,6 +40,8 @@ def test_managed_encrypted_tunnel(tmp_path: Path, coordinated: bool) -> None:
 
     if coordinated and os.environ.get("NETWORKFORGE_NM_COORDINATED_TESTS") != "1":
         pytest.skip("Explicit dedicated VM firewall acceptance opt-in required")
+    if coordinated and not shutil.which("udevadm"):
+        pytest.fail("Coordinated acceptance requires udevadm")
     if coordinated and not shutil.which("nft"):
         pytest.fail("Coordinated acceptance requires nftables")
     token = uuid4().hex[:8]
@@ -81,7 +83,6 @@ def test_managed_encrypted_tunnel(tmp_path: Path, coordinated: bool) -> None:
     def lan_active() -> bool:
         state = run("ip", "-o", "link", "show", "dev", lan)
         active = "UP" in state.split("<", 1)[1].split(">", 1)[0].split(",")
-        print(f"LAN active={active}: {state}", flush=True)
         return active
 
     def start_lan() -> None:
@@ -156,6 +157,8 @@ def test_managed_encrypted_tunnel(tmp_path: Path, coordinated: bool) -> None:
                 ns,
             )
             run_nmcli(["device", "set", lan, "managed", "no"])
+            # Complete asynchronous device initialization before staging DHCP.
+            run("udevadm", "settle", "--timeout=15")
             run("ip", "link", "set", lan, "down")
             assert not lan_active()
             plan = plan_protected_client(
