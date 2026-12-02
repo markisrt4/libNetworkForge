@@ -136,3 +136,8 @@ connection on a running NetworkManager host. Run it on a disposable test VM.
 Use `bash deploy/install-dependencies.sh --check` to inspect common userspace
 dependencies on Debian-family hosts. Installation is explicit via `--install`;
 it may affect network management and should be performed from a local console.
+
+## Managed WireGuard server
+
+The [WireGuard server guide](wireguard-server.md) describes the server's
+persistent peer registry, independent firewall and NetworkManager lifecycle.

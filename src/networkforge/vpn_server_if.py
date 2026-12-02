@@ -4,7 +4,6 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
 from .vpn_if import VpnState
-from .vpn_server_config import VpnServerConfig
 
 
 @dataclass(frozen=True, slots=True)
@@ -16,35 +15,26 @@ class VpnServerStatus:
 
 
 class VpnServerIf(ABC):
-    """! @brief Lifecycle contract for managed VPN servers."""
+    """! @brief Lifecycle contract for a managed VPN server bound to its desired configuration."""
 
     @abstractmethod
-    def install(self, config: VpnServerConfig) -> None:
-        """! @brief Install an inactive server.
-        @param config Server configuration.
-        """
+    def install(self) -> None:
+        """! @brief Install an inactive server."""
 
     @abstractmethod
-    def start(self, config: VpnServerConfig) -> None:
-        """! @brief Start a server only after access policy is installed.
-        @param config Server configuration.
-        """
+    def start(self) -> None:
+        """! @brief Start a server only after access policy is installed."""
 
     @abstractmethod
-    def stop(self, config: VpnServerConfig) -> None:
-        """! @brief Stop a managed server.
-        @param config Server configuration.
-        """
+    def stop(self) -> None:
+        """! @brief Stop a managed server."""
 
     @abstractmethod
-    def remove(self, config: VpnServerConfig) -> None:
-        """! @brief Remove an inactive managed server.
-        @param config Server configuration.
-        """
+    def remove(self) -> None:
+        """! @brief Remove an inactive managed server."""
 
     @abstractmethod
-    def get_status(self, config: VpnServerConfig) -> VpnServerStatus:
+    def get_status(self) -> VpnServerStatus:
         """! @brief Inspect server state without modifying the host.
-        @param config Server configuration.
         @return Observed server status.
         """

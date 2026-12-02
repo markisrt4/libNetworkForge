@@ -6,8 +6,9 @@ from .wireguard_keyfile import render_wireguard
 from .wireguard_server_plan import validate_wireguard_server
 
 
-def render_wireguard_server(server: VpnServerConfig) -> str:
+def render_wireguard_server(server: VpnServerConfig, content: str | None = None) -> str:
     """! @brief Render a server keyfile from one validated private source snapshot."""
-    content = read_private_config(server.profile.config_file)
+    if content is None:
+        content = read_private_config(server.profile.config_file)
     validate_wireguard_server(server, content)
     return render_wireguard(server.profile, content)

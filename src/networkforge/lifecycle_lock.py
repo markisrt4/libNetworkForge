@@ -10,6 +10,10 @@ from pathlib import Path
 from .provisioning_error import ProvisioningError
 
 
+class LifecycleBusy(ProvisioningError):
+    """! @brief Another process holds the managed lifecycle lock."""
+
+
 @contextmanager
 def lifecycle_lock(directory: Path) -> Iterator[None]:
     """Acquire a private nonblocking lock; retain the inode after release."""
@@ -22,7 +26,7 @@ def lifecycle_lock(directory: Path) -> Iterator[None]:
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as error:
-            raise ProvisioningError("Another lifecycle operation is running") from error
+            raise LifecycleBusy("Another lifecycle operation is running") from error
         yield
     finally:
         os.close(fd)
