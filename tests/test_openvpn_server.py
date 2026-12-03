@@ -1,9 +1,7 @@
 """! @brief OpenVPN enrollment, static address authorization and profile tests."""
 
 import stat
-import tempfile
 from ipaddress import ip_interface, ip_network
-from pathlib import Path
 
 import pytest
 
@@ -21,32 +19,27 @@ from networkforge.vpn_server_store import ServerStore
 
 
 @pytest.fixture
-def admin(monkeypatch):
-    with tempfile.TemporaryDirectory(dir="/tmp") as directory:
-        store = ServerStore(Path(directory) / "state")
-        manager = OpenVpnAdmin(store)
-        profile = VpnProfileConfig(
-            "home", "tun-nf", VpnProtocol.OPENVPN, VpnRole.SERVER, store.path
-        )
-        config = VpnServerConfig(
-            profile,
-            1194,
-            (ip_interface("10.79.0.1/29"), ip_interface("fd79::1/64")),
-            allow_lan=True,
-        )
-        access = ServerAccess("wan0", lan="lan0", lan_networks=(ip_network("192.168.55.0/24"),))
-        monkeypatch.setattr(
-            "networkforge.openvpn_server_admin.create_authority",
-            lambda _: (Certificate("ca certificate", "ca private key"), "tls key"),
-        )
-        monkeypatch.setattr(
-            "networkforge.openvpn_server_admin.issue_certificate",
-            lambda _, authority, identity, server: Certificate(
-                "cert " + identity, "key " + identity
-            ),
-        )
-        manager.install(config, access)
-        yield manager
+def admin(monkeypatch, server_state_directory):
+    store = ServerStore(server_state_directory / "state")
+    manager = OpenVpnAdmin(store)
+    profile = VpnProfileConfig("home", "tun-nf", VpnProtocol.OPENVPN, VpnRole.SERVER, store.path)
+    config = VpnServerConfig(
+        profile,
+        1194,
+        (ip_interface("10.79.0.1/29"), ip_interface("fd79::1/64")),
+        allow_lan=True,
+    )
+    access = ServerAccess("wan0", lan="lan0", lan_networks=(ip_network("192.168.55.0/24"),))
+    monkeypatch.setattr(
+        "networkforge.openvpn_server_admin.create_authority",
+        lambda _: (Certificate("ca certificate", "ca private key"), "tls key"),
+    )
+    monkeypatch.setattr(
+        "networkforge.openvpn_server_admin.issue_certificate",
+        lambda _, authority, identity, server: Certificate("cert " + identity, "key " + identity),
+    )
+    manager.install(config, access)
+    return manager
 
 
 def test_enroll_export_revoke_and_reissue(admin, tmp_path):

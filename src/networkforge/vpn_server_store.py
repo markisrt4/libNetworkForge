@@ -24,13 +24,7 @@ class ServerStore:
         if not self.directory.is_absolute():
             raise ValueError("Server state directory must be absolute")
         for parent in reversed(self.directory.parents):
-            info = parent.lstat()
-            if (
-                not stat.S_ISDIR(info.st_mode)
-                or info.st_uid not in {0, os.geteuid()}
-                or (info.st_mode & 0o022 and not info.st_mode & stat.S_ISVTX)
-            ):
-                raise VpnProvisioningError("Untrusted VPN server state parent directory")
+            _require_trusted_parent(parent)
         self.directory.mkdir(mode=0o700, exist_ok=True)
         info = self.directory.lstat()
         if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
@@ -53,3 +47,13 @@ class ServerStore:
         if len(content.encode("utf-8")) > 256 * 1024:
             raise VpnProvisioningError("VPN server state capacity exceeded")
         replace_private(self.path, content)
+
+
+def _require_trusted_parent(parent: Path) -> None:
+    info = parent.lstat()
+    if (
+        not stat.S_ISDIR(info.st_mode)
+        or info.st_uid not in {0, os.geteuid()}
+        or (info.st_mode & 0o022 and not info.st_mode & stat.S_ISVTX)
+    ):
+        raise VpnProvisioningError("Untrusted VPN server state parent directory")
