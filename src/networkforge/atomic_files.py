@@ -48,3 +48,22 @@ def write_private_no_replace(destination: Path, content: str, *, prefix: str) ->
         publish_no_replace(temporary, destination)
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def replace_private(destination: Path, content: str) -> None:
+    """! @brief Atomically replace an owned file in a trusted directory and sync it."""
+    fd, name = tempfile.mkstemp(prefix=".networkforge-", dir=destination.parent)
+    temporary = Path(name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, destination)
+        directory = os.open(destination.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
+    finally:
+        temporary.unlink(missing_ok=True)

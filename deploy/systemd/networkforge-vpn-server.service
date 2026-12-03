@@ -1,0 +1,22 @@
+[Unit]
+Description=NetworkForge WireGuard VPN server
+BindsTo=NetworkManager.service
+After=NetworkManager.service network-online.target nftables.service
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=root
+ExecStart=/opt/networkforge/venv/bin/networkforge-vpn-server supervise
+ExecStopPost=/opt/networkforge/venv/bin/networkforge-vpn-server stop
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=120
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

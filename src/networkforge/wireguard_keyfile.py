@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .vpn_config import VpnProfileConfig, VpnProtocol
+from .vpn_config import VpnProfileConfig, VpnProtocol, VpnRole
 from .vpn_provisioning import VpnProvisioningError, vpn_profile_uuid
 from .wireguard_config import parse_wireguard
 
@@ -16,9 +16,10 @@ def render_wireguard(profile: VpnProfileConfig, content: str) -> str:
     if profile.protocol is not VpnProtocol.WIREGUARD:
         raise VpnProvisioningError("Expected a WireGuard profile")
     tunnel = parse_wireguard(content)
+    role_prefix = "server-" if profile.role is VpnRole.SERVER else ""
     lines = [
         "[connection]",
-        f"id=networkforge-vpn-{profile.name}",
+        f"id=networkforge-vpn-{role_prefix}{profile.name}",
         f"uuid={vpn_profile_uuid(profile)}",
         "type=wireguard",
         f"interface-name={profile.interface}",
