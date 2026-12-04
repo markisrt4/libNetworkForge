@@ -4,6 +4,12 @@ Initial target: Debian or Ubuntu with Python 3.11+, systemd, NetworkManager,
 Ethernet WAN and a USB Wi-Fi adapter supporting AP mode. Run from a trusted
 checkout on the router, not Termux. Keep a wired or local console available.
 
+For the BrosTrend AXE5400 Realtek adapter, follow the
+[driver recipe](../drivers/realtek/rtl8852cu/README.md) first.
+The existing router configuration defaults to the MediaTek adapter; for
+the observed Realtek hardware set interface to wlan1, driver to rtl8852cu,
+USB ID to 0bda:c832 and channel to 36 after verifying actual interface identity.
+
 Install missing dependencies manually after reviewing the package transaction:
 
 ```bash
