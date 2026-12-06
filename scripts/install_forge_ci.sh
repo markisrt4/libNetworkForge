@@ -5,7 +5,8 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 version=0.10.1
 artifact_dir="$(mktemp -d)"
 trap 'rm -rf "$artifact_dir"' EXIT
-base="https://github.com/markisrt4/forge-ci-dist/releases/download/v$version"
+export FORGE_CI_DIST_REPOSITORY="${FORGE_CI_DIST_REPOSITORY:-markisrt4/forge-ci-dist}"
+base="https://github.com/$FORGE_CI_DIST_REPOSITORY/releases/download/v$version"
 for asset in bootstrap_quality.sh SHA256SUMS; do
     curl --fail --silent --show-error --location \
         "$base/$asset" --output "$artifact_dir/$asset"
