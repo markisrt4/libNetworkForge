@@ -31,8 +31,12 @@ jobs:
           set -euo pipefail
           context="$RUNNER_TEMP/forge-builder/development/containers/kernel"
           docker build --platform linux/amd64 -f "$context/Containerfile" -t forge-kernel:local "$context"
-          docker run --rm --network none --user "$(id -u):$(id -g)" -v "$context:/certify:ro" forge-kernel:local bash /certify/certify.sh
-          image=$(docker image inspect --format '{{.Id}}' forge-kernel:local)
+          docker build --platform linux/amd64 -t forge-kernel:packaging - <<'EOF'
+          FROM forge-kernel:local
+          RUN dpkg --add-architecture arm64 && apt-get update && apt-get install -y --no-install-recommends build-essential gcc-aarch64-linux-gnu libssl-dev:arm64 && rm -rf /var/lib/apt/lists/*
+          EOF
+          docker run --rm --network none --user "$(id -u):$(id -g)" -v "$context:/certify:ro" forge-kernel:packaging bash /certify/certify.sh
+          image=$(docker image inspect --format '{{.Id}}' forge-kernel:packaging)
           printf 'KERNEL_BUILDER=%s\n' "$image" >> "$GITHUB_ENV"
       - uses: actions/cache@v4
         with:
