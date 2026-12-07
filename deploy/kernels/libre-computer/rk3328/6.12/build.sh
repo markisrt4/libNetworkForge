@@ -36,17 +36,36 @@ if [[ -n "${KERNEL_CCACHE_DIR:-}" ]]; then
     args+=(-v "$(realpath "$KERNEL_CCACHE_DIR"):/cache" -e USE_CCACHE=1 -e CCACHE_MAXSIZE=3G -e CCACHE_COMPILERCHECK=content)
 fi
 if [[ "$runtime" == podman ]]; then args+=(--userns=keep-id); fi
+# Preserve image accounts and add a generic identity for the invoking UID/GID.
+identity=$(mktemp -d)
+trap 'rm -rf "$work" "$identity"' EXIT
+"$runtime" run --rm --network none --entrypoint cat "$image" /etc/passwd > "$identity/passwd"
+"$runtime" run --rm --network none --entrypoint cat "$image" /etc/group > "$identity/group"
+uid=$(id -u)
+gid=$(id -g)
+if ! awk -F: -v uid="$uid" '$3 == uid {found=1} END {exit !found}' "$identity/passwd"; then
+    printf 'forge-build-%s:x:%s:%s:Forge Kernel Builder:/output:/bin/bash\n' "$uid" "$uid" "$gid" >> "$identity/passwd"
+fi
+if ! awk -F: -v gid="$gid" '$3 == gid {found=1} END {exit !found}' "$identity/group"; then
+    printf 'forge-build-%s:x:%s:\n' "$gid" "$gid" >> "$identity/group"
+fi
+chmod 644 "$identity/passwd" "$identity/group"
+args+=(-v "$identity/passwd:/etc/passwd:ro" -v "$identity/group:/etc/group:ro")
 "$runtime" run "${args[@]}" "$image" bash -euc '
     export DEBFULLNAME="Forge Kernel Builder" DEBEMAIL="kernel-builder@example.invalid"
     export HOME=/output
+    id -un
+    id -gn
     args=(-C /source O=/output ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- CC=aarch64-linux-gnu-gcc-14 HOSTCC=gcc-14 LOCALVERSION=)
     if [[ "${USE_CCACHE:-0}" == 1 ]]; then
         args+=(CC="ccache aarch64-linux-gnu-gcc-14")
         ccache --zero-stats
     fi
     if [[ "$BUILD_DEB" == 1 ]]; then
-        # Check packaging identity before spending time compiling.
-        test -n "$DEBFULLNAME" && test -n "$DEBEMAIL"
+        # Exercise the actual packaging metadata target before compilation.
+        mkdir /output/deb-build
+        cp /output/.config /output/deb-build/.config
+        make -C /source O=/output/deb-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- CC=aarch64-linux-gnu-gcc-14 HOSTCC=gcc-14 LOCALVERSION= KDEB_PKGVERSION=6.12.73-1 KDEB_SOURCENAME=linux-renegade-experimental debian
     fi
     make "${args[@]}" olddefconfig
     python3 /dev/stdin /output/.config /output/config.input <<'PY'
@@ -77,7 +96,6 @@ PY
     if [[ "$BUILD_DEB" == 1 ]]; then
         mkdir /output/packages
         # dpkg-buildpackage writes binary packages above its working directory.
-        mkdir /output/deb-build
         cp /output/.config /output/deb-build/.config
         pkgargs=(-C /source O=/output/deb-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- CC=aarch64-linux-gnu-gcc-14 HOSTCC=gcc-14 LOCALVERSION=)
         if [[ "${USE_CCACHE:-0}" == 1 ]]; then pkgargs+=(CC="ccache aarch64-linux-gnu-gcc-14"); fi
