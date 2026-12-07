@@ -37,10 +37,16 @@ if [[ -n "${KERNEL_CCACHE_DIR:-}" ]]; then
 fi
 if [[ "$runtime" == podman ]]; then args+=(--userns=keep-id); fi
 "$runtime" run "${args[@]}" "$image" bash -euc '
+    export DEBFULLNAME="Forge Kernel Builder" DEBEMAIL="kernel-builder@example.invalid"
+    export HOME=/output
     args=(-C /source O=/output ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- CC=aarch64-linux-gnu-gcc-14 HOSTCC=gcc-14 LOCALVERSION=)
     if [[ "${USE_CCACHE:-0}" == 1 ]]; then
         args+=(CC="ccache aarch64-linux-gnu-gcc-14")
         ccache --zero-stats
+    fi
+    if [[ "$BUILD_DEB" == 1 ]]; then
+        # Check packaging identity before spending time compiling.
+        test -n "$DEBFULLNAME" && test -n "$DEBEMAIL"
     fi
     make "${args[@]}" olddefconfig
     python3 /dev/stdin /output/.config /output/config.input <<'PY'
