@@ -25,7 +25,8 @@ git -C "$source_dir" archive "$base" | tar -xf - -C "$work"
 git -C "$work" apply --check "$bundle/vepu2.patch"
 git -C "$work" apply "$bundle/vepu2.patch"
 cp "$bundle/kernel.config" "$output/.config"
-cp "$bundle/kernel.config" "$output/config.input"
+"$work/scripts/config" --file "$output/.config" --disable IOMMU_DEFAULT_DMA_STRICT --disable IOMMU_DEFAULT_DMA_LAZY --enable IOMMU_DEFAULT_PASSTHROUGH --set-str LOCALVERSION "-vepu2-r2"
+cp "$output/.config" "$output/config.input"
 jobs=${JOBS:-$(nproc)}
 [[ "$jobs" =~ ^[1-9][0-9]*$ ]]
 runtime=${CONTAINER_RUNTIME:-docker}
@@ -54,7 +55,7 @@ args+=(-v "$identity/passwd:/etc/passwd:ro" -v "$identity/group:/etc/group:ro")
 "$runtime" run "${args[@]}" "$image" bash -euc '
     export DEBFULLNAME="Forge Kernel Builder" DEBEMAIL="kernel-builder@example.invalid"
     export HOME=/output
-    export META_SUFFIX="${META_SUFFIX:-}" KDEB_CHANGELOG_DIST=bookworm
+    export META_SUFFIX="${META_SUFFIX:-renegade-vepu2}" KDEB_CHANGELOG_DIST=bookworm
     id -un
     id -gn
     args=(-C /source O=/output ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- CC=aarch64-linux-gnu-gcc-14 HOSTCC=gcc-14 LOCALVERSION=)
@@ -79,8 +80,10 @@ from pathlib import Path
 def enabled(path):
     return {line.split("=")[0]: line.split("=")[1] for line in Path(path).read_text().splitlines() if line.startswith("CONFIG_") and line.endswith(("=y", "=m"))}
 new, old = map(enabled, sys.argv[1:])
-allowed = {"CONFIG_IOMMU_DEFAULT_PASSTHROUGH", "CONFIG_IOMMU_DEFAULT_DMA_LAZY", "CONFIG_GCC_PLUGINS", "CONFIG_CC_CAN_LINK", "CONFIG_CC_CAN_LINK_STATIC"}
-lost = sorted(set(old) - set(new) - allowed)
+allowed = {"CONFIG_GCC_PLUGINS", "CONFIG_CC_CAN_LINK", "CONFIG_CC_CAN_LINK_STATIC"}
+if new.get("CONFIG_IOMMU_DEFAULT_PASSTHROUGH") != "y":
+    sys.exit("Required IOMMU passthrough configuration lost")
+lost = sorted(key for key in old if new.get(key) != old[key] and key not in allowed)
 for key in sorted((set(old) - set(new)) & allowed):
     print("Expected configuration difference:", key)
 if lost:

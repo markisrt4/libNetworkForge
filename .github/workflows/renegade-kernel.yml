@@ -1,10 +1,5 @@
 name: Renegade experimental kernel
 on:
-  push:
-    branches: ['feature/hardware-deployment']
-    paths:
-      - 'deploy/kernels/libre-computer/rk3328/6.12/**'
-      - '.github/workflows/renegade-kernel.yml'
   workflow_dispatch:
 permissions:
   contents: read
