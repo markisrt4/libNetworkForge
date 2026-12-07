@@ -2,6 +2,7 @@
 
 import subprocess
 from dataclasses import dataclass
+from typing import Protocol
 from uuid import UUID
 
 from .nft_forward_guard import FirewallError, OwnedForwardGuard
@@ -18,12 +19,25 @@ from .vpn_provisioning import VpnProvisioningError, vpn_profile_uuid
 from .vpn_route_executor import RouteExecutionError, RouteExecutor
 
 
+class ClientTunnel(Protocol):
+    """! @brief Operations required by the protected client coordinator."""
+
+    @property
+    def config(self) -> VpnProfileConfig:
+        """! @brief Bound client configuration."""
+        ...
+
+    def is_active(self) -> bool:
+        """! @brief Determine whether the owned tunnel is active."""
+        ...
+
+
 @dataclass(slots=True)
 class ClientRuntime:
     """! @brief Internal composition of a managed client and its protection."""
 
     coordinator: ClientLifecycle
-    tunnel: ManagedTunnelRuntime
+    tunnel: ClientTunnel
     owner: UUID
 
     def status(self, plan: ClientPlan) -> VpnStatus:

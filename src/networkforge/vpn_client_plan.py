@@ -1,10 +1,10 @@
 """! @brief Prepare protected client configuration without modifying the host."""
 
 from dataclasses import dataclass
-from ipaddress import IPv4Address, IPv6Address, ip_address
+from ipaddress import IPv4Address, IPv6Address, ip_address, ip_network
 
 from .dns_config import DnsConfigError, validate_dns_servers
-from .vpn_config import VpnProfileConfig
+from .vpn_config import VpnProfileConfig, VpnProtocol, VpnRole
 from .vpn_firewall import VpnForwardPolicy
 from .vpn_policy_routes import PolicyRouteCommands, plan_policy_routes
 from .vpn_provisioning import VpnProvisioningError
@@ -33,8 +33,6 @@ def plan_protected_client(
 ) -> ClientPlan:
     """! @brief Require explicit DNS and a numeric endpoint before protected activation."""
     routes = plan_client_routes(profile, tunnel)
-    if not profile.kill_switch or not profile.dns_servers:
-        raise VpnProvisioningError("Protected client requires kill switch and explicit DNS")
     endpoint = tunnel.peers[0].endpoint
     if endpoint is None:
         raise VpnProvisioningError("Missing endpoint")
@@ -45,6 +43,27 @@ def plan_protected_client(
         raise VpnProvisioningError("Protected client requires a numeric endpoint") from None
     if address.is_unspecified or address.is_multicast or address.is_loopback:
         raise VpnProvisioningError("Invalid protected client endpoint")
+    return _build_plan(profile, routes, lan, table, priority)
+
+
+def plan_protected_openvpn(
+    profile: VpnProfileConfig, lan: str, table: int, priority: int, *, ipv6: bool
+) -> ClientPlan:
+    """! @brief Plan explicit OpenVPN policy routes independently of server push."""
+    if profile.protocol is not VpnProtocol.OPENVPN or profile.role is not VpnRole.CLIENT:
+        raise VpnProvisioningError("Expected an OpenVPN client")
+    networks = ("0.0.0.0/0", "::/0") if ipv6 else ("0.0.0.0/0",)
+    if not ipv6 and any(server.version == 6 for server in profile.dns_servers):
+        raise VpnProvisioningError("IPv6 DNS requires an IPv6 tunnel")
+    routes = VpnRoutePlan(profile.interface, tuple(map(ip_network, networks)))
+    return _build_plan(profile, routes, lan, table, priority)
+
+
+def _build_plan(
+    profile: VpnProfileConfig, routes: VpnRoutePlan, lan: str, table: int, priority: int
+) -> ClientPlan:
+    if not profile.kill_switch or not profile.dns_servers:
+        raise VpnProvisioningError("Protected client requires kill switch and explicit DNS")
     try:
         validate_dns_servers(profile.dns_servers)
     except DnsConfigError as exc:

@@ -144,3 +144,6 @@ persistent peer registry, independent firewall and NetworkManager lifecycle.
 
 The [OpenVPN server guide](openvpn-server.md) describes certificate
 enrollment, the shared server policy, and the systemd-managed TUN process.
+
+The [managed VPN client guide](vpn-clients.md) covers protected WireGuard and
+OpenVPN router setup and qualification.

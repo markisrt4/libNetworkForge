@@ -22,8 +22,8 @@ def vpn_profile_uuid(config: VpnProfileConfig) -> str:
     @return Managed profile UUID.
     """
     namespace = "networkforge:vpn-server:" if config.role is VpnRole.SERVER else "networkforge:vpn:"
-    if config.role is VpnRole.SERVER and config.protocol is VpnProtocol.OPENVPN:
-        namespace = "networkforge:openvpn-server:"
+    if config.protocol is VpnProtocol.OPENVPN:
+        namespace = f"networkforge:openvpn-{config.role.value}:"
     return str(uuid.uuid5(uuid.NAMESPACE_URL, namespace + config.name))
 
 

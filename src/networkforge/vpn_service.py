@@ -4,6 +4,7 @@ import signal
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from threading import Event
 from types import FrameType
 
@@ -12,7 +13,7 @@ from .profile_lifecycle import LifecycleError
 from .provisioning import ProvisioningError
 from .vpn_client_plan import ClientPlan
 from .vpn_client_runtime import ClientRuntime
-from .vpn_health import inspect_handshake
+from .vpn_health import HandshakeHealth, inspect_handshake
 from .vpn_provisioning import VpnProvisioningError
 from .vpn_route_executor import RouteExecutionError
 from .vpn_supervisor import VpnSupervisor
@@ -101,7 +102,13 @@ def recover_protection(runtime: ClientRuntime, plan: ClientPlan) -> None:
             coordinator.dhcp.prepare(plan, runtime.owner)
 
 
-def run_service(runtime: ClientRuntime, plan: ClientPlan, interval: float = 5.0) -> None:
+def run_service(
+    runtime: ClientRuntime,
+    plan: ClientPlan,
+    interval: float = 5.0,
+    *,
+    health: Callable[[], HandshakeHealth] | None = None,
+) -> None:
     """! @brief Initialize and supervise a protected client."""
     if interval <= 0:
         raise ValueError("Polling interval must be positive")
@@ -111,7 +118,7 @@ def run_service(runtime: ClientRuntime, plan: ClientPlan, interval: float = 5.0)
         stopped.set()
 
     supervisor = VpnSupervisor(
-        lambda: inspect_handshake(plan.firewall.tunnel_interface),
+        health or (lambda: inspect_handshake(plan.firewall.tunnel_interface)),
         lambda: runtime.status(plan).traffic_protected,
         lambda: recover_protection(runtime, plan),
         lambda: runtime.coordinator.resume(plan, runtime.owner),

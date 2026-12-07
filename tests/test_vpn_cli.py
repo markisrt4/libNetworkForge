@@ -162,3 +162,30 @@ def test_status_uses_public_backend(
     assert main(["status", *ARGS, "--dedicated-host"]) == 0
     assert '"traffic_protected": true' in capsys.readouterr().out
     runtime.status.assert_called_once()
+
+
+def test_openvpn_supervise_uses_shared_coordinator(dependencies: MagicMock) -> None:
+    with (
+        patch("networkforge.vpn_cli.parse_openvpn_client"),
+        patch("networkforge.vpn_cli.compose_openvpn_client") as compose,
+        patch("networkforge.vpn_cli.run_service") as serve,
+    ):
+        assert (
+            main(
+                [
+                    "supervise",
+                    *ARGS,
+                    "--dedicated-host",
+                    "--protocol",
+                    "openvpn",
+                    "--openvpn-address",
+                    "10.79.0.2",
+                ]
+            )
+            == 0
+        )
+        dependencies.platform.assert_called_once_with(("nmcli", "ip", "nft", "openvpn"))
+        serve.assert_called_once()
+        assert serve.call_args.args[0] is compose.return_value
+        assert serve.call_args.kwargs["health"].__self__ is compose.call_args.args[1]
+        dependencies.compose.assert_not_called()
