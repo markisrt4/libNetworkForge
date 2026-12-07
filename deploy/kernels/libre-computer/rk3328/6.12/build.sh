@@ -54,6 +54,7 @@ args+=(-v "$identity/passwd:/etc/passwd:ro" -v "$identity/group:/etc/group:ro")
 "$runtime" run "${args[@]}" "$image" bash -euc '
     export DEBFULLNAME="Forge Kernel Builder" DEBEMAIL="kernel-builder@example.invalid"
     export HOME=/output
+    export META_SUFFIX="${META_SUFFIX:-}" KDEB_CHANGELOG_DIST=bookworm
     id -un
     id -gn
     args=(-C /source O=/output ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- CC=aarch64-linux-gnu-gcc-14 HOSTCC=gcc-14 LOCALVERSION=)
