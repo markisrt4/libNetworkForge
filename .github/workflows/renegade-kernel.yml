@@ -34,7 +34,15 @@ jobs:
           docker run --rm --network none --user "$(id -u):$(id -g)" -v "$context:/certify:ro" forge-kernel:local bash /certify/certify.sh
           image=$(docker image inspect --format '{{.Id}}' forge-kernel:local)
           printf 'KERNEL_BUILDER=%s\n' "$image" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/kernel-ccache
+          key: kernel-ccache-v1-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            kernel-ccache-v1-${{ runner.os }}-
       - name: Compile kernel and modules
+        env:
+          KERNEL_CCACHE_DIR: ${{ runner.temp }}/kernel-ccache
         run: |
           set -euo pipefail
           recipe="$GITHUB_WORKSPACE/deploy/kernels/libre-computer/rk3328/6.12"
@@ -44,7 +52,7 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP/kernel-output"
           sha256sum -c SHA256SUMS
-          tar -czf "$RUNNER_TEMP/renegade-kernel.tar.gz" .config kernel.release arch/arm64/boot/Image arch/arm64/boot/dts/rockchip/rk3328-roc-cc.dtb drivers/video/rockchip/mpp/rk_vcodec.ko Module.symvers System.map SHA256SUMS builder.image input.SHA256SUMS
+          tar -czf "$RUNNER_TEMP/renegade-kernel.tar.gz" .config kernel.release arch/arm64/boot/Image arch/arm64/boot/dts/rockchip/rk3328-roc-cc.dtb drivers/video/rockchip/mpp/rk_vcodec.ko Module.symvers System.map SHA256SUMS builder.image input.SHA256SUMS module-stage module-inventory.txt
           cd "$RUNNER_TEMP"
           sha256sum renegade-kernel.tar.gz > renegade-kernel.sha256
       - uses: actions/upload-artifact@v7

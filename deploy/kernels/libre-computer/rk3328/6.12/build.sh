@@ -30,12 +30,38 @@ jobs=${JOBS:-$(nproc)}
 runtime=${CONTAINER_RUNTIME:-docker}
 case "$runtime" in docker|podman) ;; *) exit 2;; esac
 args=(--rm --network none --user "$(id -u):$(id -g)" -v "$work:/source:ro" -v "$output:/output")
+if [[ -n "${KERNEL_CCACHE_DIR:-}" ]]; then
+    mkdir -p "$KERNEL_CCACHE_DIR"
+    args+=(-v "$(realpath "$KERNEL_CCACHE_DIR"):/cache" -e USE_CCACHE=1 -e CCACHE_MAXSIZE=3G -e CCACHE_COMPILERCHECK=content)
+fi
 if [[ "$runtime" == podman ]]; then args+=(--userns=keep-id); fi
 "$runtime" run "${args[@]}" "$image" bash -euc '
     args=(-C /source O=/output ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- CC=aarch64-linux-gnu-gcc-14 HOSTCC=gcc-14 LOCALVERSION=)
+    if [[ "${USE_CCACHE:-0}" == 1 ]]; then
+        args+=(CC="ccache aarch64-linux-gnu-gcc-14")
+        ccache --zero-stats
+    fi
     make "${args[@]}" olddefconfig
+    python3 /dev/stdin /output/.config /output/.config.old <<'PY'
+import sys
+from pathlib import Path
+
+def enabled(path):
+    return {line.split("=")[0]: line.split("=")[1] for line in Path(path).read_text().splitlines() if line.startswith("CONFIG_") and line.endswith(("=y", "=m"))}
+new, old = map(enabled, sys.argv[1:])
+allowed = {"CONFIG_IOMMU_DEFAULT_PASSTHROUGH", "CONFIG_IOMMU_DEFAULT_DMA_LAZY", "CONFIG_GCC_PLUGINS"}
+lost = sorted(set(old) - set(new) - allowed)
+if lost:
+    print("Unexpected disabled options:", *lost, sep="\n")
+    sys.exit(1)
+PY
     make "${args[@]}" -s kernelrelease > /output/kernel.release
     make "${args[@]}" -j"$1" Image modules dtbs
+    make "${args[@]}" INSTALL_MOD_PATH=/output/module-stage modules_install
+    release=$(cat /output/kernel.release)
+    rm -f "/output/module-stage/lib/modules/$release/build" "/output/module-stage/lib/modules/$release/source"
+    find /output/module-stage -type f -name "*.ko*" | sort > /output/module-inventory.txt
+    if [[ "${USE_CCACHE:-0}" == 1 ]]; then ccache --show-stats; fi
     test -s /output/drivers/video/rockchip/mpp/rk_vcodec.ko
     test -s /output/arch/arm64/boot/dts/rockchip/rk3328-roc-cc.dtb
 ' bash "$jobs"
