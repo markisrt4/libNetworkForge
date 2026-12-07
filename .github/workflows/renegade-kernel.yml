@@ -47,12 +47,21 @@ jobs:
           set -euo pipefail
           recipe="$GITHUB_WORKSPACE/deploy/kernels/libre-computer/rk3328/6.12"
           bash "$recipe/build.sh" "$KERNEL_BUILDER" "$RUNNER_TEMP/kernel-source" "$recipe/bundle" "$RUNNER_TEMP/kernel-output" 2>&1 | tee "$RUNNER_TEMP/kernel-build.log"
+      - name: Validate module staging
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/kernel-output"
+          release=$(cat kernel.release)
+          test -s "module-stage/lib/modules/$release/modules.dep"
+          test -s module-inventory.txt
+          find module-stage -type f -print0 | sort -z | xargs -0 sha256sum > modules.SHA256SUMS
+          sha256sum -c modules.SHA256SUMS
       - name: Collect experimental build artifacts
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/kernel-output"
           sha256sum -c SHA256SUMS
-          tar -czf "$RUNNER_TEMP/renegade-kernel.tar.gz" .config kernel.release arch/arm64/boot/Image arch/arm64/boot/dts/rockchip/rk3328-roc-cc.dtb drivers/video/rockchip/mpp/rk_vcodec.ko Module.symvers System.map SHA256SUMS builder.image input.SHA256SUMS module-stage module-inventory.txt
+          tar -czf "$RUNNER_TEMP/renegade-kernel.tar.gz" .config kernel.release arch/arm64/boot/Image arch/arm64/boot/dts/rockchip/rk3328-roc-cc.dtb drivers/video/rockchip/mpp/rk_vcodec.ko Module.symvers System.map SHA256SUMS builder.image input.SHA256SUMS module-stage module-inventory.txt modules.SHA256SUMS
           cd "$RUNNER_TEMP"
           sha256sum renegade-kernel.tar.gz > renegade-kernel.sha256
       - uses: actions/upload-artifact@v7

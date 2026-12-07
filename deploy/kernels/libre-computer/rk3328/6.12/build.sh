@@ -25,6 +25,7 @@ git -C "$source_dir" archive "$base" | tar -xf - -C "$work"
 git -C "$work" apply --check "$bundle/vepu2.patch"
 git -C "$work" apply "$bundle/vepu2.patch"
 cp "$bundle/kernel.config" "$output/.config"
+cp "$bundle/kernel.config" "$output/config.input"
 jobs=${JOBS:-$(nproc)}
 [[ "$jobs" =~ ^[1-9][0-9]*$ ]]
 runtime=${CONTAINER_RUNTIME:-docker}
@@ -42,7 +43,7 @@ if [[ "$runtime" == podman ]]; then args+=(--userns=keep-id); fi
         ccache --zero-stats
     fi
     make "${args[@]}" olddefconfig
-    python3 /dev/stdin /output/.config /output/.config.old <<'PY'
+    python3 /dev/stdin /output/.config /output/config.input <<'PY'
 import sys
 from pathlib import Path
 
@@ -62,6 +63,7 @@ PY
     rm -f "/output/module-stage/lib/modules/$release/build" "/output/module-stage/lib/modules/$release/source"
     find /output/module-stage -type f -name "*.ko*" | sort > /output/module-inventory.txt
     if [[ "${USE_CCACHE:-0}" == 1 ]]; then ccache --show-stats; fi
+
     test -s /output/drivers/video/rockchip/mpp/rk_vcodec.ko
     test -s /output/arch/arm64/boot/dts/rockchip/rk3328-roc-cc.dtb
 ' bash "$jobs"
