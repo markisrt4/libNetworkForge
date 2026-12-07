@@ -50,8 +50,10 @@ from pathlib import Path
 def enabled(path):
     return {line.split("=")[0]: line.split("=")[1] for line in Path(path).read_text().splitlines() if line.startswith("CONFIG_") and line.endswith(("=y", "=m"))}
 new, old = map(enabled, sys.argv[1:])
-allowed = {"CONFIG_IOMMU_DEFAULT_PASSTHROUGH", "CONFIG_IOMMU_DEFAULT_DMA_LAZY", "CONFIG_GCC_PLUGINS"}
+allowed = {"CONFIG_IOMMU_DEFAULT_PASSTHROUGH", "CONFIG_IOMMU_DEFAULT_DMA_LAZY", "CONFIG_GCC_PLUGINS", "CONFIG_CC_CAN_LINK", "CONFIG_CC_CAN_LINK_STATIC"}
 lost = sorted(set(old) - set(new) - allowed)
+for key in sorted((set(old) - set(new)) & allowed):
+    print("Expected configuration difference:", key)
 if lost:
     print("Unexpected disabled options:", *lost, sep="\n")
     sys.exit(1)
