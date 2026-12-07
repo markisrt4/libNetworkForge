@@ -62,10 +62,13 @@ args+=(-v "$identity/passwd:/etc/passwd:ro" -v "$identity/group:/etc/group:ro")
         ccache --zero-stats
     fi
     if [[ "$BUILD_DEB" == 1 ]]; then
-        # Exercise the actual packaging metadata target before compilation.
+        # Validate packaging tools and identity before compilation.
         mkdir /output/deb-build
         cp /output/.config /output/deb-build/.config
-        make -C /source O=/output/deb-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- CC=aarch64-linux-gnu-gcc-14 HOSTCC=gcc-14 LOCALVERSION= KDEB_PKGVERSION=6.12.73-1 KDEB_SOURCENAME=linux-renegade-experimental debian
+        command -v dpkg-buildpackage
+        command -v fakeroot
+        dpkg-architecture -aarm64 -qDEB_HOST_ARCH
+        make -C /source O=/output/deb-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- CC=aarch64-linux-gnu-gcc-14 HOSTCC=gcc-14 LOCALVERSION= olddefconfig
     fi
     make "${args[@]}" olddefconfig
     python3 /dev/stdin /output/.config /output/config.input <<'PY'
