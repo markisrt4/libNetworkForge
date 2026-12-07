@@ -1,0 +1,62 @@
+name: Renegade experimental kernel
+on:
+  push:
+    branches: ['feature/hardware-deployment']
+    paths:
+      - 'deploy/kernels/libre-computer/rk3328/6.12/**'
+      - '.github/workflows/renegade-kernel.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Fetch pinned builder and kernel source
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/forge-builder"
+          git -C "$RUNNER_TEMP/forge-builder" fetch --depth=1 https://github.com/markisrt4/forge-ci.git 51dd064c91eac98d590ba864dd0dc10b1100febb
+          git -C "$RUNNER_TEMP/forge-builder" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/forge-builder" rev-parse HEAD)" = 51dd064c91eac98d590ba864dd0dc10b1100febb
+          git init "$RUNNER_TEMP/kernel-source"
+          git -C "$RUNNER_TEMP/kernel-source" fetch --depth=1 https://github.com/libre-computer-project/libretech-linux.git 6b2d05eda9163695b46215049050e745090ef1c9
+          git -C "$RUNNER_TEMP/kernel-source" checkout --detach FETCH_HEAD
+      - name: Build and certify pinned builder recipe
+        run: |
+          set -euo pipefail
+          context="$RUNNER_TEMP/forge-builder/development/containers/kernel"
+          docker build --platform linux/amd64 -f "$context/Containerfile" -t forge-kernel:local "$context"
+          docker run --rm --network none --user "$(id -u):$(id -g)" -v "$context:/certify:ro" forge-kernel:local bash /certify/certify.sh
+          image=$(docker image inspect --format '{{.Id}}' forge-kernel:local)
+          printf 'KERNEL_BUILDER=%s\n' "$image" >> "$GITHUB_ENV"
+      - name: Compile kernel and modules
+        run: |
+          set -euo pipefail
+          recipe="$GITHUB_WORKSPACE/deploy/kernels/libre-computer/rk3328/6.12"
+          bash "$recipe/build.sh" "$KERNEL_BUILDER" "$RUNNER_TEMP/kernel-source" "$recipe/bundle" "$RUNNER_TEMP/kernel-output" 2>&1 | tee "$RUNNER_TEMP/kernel-build.log"
+      - name: Collect experimental build artifacts
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/kernel-output"
+          sha256sum -c SHA256SUMS
+          tar -czf "$RUNNER_TEMP/renegade-kernel.tar.gz" .config kernel.release arch/arm64/boot/Image arch/arm64/boot/dts/rockchip/rk3328-roc-cc.dtb drivers/video/rockchip/mpp/rk_vcodec.ko Module.symvers System.map SHA256SUMS builder.image input.SHA256SUMS
+          cd "$RUNNER_TEMP"
+          sha256sum renegade-kernel.tar.gz > renegade-kernel.sha256
+      - uses: actions/upload-artifact@v7
+        with:
+          name: renegade-experimental-kernel
+          path: |
+            ${{ runner.temp }}/renegade-kernel.tar.gz
+            ${{ runner.temp }}/renegade-kernel.sha256
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: renegade-kernel-build-log
+          path: ${{ runner.temp }}/kernel-build.log
+          if-no-files-found: ignore
