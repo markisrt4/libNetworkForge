@@ -30,7 +30,7 @@ jobs=${JOBS:-$(nproc)}
 [[ "$jobs" =~ ^[1-9][0-9]*$ ]]
 runtime=${CONTAINER_RUNTIME:-docker}
 case "$runtime" in docker|podman) ;; *) exit 2;; esac
-args=(--rm --network none --user "$(id -u):$(id -g)" -v "$work:/source:ro" -v "$output:/output")
+args=(--rm --network none --user "$(id -u):$(id -g)" -v "$work:/source" -v "$output:/output" -e BUILD_DEB="${BUILD_DEB:-0}")
 if [[ -n "${KERNEL_CCACHE_DIR:-}" ]]; then
     mkdir -p "$KERNEL_CCACHE_DIR"
     args+=(-v "$(realpath "$KERNEL_CCACHE_DIR"):/cache" -e USE_CCACHE=1 -e CCACHE_MAXSIZE=3G -e CCACHE_COMPILERCHECK=content)
@@ -68,6 +68,23 @@ PY
 
     test -s /output/drivers/video/rockchip/mpp/rk_vcodec.ko
     test -s /output/arch/arm64/boot/dts/rockchip/rk3328-roc-cc.dtb
+    if [[ "$BUILD_DEB" == 1 ]]; then
+        mkdir /output/packages
+        # dpkg-buildpackage writes binary packages above its working directory.
+        mkdir /output/deb-build
+        cp /output/.config /output/deb-build/.config
+        pkgargs=(-C /source O=/output/deb-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- CC=aarch64-linux-gnu-gcc-14 HOSTCC=gcc-14 LOCALVERSION=)
+        if [[ "${USE_CCACHE:-0}" == 1 ]]; then pkgargs+=(CC="ccache aarch64-linux-gnu-gcc-14"); fi
+        make "${pkgargs[@]}" -j"$1" KDEB_PKGVERSION=6.12.73-1 KDEB_SOURCENAME=linux-renegade-experimental bindeb-pkg
+        find /output -maxdepth 1 -name "*.deb" -exec mv -t /output/packages {} +
+        release=$(cat /output/kernel.release)
+        for kind in image headers; do
+            package=$(find /output/packages -name "linux-$kind-$release"'_*.deb' -print -quit)
+            test -n "$package"
+            test "$(dpkg-deb -f "$package" Architecture)" = arm64
+        done
+        (cd /output/packages; sha256sum *.deb > SHA256SUMS)
+    fi
 ' bash "$jobs"
 (
     cd "$output"

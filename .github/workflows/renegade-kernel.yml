@@ -42,6 +42,7 @@ jobs:
             kernel-ccache-v1-${{ runner.os }}-
       - name: Compile kernel and modules
         env:
+          BUILD_DEB: "1"
           KERNEL_CCACHE_DIR: ${{ runner.temp }}/kernel-ccache
         run: |
           set -euo pipefail
@@ -70,6 +71,11 @@ jobs:
           path: |
             ${{ runner.temp }}/renegade-kernel.tar.gz
             ${{ runner.temp }}/renegade-kernel.sha256
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: renegade-experimental-debs
+          path: ${{ runner.temp }}/kernel-output/packages/
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
         if: always()
