@@ -77,7 +77,7 @@ jobs:
           headers=("$RUNNER_TEMP"/headers/usr/src/linux-headers-*-forge-foundation-*)
           test "${#headers[@]}" -eq 1
           test "$(uname -m)" = aarch64
-          CROSS_COMPILE=aarch64-linux-gnu- HOSTCC=gcc-14 bash "$GITHUB_WORKSPACE/deploy/drivers/common/build-module.sh" "${headers[0]}" "$RUNNER_TEMP/mpp"
+          CROSS_COMPILE=aarch64-linux-gnu- CC=gcc-14 HOSTCC=gcc-14 bash "$GITHUB_WORKSPACE/deploy/drivers/common/build-module.sh" "${headers[0]}" "$RUNNER_TEMP/mpp"
       - uses: actions/upload-artifact@v7
         with:
           name: experimental-external-mpp
