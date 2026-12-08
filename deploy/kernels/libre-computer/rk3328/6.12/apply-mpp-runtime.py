@@ -352,6 +352,30 @@ REPLACEMENTS["mpp_common.c"].extend([
 ])
 
 
+REPLACEMENTS["mpp_vepu2.c"].extend([
+    [
+        "\tret = mpp_dev_probe(mpp, pdev);\n\tif (ret) {\n\t\tdev_err(dev, \"probe sub driver failed\\n\");\n\t\treturn -EINVAL;\n\t}\n\n\tret = devm_request_threaded_irq(dev, mpp->irq,\n\t\t\t\t\tmpp_dev_irq,\n\t\t\t\t\tNULL,\n\t\t\t\t\tIRQF_SHARED,\n\t\t\t\t\tdev_name(dev), mpp);\n\tif (ret) {\n\t\tdev_err(dev, \"register interrupter runtime failed\\n\");\n\t\tmpp_dev_remove(mpp);\n\t\treturn ret;\n\t}\n\n\tmpp->fault_handler = vepu2_iommu_fault_handle;\n\tmpp->session_max_buffers = VEPU2_SESSION_MAX_BUFFERS;\n\tvepu_procfs_init(mpp);\n\t/* register current device to mpp service */\n\tmpp_dev_register_srv(mpp, mpp->srv);\n",
+        "\tif (!mpp->var)\n\t\treturn -ENODEV;\n\n\tret = mpp_dev_probe(mpp, pdev);\n\tif (ret) {\n\t\tdev_err(dev, \"probe sub driver failed\\n\");\n\t\treturn ret;\n\t}\n\n\t/* Probe-only: no IRQ, fault callback, procfs or task publication. */\n\tdev_info(dev, \"probe-only hardware id %#x\\n\", mpp->var->hw_info->hw_id);\n"
+    ],
+    [
+        "\t\t/* Unregister this shared IRQ handler and wait for completion. */\n\t\tdevm_free_irq(dev, mpp->irq, mpp);\n\t\tmpp_dev_remove(mpp);\n\t\tvepu_procfs_remove(mpp);",
+        "\t\t/* Probe-only path has no IRQ or procfs registration. */\n\t\tmpp_dev_remove(mpp);"
+    ],
+    [
+        "\tif (strstr(np->name, \"ccu\"))\n\t\tret = vepu_ccu_probe(pdev);\n\telse if (strstr(np->name, \"core\"))\n\t\tret = vepu_core_probe(pdev);\n\telse\n\t\tret = vepu_probe_default(pdev);",
+        "\tif (strstr(np->name, \"ccu\") || strstr(np->name, \"core\"))\n\t\treturn -EOPNOTSUPP;\n\tret = vepu_probe_default(pdev);"
+    ],
+    [
+        "static int vepu_ccu_probe(",
+        "static int __maybe_unused vepu_ccu_probe("
+    ],
+    [
+        "static int vepu_core_probe(",
+        "static int __maybe_unused vepu_core_probe("
+    ]
+])
+
+
 def main() -> None:
     """Check all source anchors before writing any corrected files."""
     root = Path(sys.argv[1]) / "drivers/video/rockchip/mpp"
