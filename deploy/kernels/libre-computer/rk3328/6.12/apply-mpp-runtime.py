@@ -294,6 +294,22 @@ REPLACEMENTS["mpp_iommu.c"].extend([
 ])
 
 
+REPLACEMENTS["mpp_common.c"].extend([
+    [
+        "\tif (task->mem_count > mem_num) {",
+        "\tif (task->mem_count >= mem_num) {"
+    ],
+    [
+        "const struct file_operations rockchip_mpp_fops = {\n",
+        "\nconst struct file_operations rockchip_mpp_fops = {\n\t.owner\t\t= THIS_MODULE,\n"
+    ],
+    [
+        "static int mpp_dev_open(struct inode *inode, struct file *filp)\n{\n\tstruct mpp_session *session = NULL;\n\tstruct mpp_service *srv = container_of(inode->i_cdev,\n\t\t\t\t\t       struct mpp_service,\n\t\t\t\t\t       mpp_cdev);\n\tmpp_debug_enter();\n\n\tsession = mpp_session_init();\n\tif (!session)\n\t\treturn -ENOMEM;\n\n\tsession->srv = srv;\n\n\tif (session->srv) {\n\t\tmutex_lock(&srv->session_lock);\n\t\tlist_add_tail(&session->service_link, &srv->session_list);\n\t\tmutex_unlock(&srv->session_lock);\n\t}\n\tsession->process_task = mpp_process_task_default;\n\tsession->wait_result = mpp_wait_result_default;\n\tsession->deinit = mpp_session_deinit_default;\n\tfilp->private_data = (void *)session;\n\n\tmpp_debug_leave();\n\n\treturn nonseekable_open(inode, filp);\n}\n",
+        "static int mpp_dev_open(struct inode *inode, struct file *filp)\n{\n\t/* Probe-only build: no userspace DMA or task submission. */\n\treturn -EOPNOTSUPP;\n}\n"
+    ]
+])
+
+
 def main() -> None:
     """Check all source anchors before writing any corrected files."""
     root = Path(sys.argv[1]) / "drivers/video/rockchip/mpp"
