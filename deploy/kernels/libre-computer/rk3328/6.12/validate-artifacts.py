@@ -3,9 +3,9 @@
 
 import argparse
 import hashlib
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 
 def digest(path: Path) -> str:
@@ -17,7 +17,7 @@ def digest(path: Path) -> str:
     return checksum.hexdigest()
 
 
-def verify_manifest(directory: Path, manifest: Path) -> None:
+def verify_manifest(directory: Path, manifest: Path) -> set[str]:
     """Reject missing, modified, duplicated or escaping manifest entries."""
     if not manifest.is_file():
         raise ValueError(f"Missing manifest: {manifest}")
@@ -31,14 +31,19 @@ def verify_manifest(directory: Path, manifest: Path) -> None:
         if len(expected) != 64 or any(c not in "0123456789abcdef" for c in expected):
             raise ValueError(f"Invalid SHA-256: {name}")
         relative = Path(name)
-        if relative.is_absolute() or ".." in relative.parts or name in seen:
+        if relative.is_absolute() or ".." in relative.parts or relative.as_posix() != name or name in seen:
             raise ValueError(f"Unsafe or duplicate manifest entry: {name}")
         seen.add(name)
         path = directory / relative
-        if not path.is_file() or path.is_symlink() or digest(path) != expected:
+        if (
+            not path.is_file()
+            or path.resolve() != directory.resolve() / relative
+            or digest(path) != expected
+        ):
             raise ValueError(f"Missing or corrupt artifact: {name}")
     if not seen:
         raise ValueError(f"Empty manifest: {manifest}")
+    return seen
 
 
 def validate(output: Path, require_debs: bool) -> None:
@@ -49,7 +54,7 @@ def validate(output: Path, require_debs: bool) -> None:
     release = release_file.read_text().strip()
     if not release or "/" in release or release in (".", ".."):
         raise ValueError("Invalid kernel release")
-    verify_manifest(output, output / "SHA256SUMS")
+    verified = verify_manifest(output, output / "SHA256SUMS")
     required = (
         "arch/arm64/boot/Image",
         "arch/arm64/boot/dts/rockchip/rk3328-roc-cc.dtb",
@@ -58,17 +63,19 @@ def validate(output: Path, require_debs: bool) -> None:
         "System.map",
     )
     for name in required:
-        if not (output / name).is_file():
+        if name not in verified:
             raise ValueError(f"Missing raw kernel artifact: {name}")
     if not require_debs:
         return
     packages = output / "packages"
-    verify_manifest(packages, packages / "SHA256SUMS")
+    verified_packages = verify_manifest(packages, packages / "SHA256SUMS")
     for kind in ("image", "headers"):
         matches = list(packages.glob(f"linux-{kind}-{release}_*.deb"))
         if len(matches) != 1:
             raise ValueError(f"Expected exactly one {kind} package for {release}")
         package = matches[0]
+        if package.name not in verified_packages:
+            raise ValueError(f"Unverified package: {package.name}")
         result = subprocess.run(
             ["dpkg-deb", "-f", str(package), "Architecture", "Package", "Version"],
             capture_output=True,
@@ -76,9 +83,19 @@ def validate(output: Path, require_debs: bool) -> None:
             check=True,
         )
         fields = result.stdout.splitlines()
-        if len(fields) != 3 or fields[0] != "arm64" or fields[1] != f"linux-{kind}-{release}" or not fields[2]:
+        if (
+            len(fields) != 3
+            or fields[0] != "Architecture: arm64"
+            or fields[1] != f"Package: linux-{kind}-{release}"
+            or not fields[2].removeprefix("Version: ").strip()
+            or not fields[2].startswith("Version: ")
+        ):
             raise ValueError(f"Invalid Debian package metadata: {package.name}")
-        subprocess.run(["dpkg-deb", "--contents", str(package)], check=True, stdout=subprocess.DEVNULL)
+        subprocess.run(
+            ["dpkg-deb", "--contents", str(package)],
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
 
 
 def main() -> int:
