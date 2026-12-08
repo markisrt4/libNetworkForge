@@ -125,4 +125,4 @@ PY
     printf '%s\n' "$image" > builder.image
     cp "$bundle/SHA256SUMS" input.SHA256SUMS
 )
-echo "Build complete; no installation or reboot performed."
+if [[ "${BUILD_DEB:-0}" == 1 ]]; then\n    python3 "$(dirname "$(realpath "$0")")/validate-artifacts.py" "$output" --require-debs\nelse\n    python3 "$(dirname "$(realpath "$0")")/validate-artifacts.py" "$output"\nfi\necho "Build complete; no installation or reboot performed."
