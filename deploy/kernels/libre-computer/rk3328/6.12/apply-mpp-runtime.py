@@ -53,6 +53,14 @@ REPLACEMENTS = {
         [
             "\t\t\tret = mpp_dma_session_destroy(session->dma);\n\t\t\tmpp_iommu_up_write(mpp->iommu_info);",
             "\t\t\tret = mpp_dma_session_destroy(session->dma);\n\t\t\tif (!ret)\n\t\t\t\tsession->dma = NULL;\n\t\t\tmpp_iommu_up_write(mpp->iommu_info);"
+        ],
+        [
+            "\tif (ret)\n\t\tatomic_inc(&mpp->reset_request);",
+            "\tif (ret) {\n\t\tWRITE_ONCE(mpp->recovery_failed, true);\n\t\tatomic_inc(&mpp->reset_request);\n\t}"
+        ],
+        [
+            "\tstruct mpp_session *session = task->session;\n\n\tmpp_debug_enter();\n\n\tif (mpp->srv->timing_en)",
+            "\tstruct mpp_session *session = task->session;\n\n\tif (READ_ONCE(mpp->recovery_failed) ||\n\t    atomic_read(&mpp->srv->shutdown_request))\n\t\treturn -EIO;\n\n\tmpp_debug_enter();\n\n\tif (mpp->srv->timing_en)"
         ]
     ],
     "mpp_common.h": [
@@ -63,6 +71,10 @@ REPLACEMENTS = {
         [
             "\tif (rst)\n\t\treset_control_deassert(rst);\n\n\treturn 0;",
             "\tif (IS_ERR(rst))\n\t\treturn PTR_ERR(rst);\n\treturn rst ? reset_control_deassert(rst) : 0;"
+        ],
+        [
+            "\tatomic_t reset_request;\n\tatomic_t session_index;",
+            "\tatomic_t reset_request;\n\tbool recovery_failed;\n\tatomic_t session_index;"
         ]
     ],
     "mpp_iommu.c": [
