@@ -1,0 +1,37 @@
+name: External MPP validation
+on:
+  push:
+    branches: [feature/hardware-deployment]
+    paths:
+      - 'deploy/drivers/**'
+      - 'deploy/kernels/libre-computer/rk3328/6.12/apply-*.py'
+      - '.github/workflows/external-mpp.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Validate shell scripts
+        run: |
+          bash -n deploy/drivers/common/build-module.sh
+          bash -n deploy/drivers/rockchip/mpp/prepare.sh
+      - name: Extract pinned corrected source
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/kernel"
+          git -C "$RUNNER_TEMP/kernel" fetch --depth=1 https://github.com/libre-computer-project/libretech-linux.git 6b2d05eda9163695b46215049050e745090ef1c9
+          git -C "$RUNNER_TEMP/kernel" checkout --detach FETCH_HEAD
+          bash deploy/drivers/rockchip/mpp/prepare.sh "$RUNNER_TEMP/kernel" "$RUNNER_TEMP/mpp"
+          test -s "$RUNNER_TEMP/mpp/Kbuild"
+          test -s "$RUNNER_TEMP/mpp/required-symbols.txt"
+          test "$(wc -l < "$RUNNER_TEMP/mpp/required-symbols.txt")" -eq 4
+      - uses: actions/upload-artifact@v7
+        with:
+          name: experimental-mpp-source
+          path: ${{ runner.temp }}/mpp/
+          if-no-files-found: error
