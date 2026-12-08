@@ -24,6 +24,8 @@ while IFS= read -r -d '' executable; do
         /lib/ld-linux-aarch64.so.1 --list "$executable" >/dev/null
     fi
 done < <(find "$headers" -type f -perm /111 -print0)
+# Refresh package integrity metadata after replacing the executable.
+(cd "$tmp/tree"; find . -path ./DEBIAN -prune -o -type f -print0 | sort -z | xargs -0 md5sum > DEBIAN/md5sums)
 # Preserve kernel release and package identity; distinguish the repaired artifact.
 dpkg-deb --root-owner-group -b "$tmp/tree" "$tmp/repaired.deb"
 cp --no-clobber "$tmp/repaired.deb" "$output"
