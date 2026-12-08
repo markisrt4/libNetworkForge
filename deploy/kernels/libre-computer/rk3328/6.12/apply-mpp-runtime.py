@@ -376,6 +376,30 @@ REPLACEMENTS["mpp_vepu2.c"].extend([
 ])
 
 
+REPLACEMENTS["mpp_common.c"].extend([
+    [
+        "static int mpp_attach_service(struct mpp_dev *mpp, struct device *dev)\n{",
+        "static void mpp_detach_workqueue(struct mpp_dev *mpp);\n\nstatic int mpp_attach_service(struct mpp_dev *mpp, struct device *dev)\n{"
+    ],
+    [
+        "\tif (!np || !of_device_is_available(np)) {\n\t\tdev_err(dev, \"failed to get the mpp service node\\n\");",
+        "\tif (!np || !of_device_is_available(np)) {\n\t\tof_node_put(np);\n\t\tdev_err(dev, \"failed to get the mpp service node\\n\");"
+    ],
+    [
+        "\tmpp_attach_workqueue(mpp, queue);\n\n\tret = of_property_read_u32",
+        "\tmpp_attach_workqueue(mpp, queue);\n\tif (!mpp->queue)\n\t\treturn -EINVAL;\n\n\tret = of_property_read_u32"
+    ],
+    [
+        "\t\t\t\treset_group_node, mpp->srv->reset_group_cnt);\n\t\t\treturn -ENODEV;",
+        "\t\t\t\treset_group_node, mpp->srv->reset_group_cnt);\n\t\t\tmpp_detach_workqueue(mpp);\n\t\t\treturn -ENODEV;"
+    ],
+    [
+        "\t\tpm_runtime_put_sync(dev);\n\t}\n\n\treturn ret;\nfailed:",
+        "\t\tret = pm_runtime_put_sync_suspend(dev);\n\t\tif (ret < 0) {\n\t\t\tif (mpp->hw_ops->exit)\n\t\t\t\tmpp->hw_ops->exit(mpp);\n\t\t\tgoto failed;\n\t\t}\n\t}\n\n\treturn 0;\nfailed:"
+    ]
+])
+
+
 def main() -> None:
     """Check all source anchors before writing any corrected files."""
     root = Path(sys.argv[1]) / "drivers/video/rockchip/mpp"
