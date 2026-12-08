@@ -54,30 +54,6 @@ jobs:
           set -euo pipefail
           recipe="$GITHUB_WORKSPACE/deploy/kernels/libre-computer/rk3328/6.12"
           bash "$recipe/build.sh" "$KERNEL_BUILDER" "$RUNNER_TEMP/kernel-source" "$recipe/bundle" "$RUNNER_TEMP/kernel-output" 2>&1 | tee "$RUNNER_TEMP/kernel-build.log"
-      - name: Compile external MPP against foundation headers
-        if: ${{ inputs.mode == 'foundation' }}
-        run: |
-          set -euo pipefail
-          output="$RUNNER_TEMP/kernel-output"
-          recipe="$GITHUB_WORKSPACE/deploy/drivers"
-          mkdir "$RUNNER_TEMP/headers"
-          release=$(cat "$output/kernel.release")
-          package=$(find "$output/packages" -name "linux-headers-$release"'_*.deb' -print -quit)
-          test -n "$package"
-          dpkg-deb -x "$package" "$RUNNER_TEMP/headers"
-          bash "$recipe/rockchip/mpp/prepare.sh" "$RUNNER_TEMP/kernel-source" "$RUNNER_TEMP/mpp"
-          docker run --rm --network none --user "$(id -u):$(id -g)" \
-            -v "$RUNNER_TEMP/headers:/headers" \
-            -v "$RUNNER_TEMP/mpp:/mpp" \
-            -v "$recipe/common:/tools:ro" \
-            -e CROSS_COMPILE=aarch64-linux-gnu- -e HOSTCC=gcc-14 \
-            "$KERNEL_BUILDER" bash /tools/build-module.sh "/headers/usr/src/linux-headers-$release" /mpp
-      - uses: actions/upload-artifact@v7
-        if: ${{ inputs.mode == 'foundation' && success() }}
-        with:
-          name: experimental-external-mpp
-          path: ${{ runner.temp }}/mpp/rk_vcodec.ko
-          if-no-files-found: error
       - name: Validate module staging
         if: ${{ !cancelled() }}
         id: raw
@@ -107,7 +83,12 @@ jobs:
             ${{ runner.temp }}/renegade-kernel.tar.gz
             ${{ runner.temp }}/renegade-kernel.sha256
           if-no-files-found: error
+      - name: Validate Debian packages
+        if: ${{ !cancelled() }}
+        id: debs
+        run: python3 deploy/kernels/libre-computer/rk3328/6.12/validate-artifacts.py "$RUNNER_TEMP/kernel-output" --require-debs
       - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.debs.outcome == 'success' }}
         with:
           name: renegade-experimental-debs
           path: ${{ runner.temp }}/kernel-output/packages/
