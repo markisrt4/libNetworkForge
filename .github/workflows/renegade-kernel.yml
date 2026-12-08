@@ -1,6 +1,11 @@
 name: Renegade experimental kernel
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [combined, foundation]
+        default: combined
 permissions:
   contents: read
 jobs:
@@ -43,6 +48,7 @@ jobs:
       - name: Compile kernel and modules
         env:
           BUILD_DEB: "1"
+          KERNEL_MODE: ${{ inputs.mode }}
           KERNEL_CCACHE_DIR: ${{ runner.temp }}/kernel-ccache
         run: |
           set -euo pipefail
@@ -65,7 +71,8 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP/kernel-output"
           sha256sum -c SHA256SUMS
-          tar -czf "$RUNNER_TEMP/renegade-kernel.tar.gz" .config kernel.release arch/arm64/boot/Image arch/arm64/boot/dts/rockchip/rk3328-roc-cc.dtb drivers/video/rockchip/mpp/rk_vcodec.ko Module.symvers System.map SHA256SUMS builder.image input.SHA256SUMS module-stage module-inventory.txt modules.SHA256SUMS
+          mapfile -t files < <(cut -c 67- SHA256SUMS)
+          tar -czf "$RUNNER_TEMP/renegade-kernel.tar.gz" "${files[@]}" SHA256SUMS builder.image input.SHA256SUMS module-stage module-inventory.txt
           cd "$RUNNER_TEMP"
           sha256sum renegade-kernel.tar.gz > renegade-kernel.sha256
       - uses: actions/upload-artifact@v7
