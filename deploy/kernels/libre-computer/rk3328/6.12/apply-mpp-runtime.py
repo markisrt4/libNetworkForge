@@ -244,6 +244,28 @@ REPLACEMENTS["mpp_service.c"].extend([
 ])
 
 
+REPLACEMENTS["mpp_vepu2.c"].extend([
+    [
+        "\t\t.name = VEPU2_DRIVER_NAME,",
+        "\t\t.name = VEPU2_DRIVER_NAME,\n\t\t.suppress_bind_attrs = true,"
+    ],
+    [
+        "\tmpp_clk_safe_enable(enc->aclk_info.clk);\n\tmpp_clk_safe_enable(enc->hclk_info.clk);\n\n\treturn 0;",
+        "\tint ret;\n\n\tif (IS_ERR_OR_NULL(enc->aclk_info.clk) || IS_ERR_OR_NULL(enc->hclk_info.clk))\n\t\treturn -ENODEV;\n\tret = clk_prepare_enable(enc->aclk_info.clk);\n\tif (ret)\n\t\treturn ret;\n\tret = clk_prepare_enable(enc->hclk_info.clk);\n\tif (ret)\n\t\tclk_disable_unprepare(enc->aclk_info.clk);\n\treturn ret;"
+    ],
+    [
+        "\tmpp_write(mpp, VEPU2_REG_ENC_EN, 0);\n\tudelay(5);\n\tif (enc->rst_a && enc->rst_h) {",
+        "\tif (IS_ERR_OR_NULL(enc->rst_a) || IS_ERR_OR_NULL(enc->rst_h))\n\t\treturn -ENODEV;\n\tmpp_write(mpp, VEPU2_REG_ENC_EN, 0);\n\tudelay(5);\n\tif (enc->rst_a && enc->rst_h) {"
+    ]
+])
+REPLACEMENTS["mpp_common.c"].extend([
+    [
+        "\tpm_stay_awake(mpp->dev);\n\n\tif (mpp->hw_ops->clk_on)\n\t\tmpp->hw_ops->clk_on(mpp);\n\n\treturn 0;",
+        "\tpm_stay_awake(mpp->dev);\n\n\tif (mpp->hw_ops->clk_on) {\n\t\tret = mpp->hw_ops->clk_on(mpp);\n\t\tif (ret) {\n\t\t\tpm_relax(mpp->dev);\n\t\t\tpm_runtime_put_sync_suspend(mpp->dev);\n\t\t\treturn ret;\n\t\t}\n\t}\n\treturn 0;"
+    ]
+])
+
+
 def main() -> None:
     """Check all source anchors before writing any corrected files."""
     root = Path(sys.argv[1]) / "drivers/video/rockchip/mpp"
