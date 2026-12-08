@@ -30,7 +30,12 @@ def verify_manifest(directory: Path, manifest: Path) -> set[str]:
         if len(expected) != 64 or any(c not in "0123456789abcdef" for c in expected):
             raise ValueError(f"Invalid SHA-256: {name}")
         relative = Path(name)
-        if relative.is_absolute() or ".." in relative.parts or relative.as_posix() != name or name in seen:
+        if (
+            relative.is_absolute()
+            or ".." in relative.parts
+            or relative.as_posix() != name
+            or name in seen
+        ):
             raise ValueError(f"Unsafe or duplicate manifest entry: {name}")
         seen.add(name)
         path = directory / relative
