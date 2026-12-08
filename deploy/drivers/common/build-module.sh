@@ -8,10 +8,13 @@ test -f "$headers/Makefile"
 test -s "$headers/Module.symvers"
 test -f "$work/Kbuild"
 prefix=${CROSS_COMPILE:-/opt/toolchains/arm-gnu-toolchain-14.2.rel1-aarch64-aarch64-none-linux-gnu/bin/aarch64-none-linux-gnu-}
-command -v "${prefix}gcc" >/dev/null
-[[ "$("${prefix}gcc" -dumpmachine)" == aarch64* ]]
+cc=${CC:-${prefix}gcc}
+command -v "$cc" >/dev/null
+[[ "$("$cc" -dumpmachine)" == aarch64* ]]
+"$cc" --version
+printf "int probe(void) { return 0; }\n" | "$cc" -fmin-function-alignment=8 -x c -fsyntax-only -
 hostcc=${HOSTCC:-gcc}
-args=(-C "$headers" M="$work" ARCH=arm64 CROSS_COMPILE="$prefix" CC="${prefix}gcc" HOSTCC="$hostcc")
+args=(-C "$headers" M="$work" ARCH=arm64 CROSS_COMPILE="$prefix" CC="$cc" HOSTCC="$hostcc")
 release=$(make -s "${args[@]}" kernelrelease)
 test -n "$release"
 if [[ -f "$work/required-symbols.txt" ]]; then
