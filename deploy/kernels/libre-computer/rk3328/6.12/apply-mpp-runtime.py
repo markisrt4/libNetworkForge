@@ -61,6 +61,10 @@ REPLACEMENTS = {
         [
             "\tstruct mpp_session *session = task->session;\n\n\tmpp_debug_enter();\n\n\tif (mpp->srv->timing_en)",
             "\tstruct mpp_session *session = task->session;\n\n\tif (READ_ONCE(mpp->recovery_failed) ||\n\t    atomic_read(&mpp->srv->shutdown_request))\n\t\treturn -EIO;\n\n\tmpp_debug_enter();\n\n\tif (mpp->srv->timing_en)"
+        ],
+        [
+            "\t\t\tret = mpp_dma_session_destroy(session->dma);\n\t\t\tif (!ret)\n\t\t\t\tsession->dma = NULL;",
+            "\t\t\t{\n\t\t\t\tstruct mpp_dma_session *replacement;\n\n\t\t\t\treplacement = mpp_dma_session_create(mpp->dev,\n\t\t\t\t\t\t\tmpp->session_max_buffers);\n\t\t\t\tif (!replacement) {\n\t\t\t\t\tret = -ENOMEM;\n\t\t\t\t} else {\n\t\t\t\t\tret = mpp_dma_session_destroy(session->dma);\n\t\t\t\t\tif (!ret)\n\t\t\t\t\t\tsession->dma = replacement;\n\t\t\t\t\telse\n\t\t\t\t\t\tmpp_dma_session_destroy(replacement);\n\t\t\t\t}\n\t\t\t}"
         ]
     ],
     "mpp_common.h": [
@@ -133,6 +137,10 @@ REPLACEMENTS = {
         [
             "\tkfree(dma);\n\n\treturn 0;\n}",
             "\tkfree(dma);\n\n\treturn 0;\nbusy:\n\tmutex_unlock(&dma->list_mutex);\n\tdev_err(dma->dev, \"DMA session still has outstanding references\\n\");\n\treturn -EBUSY;\n}"
+        ],
+        [
+            "\tif (buffer && kref_get_unless_zero(&buffer->ref)) {",
+            "\tif (!IS_ERR_OR_NULL(buffer) && kref_get_unless_zero(&buffer->ref)) {"
         ]
     ],
     "mpp_rkvdec.c": [
@@ -155,6 +163,10 @@ REPLACEMENTS = {
         [
             "\tdev_info(dev, \"remove device\\n\");\n\n\tfor (i = 0; i < srv->taskqueue_cnt; i++) {",
             "\tdev_info(dev, \"remove device\\n\");\n\tatomic_inc(&srv->shutdown_request);\n\n\tfor (i = 0; i < srv->taskqueue_cnt; i++) {"
+        ],
+        [
+            "\t\t\tkthread_flush_worker(&queue->worker);\n\t\t\tkthread_stop(queue->kworker_task);",
+            "\t\t\t/* Keep the worker alive while IRQ/timeout completion drains tasks. */\n\t\t\tfor (;;) {\n\t\t\t\tbool pending, running;\n\t\t\t\tunsigned long flags;\n\n\t\t\t\tkthread_flush_worker(&queue->worker);\n\t\t\t\tmutex_lock(&queue->pending_lock);\n\t\t\t\tpending = !list_empty(&queue->pending_list);\n\t\t\t\tspin_lock_irqsave(&queue->running_lock, flags);\n\t\t\t\trunning = !list_empty(&queue->running_list);\n\t\t\t\tspin_unlock_irqrestore(&queue->running_lock, flags);\n\t\t\t\tmutex_unlock(&queue->pending_lock);\n\t\t\t\tif (!pending && !running)\n\t\t\t\t\tbreak;\n\t\t\t\tmsleep(20);\n\t\t\t}\n\t\t\tkthread_stop(queue->kworker_task);"
         ]
     ]
 }
