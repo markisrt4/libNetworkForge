@@ -66,15 +66,6 @@ args+=(-v "$identity/passwd:/etc/passwd:ro" -v "$identity/group:/etc/group:ro")
         args+=(CC="ccache aarch64-linux-gnu-gcc-14")
         ccache --zero-stats
     fi
-    if [[ "$BUILD_DEB" == 1 ]]; then
-        # Validate packaging tools and identity before compilation.
-        mkdir /output/deb-build
-        cp /output/.config /output/deb-build/.config
-        command -v dpkg-buildpackage
-        command -v fakeroot
-        dpkg-architecture -aarm64 -qDEB_HOST_ARCH
-        make -C /source O=/output/deb-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- CC=aarch64-linux-gnu-gcc-14 HOSTCC=gcc-14 LOCALVERSION= olddefconfig
-    fi
     make "${args[@]}" olddefconfig
     python3 /dev/stdin /output/.config /output/config.input <<'PY'
 import sys
@@ -103,6 +94,29 @@ PY
 
     test -s /output/drivers/video/rockchip/mpp/rk_vcodec.ko
     test -s /output/arch/arm64/boot/dts/rockchip/rk3328-roc-cc.dtb
+
+' bash "$jobs"
+(
+    cd "$output"
+    sha256sum .config kernel.release arch/arm64/boot/Image arch/arm64/boot/dts/rockchip/rk3328-roc-cc.dtb drivers/video/rockchip/mpp/rk_vcodec.ko Module.symvers System.map > SHA256SUMS
+    printf '%s\n' "$image" > builder.image
+    cp "$bundle/SHA256SUMS" input.SHA256SUMS
+)
+python3 "$(dirname "$(realpath "$0")")/validate-artifacts.py" "$output"
+echo "Raw kernel artifacts validated."
+if [[ "${BUILD_DEB:-0}" == 1 ]]; then
+    "$runtime" run "${args[@]}" "$image" bash -euc '
+    export DEBFULLNAME="Forge Kernel Builder" DEBEMAIL="kernel-builder@example.invalid"
+    export HOME=/output KDEB_CHANGELOG_DIST=bookworm
+    if [[ "$BUILD_DEB" == 1 ]]; then
+        # Validate packaging tools and identity before compilation.
+        mkdir /output/deb-build
+        cp /output/.config /output/deb-build/.config
+        command -v dpkg-buildpackage
+        command -v fakeroot
+        dpkg-architecture -aarm64 -qDEB_HOST_ARCH
+        make -C /source O=/output/deb-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- CC=aarch64-linux-gnu-gcc-14 HOSTCC=gcc-14 LOCALVERSION= olddefconfig
+    fi
     if [[ "$BUILD_DEB" == 1 ]]; then
         mkdir /output/packages
         # dpkg-buildpackage writes binary packages above its working directory.
@@ -120,10 +134,6 @@ PY
         (cd /output/packages; sha256sum *.deb > SHA256SUMS)
     fi
 ' bash "$jobs"
-(
-    cd "$output"
-    sha256sum .config kernel.release arch/arm64/boot/Image arch/arm64/boot/dts/rockchip/rk3328-roc-cc.dtb drivers/video/rockchip/mpp/rk_vcodec.ko Module.symvers System.map > SHA256SUMS
-    printf '%s\n' "$image" > builder.image
-    cp "$bundle/SHA256SUMS" input.SHA256SUMS
-)
-if [[ "${BUILD_DEB:-0}" == 1 ]]; then\n    python3 "$(dirname "$(realpath "$0")")/validate-artifacts.py" "$output" --require-debs\nelse\n    python3 "$(dirname "$(realpath "$0")")/validate-artifacts.py" "$output"\nfi\necho "Build complete; no installation or reboot performed."
+    python3 "$(dirname "$(realpath "$0")")/validate-artifacts.py" "$output" --require-debs
+fi
+echo "Build complete; no installation or reboot performed."
