@@ -344,6 +344,14 @@ REPLACEMENTS["mpp_vepu2.c"].extend([
 ])
 
 
+REPLACEMENTS["mpp_common.c"].extend([
+    [
+        "\tu32 timing_en = mpp->srv->timing_en;\n\n\tif (task && timing_en) {",
+        "\tu32 timing_en = mpp->srv->timing_en;\n\n\t/* An idle shared IRQ must not touch powered-down registers. */\n\tif (!task)\n\t\treturn IRQ_NONE;\n\n\tif (task && timing_en) {"
+    ]
+])
+
+
 def main() -> None:
     """Check all source anchors before writing any corrected files."""
     root = Path(sys.argv[1]) / "drivers/video/rockchip/mpp"
