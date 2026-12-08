@@ -21,7 +21,11 @@ rm -f "$headers/scripts/mod/modpost.original"
 # Check every packaged ELF executable, not just the repaired utility.
 while IFS= read -r -d '' executable; do
     if file -b "$executable" | grep -E 'ELF.*(executable|shared object)' >/dev/null; then
-        /lib/ld-linux-aarch64.so.1 --list "$executable" >/dev/null
+        if ! dependencies=$(ldd -v "$executable" 2>&1) ||
+           grep -Eq "not found" <<< "$dependencies"; then
+            printf "Unusable Bookworm header executable: %s\\n%s\\n" "$executable" "$dependencies" >&2
+            exit 1
+        fi
     fi
 done < <(find "$headers" -type f -perm /111 -print0)
 # Refresh package integrity metadata after replacing the executable.
