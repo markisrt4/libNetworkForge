@@ -338,8 +338,8 @@ REPLACEMENTS["mpp_common.c"].extend([
 ])
 REPLACEMENTS["mpp_vepu2.c"].extend([
     [
-        "\t\tdev_err(dev, \"register interrupter runtime failed\\n\");\n\t\treturn -EINVAL;\n\t}\n\n\tmpp->fault_handler = vepu2_iommu_fault_handle;",
-        "\t\tdev_err(dev, \"register interrupter runtime failed\\n\");\n\t\tmpp_dev_remove(mpp);\n\t\treturn ret;\n\t}\n\n\tmpp->fault_handler = vepu2_iommu_fault_handle;"
+        "\t\tdev_err(dev, \"register interrupter runtime failed\\n\");\n\t\treturn -EINVAL;\n\t}\n\n\tmpp->fault_handler = vepu2_iommu_fault_handle;\n\tmpp->session_max_buffers = VEPU2_SESSION_MAX_BUFFERS;\n\tvepu_procfs_init(mpp);\n\t/* register current device to mpp service */",
+        "\t\tdev_err(dev, \"register interrupter runtime failed\\n\");\n\t\tmpp_dev_remove(mpp);\n\t\treturn ret;\n\t}\n\n\tmpp->fault_handler = vepu2_iommu_fault_handle;\n\tmpp->session_max_buffers = VEPU2_SESSION_MAX_BUFFERS;\n\tvepu_procfs_init(mpp);\n\t/* register current device to mpp service */"
     ]
 ])
 
