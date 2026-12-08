@@ -2,9 +2,9 @@
 
 import hashlib
 import importlib.util
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
 
 SCRIPT = Path(__file__).with_name("validate-artifacts.py")
@@ -65,6 +65,12 @@ class KernelArtifactValidationTests(unittest.TestCase):
         manifest = self.root / "SHA256SUMS"
         manifest.write_text(manifest.read_text() * 2)
         with self.assertRaisesRegex(ValueError, "duplicate"):
+            validator.validate(self.root, False)
+
+    def test_unlisted_image_rejected(self) -> None:
+        self.paths.remove("arch/arm64/boot/Image")
+        self.write_manifest()
+        with self.assertRaisesRegex(ValueError, "Missing raw kernel artifact"):
             validator.validate(self.root, False)
 
     def test_debs_required(self) -> None:
