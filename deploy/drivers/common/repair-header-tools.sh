@@ -7,9 +7,12 @@ headers=$(realpath "$1")
 test -s "$headers/Module.symvers"
 cd "$headers/scripts/mod"
 hostcc=${HOSTCC:-/usr/bin/gcc}
-# The dynamic loader checks dependencies without executing modpost.
+# Check versioned libc requirements as well as shared-library presence.
+# ld.so --list alone can succeed even when a required GLIBC_x.y is absent.
 loader=/lib/ld-linux-aarch64.so.1
-if "$loader" --list ./modpost >/dev/null 2>&1; then
+if ldd -v ./modpost 2>&1 | grep -Eq "not found"; then
+    echo "modpost has unresolved shared-library or symbol-version requirements; rebuilding"
+else
     echo "modpost already compatible"
     exit 0
 fi
@@ -20,6 +23,10 @@ tmp=$(mktemp -d "$PWD/.repair.XXXXXX")
 trap 'rm -rf -- "$tmp"' EXIT
 "$hostcc" -O2 -Wall -I"$headers/scripts/include" -idirafter "$headers/include" \
     modpost.c file2alias.c sumversion.c symsearch.c -o "$tmp/modpost"
+if ldd -v "$tmp/modpost" 2>&1 | grep -Eq "not found"; then
+    echo "Rebuilt modpost still has unresolved library requirements" >&2
+    exit 1
+fi
 "$loader" --list "$tmp/modpost"
 readelf -h "$tmp/modpost" | grep 'AArch64'
 if [[ ! -e modpost.original ]]; then
