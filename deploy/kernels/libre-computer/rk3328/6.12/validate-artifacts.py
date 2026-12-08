@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Validate the independently staged RK3328 kernel artifacts and Debian packages."""
 
 import argparse
