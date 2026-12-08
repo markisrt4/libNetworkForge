@@ -43,11 +43,32 @@ efi_uuid=$(findmnt -n -o UUID /boot/efi)
 # Reject special root layouts rather than guessing boot arguments.
 [[ $(findmnt -n -o FSROOT /) == / ]]
 work=$(mktemp -d)
-trap 'rm -rf -- "$work"' EXIT
+committed=0
+created_dest=0
+created_modules=0
+created_entry=0
+cp /boot/grub/grub.cfg "$work/original-grub.cfg"
+cleanup() {
+    status=$?
+    if [[ "$committed" == 0 ]]; then
+        if [[ "$created_entry" == 1 ]]; then
+            rm -f -- "$entry"
+            cp "$work/original-grub.cfg" /boot/grub/grub.cfg
+        fi
+        if [[ "$created_modules" == 1 ]]; then rm -rf -- "$modules"; fi
+        if [[ "$created_dest" == 1 ]]; then rm -rf -- "$dest"; fi
+    fi
+    rm -rf -- "$work"
+    exit "$status"
+}
+trap cleanup EXIT
 mkdir -p -- "$(dirname "$dest")"
 mkdir -- "$dest"
+created_dest=1
 printf '%s\n' "$release" > "$marker"
-cp -a -- "$stage/module-stage/lib/modules/$release" "$modules"
+mkdir -- "$modules"
+created_modules=1
+cp -a -- "$stage/module-stage/lib/modules/$release/." "$modules/"
 depmod "$release"
 mkinitramfs -o "$work/initrd.img" "$release"
 install -m 0644 "$stage/Image" "$stage/rk3328-roc-cc.dtb" "$work/initrd.img" "$dest/"
@@ -64,6 +85,7 @@ menuentry 'NetworkForge experimental $release' --id 'networkforge-$release' {
     devicetree /networkforge/$release/rk3328-roc-cc.dtb
 }
 EOF
+created_entry=1
 install -m 0755 "$work/entry" "$entry"
 grub-mkconfig -o "$work/grub.cfg"
 grub-script-check "$work/grub.cfg"
@@ -73,4 +95,5 @@ test -n "$(first_entry /boot/grub/grub.cfg)"
 test "$(first_entry /boot/grub/grub.cfg)" = "$(first_entry "$work/grub.cfg")"
 update-grub
 grub-script-check /boot/grub/grub.cfg
+committed=1
 echo "Installed $release as a separate manual boot option. No reboot performed."
