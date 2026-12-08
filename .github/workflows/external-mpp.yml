@@ -24,7 +24,7 @@ jobs:
           persist-credentials: false
       - name: Validate shell scripts
         run: |
-          bash -n deploy/drivers/common/build-module.sh
+          for script in deploy/drivers/common/*.sh; do bash -n "$script"; done
           bash -n deploy/drivers/rockchip/mpp/prepare.sh
       - name: Extract pinned corrected source
         run: |
@@ -82,4 +82,50 @@ jobs:
         with:
           name: experimental-external-mpp
           path: ${{ runner.temp }}/mpp/rk_vcodec.ko
+          if-no-files-found: error
+  bookworm-headers:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.foundation_run != '' }}
+    needs: source
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: renegade-experimental-debs
+          run-id: ${{ inputs.foundation_run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/packages
+      - uses: actions/download-artifact@v4
+        with:
+          name: experimental-mpp-source
+          path: ${{ runner.temp }}/mpp
+      - name: Repair and certify headers in native Bookworm
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/repaired"
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo:ro" -v "$RUNNER_TEMP:/work" debian:bookworm bash -euxo pipefail -c '
+            apt-get update
+            apt-get install -y gcc make binutils kmod file libelf-dev libssl-dev curl xz-utils ca-certificates
+            cd /work/packages
+            sha256sum -c SHA256SUMS
+            shopt -s nullglob
+            packages=(linux-headers-*-forge-foundation-*_arm64.deb)
+            test "${#packages[@]}" -eq 1
+            output="/work/repaired/${packages[0]}"
+            bash /repo/deploy/drivers/common/repackage-headers.sh "${packages[0]}" "$output"
+            dpkg-deb -x "$output" /work/bookworm-headers
+            headers=(/work/bookworm-headers/usr/src/linux-headers-*-forge-foundation-*)
+            test "${#headers[@]}" -eq 1
+            toolchain=arm-gnu-toolchain-14.2.rel1-aarch64-aarch64-none-linux-gnu
+            curl --fail --location --retry 3 "https://developer.arm.com/-/media/Files/downloads/gnu/14.2.rel1/binrel/$toolchain.tar.xz" -o /work/toolchain.tar.xz
+            tar -xJf /work/toolchain.tar.xz -C /work
+            prefix="/work/$toolchain/bin/aarch64-none-linux-gnu-"
+            CROSS_COMPILE="$prefix" CC="${prefix}gcc" HOSTCC=/usr/bin/gcc bash /repo/deploy/drivers/common/build-module.sh "${headers[0]}" /work/mpp
+          '
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bookworm-foundation-headers
+          path: ${{ runner.temp }}/repaired/
           if-no-files-found: error
