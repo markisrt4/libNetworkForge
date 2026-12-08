@@ -33,6 +33,13 @@ class KernelArtifactValidationTests(unittest.TestCase):
             path = self.root / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b"6.12.73-vepu2-r2" if name == "kernel.release" else b"artifact")
+        self.module = self.root / "module-stage/lib/modules/6.12.73-vepu2-r2/test.ko"
+        self.module.parent.mkdir(parents=True)
+        self.module.write_bytes(b"module")
+        checksum = hashlib.sha256(self.module.read_bytes()).hexdigest()
+        name = self.module.relative_to(self.root).as_posix()
+        (self.root / "modules.SHA256SUMS").write_text(f"{checksum}  {name}\n")
+        self.paths.append("modules.SHA256SUMS")
         self.write_manifest()
 
     def write_manifest(self) -> None:
@@ -71,6 +78,16 @@ class KernelArtifactValidationTests(unittest.TestCase):
         self.paths.remove("arch/arm64/boot/Image")
         self.write_manifest()
         with self.assertRaisesRegex(ValueError, "Missing raw kernel artifact"):
+            validator.validate(self.root, False)
+
+    def test_corrupt_module_rejected(self) -> None:
+        self.module.write_bytes(b"corrupt")
+        with self.assertRaisesRegex(ValueError, "corrupt artifact"):
+            validator.validate(self.root, False)
+
+    def test_unlisted_module_rejected(self) -> None:
+        self.module.with_name("extra.ko").write_bytes(b"extra")
+        with self.assertRaisesRegex(ValueError, "inventory mismatch"):
             validator.validate(self.root, False)
 
     def test_debs_required(self) -> None:
