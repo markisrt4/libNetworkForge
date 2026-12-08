@@ -59,13 +59,21 @@ def validate(output: Path, require_debs: bool) -> None:
     if not release or "/" in release or release in (".", ".."):
         raise ValueError("Invalid kernel release")
     verified = verify_manifest(output, output / "SHA256SUMS")
+    mode = "combined"
+    if "kernel.mode" in verified:
+        mode = (output / "kernel.mode").read_text().strip()
+    if mode not in ("combined", "foundation"):
+        raise ValueError("Invalid kernel mode")
     required = (
         "arch/arm64/boot/Image",
         "arch/arm64/boot/dts/rockchip/rk3328-roc-cc.dtb",
-        "drivers/video/rockchip/mpp/rk_vcodec.ko",
         "Module.symvers",
         "System.map",
     )
+    if mode == "combined":
+        required += ("drivers/video/rockchip/mpp/rk_vcodec.ko",)
+    elif (output / "drivers/video/rockchip/mpp/rk_vcodec.ko").exists():
+        raise ValueError("Foundation contains experimental MPP module")
     for name in required:
         if name not in verified:
             raise ValueError(f"Missing raw kernel artifact: {name}")
