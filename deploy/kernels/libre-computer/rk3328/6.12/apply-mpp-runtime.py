@@ -141,6 +141,10 @@ REPLACEMENTS = {
         [
             "\tif (buffer && kref_get_unless_zero(&buffer->ref)) {",
             "\tif (!IS_ERR_OR_NULL(buffer) && kref_get_unless_zero(&buffer->ref)) {"
+        ],
+        [
+            "\tif (!static_use && !IS_ENABLED(CONFIG_DMABUF_CACHE))\n\t\t/* Increase the reference for used outside the buffer pool */",
+            "\tif (!static_use)\n\t\t/* The pool and the importing task own separate references. */"
         ]
     ],
     "mpp_rkvdec.c": [
@@ -157,6 +161,14 @@ REPLACEMENTS = {
         [
             "\t\tmpp_pmu_idle_request(mpp, true);\n\t\tmpp_safe_reset(enc->rst_a);\n\t\tmpp_safe_reset(enc->rst_h);\n\t\tudelay(5);\n\t\tmpp_safe_unreset(enc->rst_a);\n\t\tmpp_safe_unreset(enc->rst_h);\n\t\tmpp_pmu_idle_request(mpp, false);",
             "\t\tret = mpp_pmu_idle_request(mpp, true);\n\t\tif (ret)\n\t\t\treturn ret;\n\t\tret = mpp_safe_reset(enc->rst_a);\n\t\tif (!ret)\n\t\t\tret = mpp_safe_reset(enc->rst_h);\n\t\tudelay(5);\n\t\terr = mpp_safe_unreset(enc->rst_a);\n\t\tif (!ret)\n\t\t\tret = err;\n\t\terr = mpp_safe_unreset(enc->rst_h);\n\t\tif (!ret)\n\t\t\tret = err;\n\t\terr = mpp_pmu_idle_request(mpp, false);\n\t\tif (!ret)\n\t\t\tret = err;\n\t\tif (ret)\n\t\t\treturn ret;"
+        ],
+        [
+            "\t\tmpp_dev_remove(&enc->mpp);\n\t\tvepu_procfs_remove(&enc->mpp);",
+            "\t\tdevm_free_irq(dev, mpp->irq, mpp);\n\t\tmpp_dev_remove(&enc->mpp);\n\t\tvepu_procfs_remove(&enc->mpp);"
+        ],
+        [
+            "\t\tmpp_dev_remove(mpp);\n\t\tvepu_procfs_remove(mpp);",
+            "\t\t/* Unregister this shared IRQ handler and wait for completion. */\n\t\tdevm_free_irq(dev, mpp->irq, mpp);\n\t\tmpp_dev_remove(mpp);\n\t\tvepu_procfs_remove(mpp);"
         ]
     ],
     "mpp_service.c": [
