@@ -64,6 +64,22 @@ def validate(output: Path, require_debs: bool) -> None:
     for name in required:
         if name not in verified:
             raise ValueError(f"Missing raw kernel artifact: {name}")
+    if "modules.SHA256SUMS" not in verified:
+        raise ValueError("Missing module-tree manifest")
+    modules = verify_manifest(output, output / "modules.SHA256SUMS")
+    stage = output / "module-stage"
+    actual = {
+        path.relative_to(output).as_posix()
+        for path in stage.rglob("*")
+        if path.is_file() or path.is_symlink()
+    }
+    if modules != actual or not modules:
+        raise ValueError("Module-tree inventory mismatch")
+    prefix = f"module-stage/lib/modules/{release}/"
+    if any(not name.startswith(prefix) for name in modules):
+        raise ValueError("Unexpected module release")
+    if not any(name.endswith((".ko", ".ko.xz", ".ko.zst", ".ko.gz")) for name in modules):
+        raise ValueError("No staged kernel modules")
     if not require_debs:
         return
     packages = output / "packages"
