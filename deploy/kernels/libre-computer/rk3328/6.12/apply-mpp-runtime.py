@@ -77,6 +77,38 @@ REPLACEMENTS = {
         [
             "fail_attach:\n\tmutex_lock(&dma->list_mutex);",
             "fail_attach:\n\tbuffer->dmabuf = NULL;\n\tmutex_lock(&dma->list_mutex);"
+        ],
+        [
+            "struct mpp_dma_buffer *\nmpp_dma_find_buffer_fd(struct mpp_dma_session *dma, int fd)",
+            "static struct mpp_dma_buffer *\nmpp_dma_find_buffer_locked(struct mpp_dma_session *dma, int fd)"
+        ],
+        [
+            "\tmutex_lock(&dma->list_mutex);\n\tlist_for_each_entry_safe(buffer, n,\n\t\t\t\t &dma->used_list, link)",
+            "\tlockdep_assert_held(&dma->list_mutex);\n\tlist_for_each_entry_safe(buffer, n,\n\t\t\t\t &dma->used_list, link)"
+        ],
+        [
+            "\tmutex_unlock(&dma->list_mutex);\n\tdma_buf_put(dmabuf);\n\n\treturn out;\n}",
+            "\tdma_buf_put(dmabuf);\n\n\treturn out;\n}\n\nstruct mpp_dma_buffer *\nmpp_dma_find_buffer_fd(struct mpp_dma_session *dma, int fd)\n{\n\tstruct mpp_dma_buffer *buffer;\n\n\tmutex_lock(&dma->list_mutex);\n\tbuffer = mpp_dma_find_buffer_locked(dma, fd);\n\tmutex_unlock(&dma->list_mutex);\n\treturn buffer;\n}"
+        ],
+        [
+            "\tbuffer = mpp_dma_find_buffer_fd(dma, fd);\n\tif (IS_ERR_OR_NULL(buffer)) {",
+            "\tmutex_lock(&dma->list_mutex);\n\tbuffer = mpp_dma_find_buffer_locked(dma, fd);\n\tif (IS_ERR_OR_NULL(buffer)) {\n\t\tmutex_unlock(&dma->list_mutex);"
+        ],
+        [
+            "\tmutex_lock(&dma->list_mutex);\n\tkref_put(&buffer->ref, mpp_dma_release_buffer);\n\tmutex_unlock(&dma->list_mutex);\n\n\treturn 0;\n}\n\nstruct mpp_dma_buffer *",
+            "\tkref_put(&buffer->ref, mpp_dma_release_buffer);\n\tmutex_unlock(&dma->list_mutex);\n\n\treturn 0;\n}\n\nstruct mpp_dma_buffer *"
+        ],
+        [
+            "\tbuffer = mpp_dma_find_buffer_fd(dma, fd);\n\tif (!IS_ERR_OR_NULL(buffer)) {\n\t\tif (kref_get_unless_zero(&buffer->ref))\n\t\t\treturn buffer;\n\t\tdev_dbg(dma->dev, \"missing the fd %d\\n\", fd);\n\t}",
+            "\tmutex_lock(&dma->list_mutex);\n\tbuffer = mpp_dma_find_buffer_locked(dma, fd);\n\tif (buffer && kref_get_unless_zero(&buffer->ref)) {\n\t\tmutex_unlock(&dma->list_mutex);\n\t\treturn buffer;\n\t}\n\tmutex_unlock(&dma->list_mutex);"
+        ],
+        [
+            "\tdma_buf_unmap_attachment_unlocked(buffer->attach, buffer->sgt, buffer->dir);",
+            "\tif (buffer->vaddr)\n\t\tmpp_dma_unmap_kernel(buffer->dma, buffer);\n\tdma_buf_unmap_attachment_unlocked(buffer->attach, buffer->sgt, buffer->dir);"
+        ],
+        [
+            "\tbuffer->vaddr = map.vaddr;\n\n\treturn 0;",
+            "\tif (map.is_iomem) {\n\t\tdma_buf_vunmap_unlocked(dmabuf, &map);\n\t\tret = -EOPNOTSUPP;\n\t\tgoto failed_vmap;\n\t}\n\tbuffer->vaddr = map.vaddr;\n\n\treturn 0;"
         ]
     ],
     "mpp_rkvdec.c": [
@@ -93,6 +125,12 @@ REPLACEMENTS = {
         [
             "\t\tmpp_pmu_idle_request(mpp, true);\n\t\tmpp_safe_reset(enc->rst_a);\n\t\tmpp_safe_reset(enc->rst_h);\n\t\tudelay(5);\n\t\tmpp_safe_unreset(enc->rst_a);\n\t\tmpp_safe_unreset(enc->rst_h);\n\t\tmpp_pmu_idle_request(mpp, false);",
             "\t\tret = mpp_pmu_idle_request(mpp, true);\n\t\tif (ret)\n\t\t\treturn ret;\n\t\tret = mpp_safe_reset(enc->rst_a);\n\t\tif (!ret)\n\t\t\tret = mpp_safe_reset(enc->rst_h);\n\t\tudelay(5);\n\t\terr = mpp_safe_unreset(enc->rst_a);\n\t\tif (!ret)\n\t\t\tret = err;\n\t\terr = mpp_safe_unreset(enc->rst_h);\n\t\tif (!ret)\n\t\t\tret = err;\n\t\terr = mpp_pmu_idle_request(mpp, false);\n\t\tif (!ret)\n\t\t\tret = err;\n\t\tif (ret)\n\t\t\treturn ret;"
+        ]
+    ],
+    "mpp_service.c": [
+        [
+            "\tdev_info(dev, \"remove device\\n\");\n\n\tfor (i = 0; i < srv->taskqueue_cnt; i++) {",
+            "\tdev_info(dev, \"remove device\\n\");\n\tatomic_inc(&srv->shutdown_request);\n\n\tfor (i = 0; i < srv->taskqueue_cnt; i++) {"
         ]
     ]
 }
