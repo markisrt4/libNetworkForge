@@ -49,6 +49,10 @@ REPLACEMENTS = {
         [
             "\tif (atomic_read(&mpp->reset_request) > 0)\n\t\tmpp_dev_reset(mpp);\n\tmpp_power_off(mpp);",
             "\tif (atomic_read(&mpp->reset_request) > 0 && mpp_dev_reset(mpp))\n\t\tset_bit(TASK_STATE_ABORT, &task->state);\n\tmpp_power_off(mpp);"
+        ],
+        [
+            "\t\t\tret = mpp_dma_session_destroy(session->dma);\n\t\t\tmpp_iommu_up_write(mpp->iommu_info);",
+            "\t\t\tret = mpp_dma_session_destroy(session->dma);\n\t\t\tif (!ret)\n\t\t\t\tsession->dma = NULL;\n\t\t\tmpp_iommu_up_write(mpp->iommu_info);"
         ]
     ],
     "mpp_common.h": [
@@ -109,6 +113,14 @@ REPLACEMENTS = {
         [
             "\tbuffer->vaddr = map.vaddr;\n\n\treturn 0;",
             "\tif (map.is_iomem) {\n\t\tdma_buf_vunmap_unlocked(dmabuf, &map);\n\t\tret = -EOPNOTSUPP;\n\t\tgoto failed_vmap;\n\t}\n\tbuffer->vaddr = map.vaddr;\n\n\treturn 0;"
+        ],
+        [
+            "\tmutex_lock(&dma->list_mutex);\n\tlist_for_each_entry_safe(buffer, n,\n\t\t\t\t &dma->used_list,\n\t\t\t\t link) {\n\t\tkref_put(&buffer->ref, mpp_dma_release_buffer);\n\t}",
+            "\tmutex_lock(&dma->list_mutex);\n\t/* Do not free the embedded buffer pool while a task owns a reference. */\n\tlist_for_each_entry(buffer, &dma->used_list, link) {\n\t\tif (kref_read(&buffer->ref) != 1)\n\t\t\tgoto busy;\n\t}\n\tlist_for_each_entry(buffer, &dma->static_list, link) {\n\t\tif (kref_read(&buffer->ref) != 1)\n\t\t\tgoto busy;\n\t}\n\tlist_for_each_entry_safe(buffer, n,\n\t\t\t\t &dma->used_list,\n\t\t\t\t link) {\n\t\tkref_put(&buffer->ref, mpp_dma_release_buffer);\n\t}"
+        ],
+        [
+            "\tkfree(dma);\n\n\treturn 0;\n}",
+            "\tkfree(dma);\n\n\treturn 0;\nbusy:\n\tmutex_unlock(&dma->list_mutex);\n\tdev_err(dma->dev, \"DMA session still has outstanding references\\n\");\n\treturn -EBUSY;\n}"
         ]
     ],
     "mpp_rkvdec.c": [
