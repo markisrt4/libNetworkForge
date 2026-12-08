@@ -6,7 +6,6 @@ import tempfile
 import unittest
 from pathlib import Path
 
-
 SCRIPT = Path(__file__).with_name("validate-artifacts.py")
 spec = importlib.util.spec_from_file_location("kernel_artifact_validator", SCRIPT)
 assert spec is not None and spec.loader is not None
