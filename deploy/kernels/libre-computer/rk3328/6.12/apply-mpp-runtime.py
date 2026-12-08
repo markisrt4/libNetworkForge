@@ -266,6 +266,34 @@ REPLACEMENTS["mpp_common.c"].extend([
 ])
 
 
+REPLACEMENTS["mpp_iommu.c"].extend([
+    [
+        "\tmutex_unlock(&dma->list_mutex);\n\n\tdmabuf = dma_buf_get(fd);",
+        "\n\tdmabuf = dma_buf_get(fd);"
+    ],
+    [
+        "\t\tmpp_err(\"dma_buf_get fd %d failed(%d)\\n\", fd, ret);\n\t\treturn ERR_PTR(ret);",
+        "\t\tmpp_err(\"dma_buf_get fd %d failed(%d)\\n\", fd, ret);\n\t\tmutex_unlock(&dma->list_mutex);\n\t\treturn ERR_PTR(ret);"
+    ],
+    [
+        "\t/* A new DMA buffer */\n\tmutex_lock(&dma->list_mutex);",
+        "\t/* Keep lookup, mapping and publication serialized. */"
+    ],
+    [
+        "\tlist_del_init(&buffer->link);\n\tmutex_unlock(&dma->list_mutex);\n\n\tbuffer->dmabuf = dmabuf;",
+        "\tlist_del_init(&buffer->link);\n\n\tbuffer->dmabuf = dmabuf;"
+    ],
+    [
+        "\tmutex_lock(&dma->list_mutex);\n\tdma->buffer_count++;",
+        "\tdma->buffer_count++;"
+    ],
+    [
+        "fail_attach:\n\tbuffer->dmabuf = NULL;\n\tmutex_lock(&dma->list_mutex);",
+        "fail_attach:\n\tbuffer->dmabuf = NULL;"
+    ]
+])
+
+
 def main() -> None:
     """Check all source anchors before writing any corrected files."""
     root = Path(sys.argv[1]) / "drivers/video/rockchip/mpp"
