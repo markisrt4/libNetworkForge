@@ -129,6 +129,8 @@ if [[ "${BUILD_DEB:-0}" == 1 ]]; then
     "$runtime" run "${args[@]}" "$image" bash -euc '
     export DEBFULLNAME="Forge Kernel Builder" DEBEMAIL="kernel-builder@example.invalid"
     export HOME=/output KDEB_CHANGELOG_DIST=bookworm
+    # Libre Computer mkdebian requires this variable even without meta packages.
+    export META_SUFFIX="${META_SUFFIX:-}"
     if [[ "$BUILD_DEB" == 1 ]]; then
         # Validate packaging tools and identity before compilation.
         mkdir /output/deb-build
