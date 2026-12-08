@@ -29,12 +29,21 @@ python3 "$(dirname "$(realpath "$0")")/apply-mpp-safety.py" "$work"
 python3 "$(dirname "$(realpath "$0")")/apply-mpp-runtime.py" "$work"
 cp "$bundle/kernel.config" "$output/.config"
 "$work/scripts/config" --file "$output/.config" --disable IOMMU_DEFAULT_DMA_STRICT --disable IOMMU_DEFAULT_DMA_LAZY --enable IOMMU_DEFAULT_PASSTHROUGH --set-str LOCALVERSION "-vepu2-r3"
+mode=${KERNEL_MODE:-combined}
+case "$mode" in
+    combined) ;;
+    foundation)
+        "$work/scripts/config" --file "$output/.config" --disable ROCKCHIP_MPP_SERVICE --disable ROCKCHIP_MPP_VEPU2 --set-str LOCALVERSION "-forge-foundation-r1"
+        ;;
+    *) echo "Invalid KERNEL_MODE: $mode" >&2; exit 2;;
+esac
+printf '%s\n' "$mode" > "$output/kernel.mode"
 cp "$output/.config" "$output/config.input"
 jobs=${JOBS:-$(nproc)}
 [[ "$jobs" =~ ^[1-9][0-9]*$ ]]
 runtime=${CONTAINER_RUNTIME:-docker}
 case "$runtime" in docker|podman) ;; *) exit 2;; esac
-args=(--rm --network none --user "$(id -u):$(id -g)" -v "$work:/source" -v "$output:/output" -e BUILD_DEB="${BUILD_DEB:-0}")
+args=(--rm --network none --user "$(id -u):$(id -g)" -v "$work:/source" -v "$output:/output" -e BUILD_DEB="${BUILD_DEB:-0}" -e KERNEL_MODE="$mode")
 if [[ -n "${KERNEL_CCACHE_DIR:-}" ]]; then
     mkdir -p "$KERNEL_CCACHE_DIR"
     args+=(-v "$(realpath "$KERNEL_CCACHE_DIR"):/cache" -e USE_CCACHE=1 -e CCACHE_MAXSIZE=3G -e CCACHE_COMPILERCHECK=content)
@@ -92,13 +101,22 @@ PY
     find /output/module-stage -type f -name "*.ko*" | sort > /output/module-inventory.txt
     if [[ "${USE_CCACHE:-0}" == 1 ]]; then ccache --show-stats; fi
 
-    test -s /output/drivers/video/rockchip/mpp/rk_vcodec.ko
+    if [[ "$KERNEL_MODE" == combined ]]; then
+        test -s /output/drivers/video/rockchip/mpp/rk_vcodec.ko
+    else
+        test ! -e /output/drivers/video/rockchip/mpp/rk_vcodec.ko
+        for symbol in rockchip_iommu_mask_irq rockchip_iommu_enable rockchip_iommu_disable rockchip_pmu_idle_request; do
+            awk -v symbol="$symbol" '\''$2 == symbol {found=1} END {exit !found}'\'' /output/Module.symvers
+        done
+    fi
     test -s /output/arch/arm64/boot/dts/rockchip/rk3328-roc-cc.dtb
 
 ' bash "$jobs"
 (
     cd "$output"
-    sha256sum .config kernel.release arch/arm64/boot/Image arch/arm64/boot/dts/rockchip/rk3328-roc-cc.dtb drivers/video/rockchip/mpp/rk_vcodec.ko Module.symvers System.map > SHA256SUMS
+    files=(.config kernel.release kernel.mode arch/arm64/boot/Image arch/arm64/boot/dts/rockchip/rk3328-roc-cc.dtb Module.symvers System.map)
+    if [[ "$mode" == combined ]]; then files+=(drivers/video/rockchip/mpp/rk_vcodec.ko); fi
+    sha256sum "${files[@]}" > SHA256SUMS
     find module-stage -type f -print0 | sort -z | xargs -0 -r sha256sum > modules.SHA256SUMS
     test -s modules.SHA256SUMS
     sha256sum modules.SHA256SUMS >> SHA256SUMS
