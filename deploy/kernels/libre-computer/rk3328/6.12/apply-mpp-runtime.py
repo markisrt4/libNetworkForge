@@ -210,6 +210,25 @@ REPLACEMENTS = {
 }
 
 
+# Additional probe-unwind and lifecycle guards.
+REPLACEMENTS["mpp_iommu.c"].extend([
+    [
+        "\tif (!info)\n\t\treturn 0;\n\n\t/* if iommu shared, ensure current device's domain, then remove correctly */",
+        "\tif (IS_ERR_OR_NULL(info))\n\t\treturn 0;\n\n\t/* if iommu shared, ensure current device's domain, then remove correctly */"
+    ],
+    [
+        "\tif (!np || !of_device_is_available(np)) {\n\t\tmpp_err",
+        "\tif (!np || !of_device_is_available(np)) {\n\t\tof_node_put(np);\n\t\tmpp_err"
+    ]
+])
+REPLACEMENTS["mpp_service.c"].extend([
+    [
+        "\t\t.name = \"mpp_service\",",
+        "\t\t.name = \"mpp_service\",\n\t\t.suppress_bind_attrs = true,"
+    ]
+])
+
+
 def main() -> None:
     """Check all source anchors before writing any corrected files."""
     root = Path(sys.argv[1]) / "drivers/video/rockchip/mpp"
