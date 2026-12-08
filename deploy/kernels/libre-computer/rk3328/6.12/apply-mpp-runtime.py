@@ -310,6 +310,40 @@ REPLACEMENTS["mpp_common.c"].extend([
 ])
 
 
+REPLACEMENTS["mpp_common.c"].extend([
+    [
+        "\t\tdev_err(dev, \"failed to attach iommu\\n\");\n\t\tmpp->iommu_info = NULL;",
+        "\t\tdev_err(dev, \"failed to attach iommu\\n\");\n\t\tret = PTR_ERR(mpp->iommu_info);\n\t\tmpp->iommu_info = NULL;\n\t\tgoto failed;"
+    ],
+    [
+        "\t\tif (mpp->hw_ops->clk_on)\n\t\t\tmpp->hw_ops->clk_on(mpp);\n\n\t\thw_info->hw_id",
+        "\t\tif (mpp->hw_ops->clk_on) {\n\t\t\tret = mpp->hw_ops->clk_on(mpp);\n\t\t\tif (ret) {\n\t\t\t\tpm_runtime_put_sync(dev);\n\t\t\t\tif (mpp->hw_ops->exit)\n\t\t\t\t\tmpp->hw_ops->exit(mpp);\n\t\t\t\tgoto failed;\n\t\t\t}\n\t\t}\n\n\t\thw_info->hw_id"
+    ],
+    [
+        "static struct mpp_session *mpp_session_init(void)",
+        "static __maybe_unused struct mpp_session *mpp_session_init(void)"
+    ],
+    [
+        "static void mpp_session_deinit_default(",
+        "static __maybe_unused void mpp_session_deinit_default("
+    ],
+    [
+        "static int mpp_process_task_default(",
+        "static __maybe_unused int mpp_process_task_default("
+    ],
+    [
+        "static int mpp_wait_result_default(",
+        "static __maybe_unused int mpp_wait_result_default("
+    ]
+])
+REPLACEMENTS["mpp_vepu2.c"].extend([
+    [
+        "\t\tdev_err(dev, \"register interrupter runtime failed\\n\");\n\t\treturn -EINVAL;\n\t}\n\n\tmpp->fault_handler = vepu2_iommu_fault_handle;",
+        "\t\tdev_err(dev, \"register interrupter runtime failed\\n\");\n\t\tmpp_dev_remove(mpp);\n\t\treturn ret;\n\t}\n\n\tmpp->fault_handler = vepu2_iommu_fault_handle;"
+    ]
+])
+
+
 def main() -> None:
     """Check all source anchors before writing any corrected files."""
     root = Path(sys.argv[1]) / "drivers/video/rockchip/mpp"
