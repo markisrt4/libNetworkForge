@@ -21,6 +21,34 @@ REPLACEMENTS = {
         [
             "failed:\n\tmpp_detach_workqueue(mpp);\n\tdevice_init_wakeup(dev, false);",
             "failed:\n\tmpp_iommu_remove(mpp->iommu_info);\n\tmpp->iommu_info = NULL;\n\tmpp_detach_workqueue(mpp);\n\tdevice_init_wakeup(dev, false);"
+        ],
+        [
+            "\t\tif (mpp_task_run(task_mpp, task))\n\t\t\tmpp_taskqueue_pop_running(queue, task);\n\t\telse\n\t\t\tgoto again;",
+            "\t\tif (mpp_task_run(task_mpp, task)) {\n\t\t\tset_bit(TASK_STATE_ABORT, &task->state);\n\t\t\tset_bit(TASK_STATE_DONE, &task->state);\n\t\t\twake_up(&task->wait);\n\t\t\tmpp_taskqueue_pop_running(queue, task);\n\t\t} else\n\t\t\tgoto again;"
+        ],
+        [
+            "\tif (ret == -ERESTARTSYS)\n\t\tmpp_err(\"wait task break by signal\\n\");\n\n\tif (mpp->dev_ops->result)",
+            "\tif (ret)\n\t\treturn ret;\n\tif (test_bit(TASK_STATE_ABORT, &task->state)) {\n\t\tmpp_session_pop_pending(session, task);\n\t\treturn -EIO;\n\t}\n\n\tif (mpp->dev_ops->result)"
+        ],
+        [
+            "int mpp_dev_reset(struct mpp_dev *mpp)\n{\n\tdev_info",
+            "int mpp_dev_reset(struct mpp_dev *mpp)\n{\n\tint ret = 0;\n\n\tdev_info"
+        ],
+        [
+            "\tif (mpp->hw_ops->reset)\n\t\tmpp->hw_ops->reset(mpp);",
+            "\tif (mpp->hw_ops->reset)\n\t\tret = mpp->hw_ops->reset(mpp);"
+        ],
+        [
+            "\tmpp_iommu_refresh(mpp->iommu_info, mpp->dev);\n\n\tmpp_reset_up_write",
+            "\tif (!ret)\n\t\tret = mpp_iommu_refresh(mpp->iommu_info, mpp->dev);\n\tif (ret)\n\t\tatomic_inc(&mpp->reset_request);\n\n\tmpp_reset_up_write"
+        ],
+        [
+            "\tdev_info(mpp->dev, \"reset done\\n\");\n\n\treturn 0;",
+            "\tif (ret)\n\t\tdev_err(mpp->dev, \"reset failed: %d\\n\", ret);\n\telse\n\t\tdev_info(mpp->dev, \"reset done\\n\");\n\n\treturn ret;"
+        ],
+        [
+            "\tif (atomic_read(&mpp->reset_request) > 0)\n\t\tmpp_dev_reset(mpp);\n\tmpp_power_off(mpp);",
+            "\tif (atomic_read(&mpp->reset_request) > 0 && mpp_dev_reset(mpp))\n\t\tset_bit(TASK_STATE_ABORT, &task->state);\n\tmpp_power_off(mpp);"
         ]
     ],
     "mpp_common.h": [
@@ -55,6 +83,16 @@ REPLACEMENTS = {
         [
             "\t\t\tmpp_power_on(mpp);\n\t\t\tmpp_dev_reset(mpp);",
             "\t\t\tif (mpp_power_on(mpp))\n\t\t\t\treturn NULL;\n\t\t\tmpp_dev_reset(mpp);"
+        ]
+    ],
+    "mpp_vepu2.c": [
+        [
+            "\tstruct vepu_ccu *ccu = enc->ccu;\n\n\tmpp_write(mpp, VEPU2_REG_ENC_EN, 0);",
+            "\tstruct vepu_ccu *ccu = enc->ccu;\n\tint ret, err;\n\n\tmpp_write(mpp, VEPU2_REG_ENC_EN, 0);"
+        ],
+        [
+            "\t\tmpp_pmu_idle_request(mpp, true);\n\t\tmpp_safe_reset(enc->rst_a);\n\t\tmpp_safe_reset(enc->rst_h);\n\t\tudelay(5);\n\t\tmpp_safe_unreset(enc->rst_a);\n\t\tmpp_safe_unreset(enc->rst_h);\n\t\tmpp_pmu_idle_request(mpp, false);",
+            "\t\tret = mpp_pmu_idle_request(mpp, true);\n\t\tif (ret)\n\t\t\treturn ret;\n\t\tret = mpp_safe_reset(enc->rst_a);\n\t\tif (!ret)\n\t\t\tret = mpp_safe_reset(enc->rst_h);\n\t\tudelay(5);\n\t\terr = mpp_safe_unreset(enc->rst_a);\n\t\tif (!ret)\n\t\t\tret = err;\n\t\terr = mpp_safe_unreset(enc->rst_h);\n\t\tif (!ret)\n\t\t\tret = err;\n\t\terr = mpp_pmu_idle_request(mpp, false);\n\t\tif (!ret)\n\t\t\tret = err;\n\t\tif (ret)\n\t\t\treturn ret;"
         ]
     ]
 }
