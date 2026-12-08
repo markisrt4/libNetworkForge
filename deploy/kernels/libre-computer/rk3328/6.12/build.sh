@@ -26,8 +26,9 @@ git -C "$work" apply --check "$bundle/vepu2.patch"
 git -C "$work" apply "$bundle/vepu2.patch"
 python3 "$(dirname "$(realpath "$0")")/apply-dma-policy.py" "$work"
 python3 "$(dirname "$(realpath "$0")")/apply-mpp-safety.py" "$work"
+python3 "$(dirname "$(realpath "$0")")/apply-mpp-runtime.py" "$work"
 cp "$bundle/kernel.config" "$output/.config"
-"$work/scripts/config" --file "$output/.config" --disable IOMMU_DEFAULT_DMA_STRICT --disable IOMMU_DEFAULT_DMA_LAZY --enable IOMMU_DEFAULT_PASSTHROUGH --set-str LOCALVERSION "-vepu2-r2"
+"$work/scripts/config" --file "$output/.config" --disable IOMMU_DEFAULT_DMA_STRICT --disable IOMMU_DEFAULT_DMA_LAZY --enable IOMMU_DEFAULT_PASSTHROUGH --set-str LOCALVERSION "-vepu2-r3"
 cp "$output/.config" "$output/config.input"
 jobs=${JOBS:-$(nproc)}
 [[ "$jobs" =~ ^[1-9][0-9]*$ ]]
