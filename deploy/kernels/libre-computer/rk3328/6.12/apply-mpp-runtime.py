@@ -228,6 +228,21 @@ REPLACEMENTS["mpp_service.c"].extend([
     ]
 ])
 
+REPLACEMENTS["mpp_service.c"].extend([
+    [
+        "\tmpp_init_grf(srv->dev->of_node,\n\t\t     &srv->grf_infos[type],\n\t\t     grf_name);",
+        "\tret = mpp_init_grf(srv->dev->of_node,\n\t\t     &srv->grf_infos[type],\n\t\t     grf_name);\n\tif (ret)\n\t\treturn ret;"
+    ],
+    [
+        "\t\tmpp_add_driver(srv, MPP_DRIVER_##X, &rockchip_##x##_driver, \"grf_\"#x);\\",
+        "\t\tif ((ret = mpp_add_driver(srv, MPP_DRIVER_##X, &rockchip_##x##_driver, \"grf_\"#x)))\\\n\t\t\tgoto fail_drivers;\\"
+    ],
+    [
+        "\nfail_register:\n",
+        "\nfail_drivers:\n\tfor (i = 0; i < MPP_DRIVER_BUTT; i++)\n\t\tmpp_remove_driver(srv, i);\n\tmpp_procfs_remove(srv);\n\tmpp_remove_service(srv);\nfail_register:\n"
+    ]
+])
+
 
 def main() -> None:
     """Check all source anchors before writing any corrected files."""
