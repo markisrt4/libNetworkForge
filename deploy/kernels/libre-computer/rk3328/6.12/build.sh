@@ -99,6 +99,9 @@ PY
 (
     cd "$output"
     sha256sum .config kernel.release arch/arm64/boot/Image arch/arm64/boot/dts/rockchip/rk3328-roc-cc.dtb drivers/video/rockchip/mpp/rk_vcodec.ko Module.symvers System.map > SHA256SUMS
+    find module-stage -type f -print0 | sort -z | xargs -0 -r sha256sum > modules.SHA256SUMS
+    test -s modules.SHA256SUMS
+    sha256sum modules.SHA256SUMS >> SHA256SUMS
     printf '%s\n' "$image" > builder.image
     cp "$bundle/SHA256SUMS" input.SHA256SUMS
 )
