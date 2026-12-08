@@ -145,6 +145,26 @@ REPLACEMENTS = {
         [
             "\tif (!static_use && !IS_ENABLED(CONFIG_DMABUF_CACHE))\n\t\t/* Increase the reference for used outside the buffer pool */",
             "\tif (!static_use)\n\t\t/* The pool and the importing task own separate references. */"
+        ],
+        [
+            "\t/* Do not free the embedded buffer pool while a task owns a reference. */\n\tlist_for_each_entry(buffer, &dma->used_list, link) {\n\t\tif (kref_read(&buffer->ref) != 1)\n\t\t\tgoto busy;\n\t}\n\tlist_for_each_entry(buffer, &dma->static_list, link) {\n\t\tif (kref_read(&buffer->ref) != 1)\n\t\t\tgoto busy;\n\t}",
+            "\tif (dma->closing) {\n\t\tmutex_unlock(&dma->list_mutex);\n\t\treturn -ESHUTDOWN;\n\t}\n\tdma->closing = true;"
+        ],
+        [
+            "\tmutex_unlock(&dma->list_mutex);\n\n\tkfree(dma);\n\n\treturn 0;\nbusy:\n\tmutex_unlock(&dma->list_mutex);\n\tdev_err(dma->dev, \"DMA session still has outstanding references\\n\");\n\treturn -EBUSY;",
+            "\tif (dma->buffer_count) {\n\t\tmutex_unlock(&dma->list_mutex);\n\t\treturn 0;\n\t}\n\tmutex_unlock(&dma->list_mutex);\n\tput_device(dma->dev);\n\tkfree(dma);\n\treturn 0;"
+        ],
+        [
+            "int mpp_dma_release(struct mpp_dma_session *dma,\n\t\t    struct mpp_dma_buffer *buffer)\n{\n\tmutex_lock(&dma->list_mutex);\n\tkref_put(&buffer->ref, mpp_dma_release_buffer);\n\tmutex_unlock(&dma->list_mutex);",
+            "int mpp_dma_release(struct mpp_dma_session *dma,\n\t\t    struct mpp_dma_buffer *buffer)\n{\n\tbool destroy;\n\n\tdma = buffer->dma;\n\tmutex_lock(&dma->list_mutex);\n\tkref_put(&buffer->ref, mpp_dma_release_buffer);\n\tdestroy = dma->closing && !dma->buffer_count;\n\tmutex_unlock(&dma->list_mutex);\n\tif (destroy) {\n\t\tput_device(dma->dev);\n\t\tkfree(dma);\n\t}"
+        ],
+        [
+            "\tdma->dev = dev;\n\n\treturn dma;",
+            "\tdma->dev = get_device(dev);\n\n\treturn dma;"
+        ],
+        [
+            "\tmutex_lock(&dma->list_mutex);\n\tbuffer = mpp_dma_find_buffer_locked(dma, fd);\n\tif (!IS_ERR_OR_NULL(buffer) && kref_get_unless_zero(&buffer->ref)) {",
+            "\tmutex_lock(&dma->list_mutex);\n\tif (dma->closing) {\n\t\tmutex_unlock(&dma->list_mutex);\n\t\treturn ERR_PTR(-ESHUTDOWN);\n\t}\n\tbuffer = mpp_dma_find_buffer_locked(dma, fd);\n\tif (!IS_ERR_OR_NULL(buffer) && kref_get_unless_zero(&buffer->ref)) {"
         ]
     ],
     "mpp_rkvdec.c": [
@@ -179,6 +199,12 @@ REPLACEMENTS = {
         [
             "\t\t\tkthread_flush_worker(&queue->worker);\n\t\t\tkthread_stop(queue->kworker_task);",
             "\t\t\t/* Keep the worker alive while IRQ/timeout completion drains tasks. */\n\t\t\tfor (;;) {\n\t\t\t\tbool pending, running;\n\t\t\t\tunsigned long flags;\n\n\t\t\t\tkthread_flush_worker(&queue->worker);\n\t\t\t\tmutex_lock(&queue->pending_lock);\n\t\t\t\tpending = !list_empty(&queue->pending_list);\n\t\t\t\tspin_lock_irqsave(&queue->running_lock, flags);\n\t\t\t\trunning = !list_empty(&queue->running_list);\n\t\t\t\tspin_unlock_irqrestore(&queue->running_lock, flags);\n\t\t\t\tmutex_unlock(&queue->pending_lock);\n\t\t\t\tif (!pending && !running)\n\t\t\t\t\tbreak;\n\t\t\t\tmsleep(20);\n\t\t\t}\n\t\t\tkthread_stop(queue->kworker_task);"
+        ]
+    ],
+    "mpp_iommu.h": [
+        [
+            "\tint buffer_count;\n\n\tstruct device *dev;",
+            "\tint buffer_count;\n\tbool closing;\n\n\tstruct device *dev;"
         ]
     ]
 }
