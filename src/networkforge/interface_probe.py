@@ -19,7 +19,7 @@ from .network_interface import (
 
 
 class InterfaceProbeError(RuntimeError):
-    """Raised when interface discovery cannot be completed."""
+    """! @brief Raised when interface discovery cannot be completed."""
 
 
 class InterfaceProbe:
