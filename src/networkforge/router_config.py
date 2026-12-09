@@ -10,7 +10,7 @@ from typing import Any
 
 
 class RouterConfigError(ValueError):
-    """Raised when router configuration is invalid."""
+    """! @brief Raised when router configuration is invalid."""
 
 
 @dataclass(frozen=True, slots=True)
