@@ -4,6 +4,7 @@ language = "python"
 profile = "library"
 
 [documentation]
+doxygen_docstrings = true
 interface_contracts = true
 markdown_links = true
 mermaid_legends = true
