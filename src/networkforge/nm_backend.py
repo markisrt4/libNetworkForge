@@ -6,7 +6,7 @@ from pathlib import Path
 
 
 class LifecycleError(RuntimeError):
-    """NetworkManager could not safely complete an operation."""
+    """! @brief NetworkManager could not safely complete an operation."""
 
 
 def run_nmcli(arguments: list[str]) -> str:
