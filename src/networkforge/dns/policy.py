@@ -17,6 +17,12 @@ def plan_local_dns(families: frozenset[int], table: int, priority: int) -> DnsPo
 
     Reserve four consecutive priorities independently of the LAN rules.
     The caller must establish the dedicated routes before activating lookups.
+
+    @param families Set of IP versions to configure, using 4 and 6.
+    @param table Dedicated kernel routing table identifier.
+    @param priority First priority in the reserved policy-rule range.
+    @return Commands for preparing, enabling, and disabling the DNS lookup rules.
+    @exception ValueError If the address families, table, or priority are invalid.
     """
     if not families or not families <= {4, 6}:
         raise ValueError("Invalid DNS address families")

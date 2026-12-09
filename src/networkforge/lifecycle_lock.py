@@ -1,4 +1,4 @@
-"""Process-level serialization for managed profile operations."""
+"""! @brief Process-level serialization for managed profile operations."""
 
 import fcntl
 import os
@@ -12,7 +12,11 @@ from .provisioning_error import ProvisioningError
 
 @contextmanager
 def lifecycle_lock(directory: Path) -> Iterator[None]:
-    """Acquire a private nonblocking lock; retain the inode after release."""
+    """! @brief Acquire a private nonblocking lock; retain the inode after release.
+
+    @param directory Trusted directory storing managed profiles.
+    @return Context manager that releases the lock on exit.
+    """
     path = directory / ".networkforge-lifecycle.lock"
     fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
     try:

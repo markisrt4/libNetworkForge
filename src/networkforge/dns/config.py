@@ -8,7 +8,11 @@ class DnsConfigError(ValueError):
 
 
 def validate_dns_servers(servers: tuple[IPv4Address | IPv6Address, ...]) -> None:
-    """! @brief Require explicit usable unicast DNS server addresses."""
+    """! @brief Require explicit usable unicast DNS server addresses.
+
+    @param servers Explicit ordered IPv4 or IPv6 DNS server addresses.
+    @exception DnsConfigError If no servers are configured or an address is unusable.
+    """
     if not servers:
         raise DnsConfigError("At least one DNS server is required")
     for server in servers:

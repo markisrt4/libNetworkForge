@@ -1,4 +1,4 @@
-"""Linux router configuration and interface management."""
+"""! @brief Linux router configuration and interface management."""
 
 from .interface_probe import InterfaceProbe
 from .network_interface import (

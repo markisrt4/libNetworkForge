@@ -13,7 +13,14 @@ def verify_local_dns(
     priority: int,
     active: bool,
 ) -> None:
-    """! @brief Verify one address family's reserved DNS selectors exactly."""
+    """! @brief Verify one address family's reserved DNS selectors exactly.
+
+    @param rules Observed JSON policy-rule inventory for this address family.
+    @param table Dedicated kernel routing table identifier.
+    @param priority First priority in the reserved policy-rule range.
+    @param active Whether the dedicated lookup rules should be present.
+    @exception RouteExecutionError If the reserved rules differ from the expected policy.
+    """
     if not 1000 <= table <= 2147483647 or not 1000 <= priority <= 32763:
         raise ValueError("Invalid DNS routing identifiers")
     for offset, protocol in enumerate((17, 6)):

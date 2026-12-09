@@ -1,4 +1,4 @@
-"""Display network interfaces and their capabilities."""
+"""! @brief Display network interfaces and their capabilities."""
 
 from __future__ import annotations
 
@@ -80,7 +80,10 @@ def _parse_arguments() -> argparse.Namespace:
 
 
 def main() -> int:
-    """Run the interface discovery CLI."""
+    """! @brief Run the interface discovery CLI.
+
+    @return Exit status for the requested command.
+    """
 
     arguments = _parse_arguments()
     probe = InterfaceProbe()

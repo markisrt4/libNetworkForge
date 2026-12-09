@@ -22,7 +22,16 @@ def plan_isolated_routes(
     table: int,
     priority: int,
 ) -> PolicyRouteCommands:
-    """! @brief Plan dedicated default routes with terminal rejection."""
+    """! @brief Plan dedicated default routes with terminal rejection.
+
+    @param ingress Linux interface name for incoming LAN traffic.
+    @param egress Linux interface name for the permitted outbound traffic.
+    @param families Set of IP versions to configure, using 4 and 6.
+    @param table Dedicated kernel routing table identifier.
+    @param priority First priority in the reserved policy-rule range.
+    @return Commands to stage rejection, activate routes, and tear them down.
+    @exception ValueError If the interfaces, address families, table, or priority are invalid.
+    """
     validate_interface(ingress)
     validate_interface(egress)
     if ingress == egress:

@@ -48,7 +48,13 @@ class DhcpFragmentStore:
             return stream.read(4097)
 
     def install(self, content: str, owner: UUID) -> Path:
-        """! @brief Publish a new fragment without replacing existing configuration."""
+        """! @brief Publish a new fragment without replacing existing configuration.
+
+        @param self DhcpFragmentStore instance.
+        @param content Rendered dnsmasq content without the library ownership marker.
+        @param owner UUID identifying the configuration owner.
+        @return Path to the installed or already matching fragment.
+        """
         path = self._path()
         expected = self._expected(content, owner)
         existing = self._read(path)
@@ -64,11 +70,21 @@ class DhcpFragmentStore:
         return path
 
     def verify(self, content: str, owner: UUID) -> None:
-        """! @brief Verify the exact owned fragment without modifying it."""
+        """! @brief Verify the exact owned fragment without modifying it.
+
+        @param self DhcpFragmentStore instance.
+        @param content Rendered dnsmasq content without the library ownership marker.
+        @param owner UUID identifying the configuration owner.
+        """
         if self._read(self._path()) != self._expected(content, owner):
             raise DhcpConfigError("DHCP configuration differs from verified plan")
 
     def remove(self, content: str, owner: UUID) -> None:
-        """! @brief Remove only the exact owned fragment while DHCP is inactive."""
+        """! @brief Remove only the exact owned fragment while DHCP is inactive.
+
+        @param self DhcpFragmentStore instance.
+        @param content Rendered dnsmasq content without the library ownership marker.
+        @param owner UUID identifying the configuration owner.
+        """
         self.verify(content, owner)
         self._path().unlink()

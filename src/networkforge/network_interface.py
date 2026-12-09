@@ -1,4 +1,4 @@
-"""Network interface data models."""
+"""! @brief Network interface data models."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ IpInterface: TypeAlias = IPv4Interface | IPv6Interface
 
 
 class InterfaceKind(Enum):
-    """High-level network interface types."""
+    """! @brief High-level network interface types."""
 
     ETHERNET = "ethernet"
     WIFI = "wifi"
@@ -24,7 +24,7 @@ class InterfaceKind(Enum):
 
 
 class InterfaceBus(Enum):
-    """Physical or virtual interface attachment type."""
+    """! @brief Physical or virtual interface attachment type."""
 
     USB = "usb"
     PCI = "pci"
@@ -34,7 +34,7 @@ class InterfaceBus(Enum):
 
 
 class InterfaceState(Enum):
-    """Observed interface operational state."""
+    """! @brief Observed interface operational state."""
 
     CONNECTED = "connected"
     DISCONNECTED = "disconnected"
@@ -45,7 +45,7 @@ class InterfaceState(Enum):
 
 @dataclass(frozen=True, slots=True)
 class InterfaceCapabilities:
-    """Capabilities reported by the network interface driver."""
+    """! @brief Capabilities reported by the network interface driver."""
 
     managed: bool = False
     access_point: bool = False
@@ -57,7 +57,7 @@ class InterfaceCapabilities:
 
 @dataclass(frozen=True, slots=True)
 class NetworkInterface:
-    """Describes a network interface discovered on the host."""
+    """! @brief Describes a network interface discovered on the host."""
 
     name: str
     kind: InterfaceKind
@@ -82,13 +82,21 @@ class NetworkInterface:
 
     @property
     def is_wireless(self) -> bool:
-        """Return whether this is a Wi-Fi interface."""
+        """! @brief Return whether this is a Wi-Fi interface.
+
+        @param self NetworkInterface instance.
+        @return Whether the interface is classified as wireless.
+        """
 
         return self.kind == InterfaceKind.WIFI
 
     @property
     def is_wan_candidate(self) -> bool:
-        """Return whether the interface is a likely WAN candidate."""
+        """! @brief Return whether the interface is a likely WAN candidate.
+
+        @param self NetworkInterface instance.
+        @return Whether the interface meets the WAN candidate criteria.
+        """
 
         return (
             self.kind in {InterfaceKind.ETHERNET, InterfaceKind.WIFI}
@@ -98,6 +106,10 @@ class NetworkInterface:
 
     @property
     def is_access_point_candidate(self) -> bool:
-        """Return whether the interface can host a Wi-Fi access point."""
+        """! @brief Return whether the interface can host a Wi-Fi access point.
+
+        @param self NetworkInterface instance.
+        @return Whether the interface supports serving as an access point.
+        """
 
         return self.kind == InterfaceKind.WIFI and self.capabilities.access_point

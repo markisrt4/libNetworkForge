@@ -1,4 +1,4 @@
-"""NetworkManager router backend."""
+"""! @brief NetworkManager router backend."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ class NetworkManagerRouterError(RuntimeError):
 
 
 class NetworkManagerRouter(RouterIf):
-    """Controls an existing NetworkManager hotspot connection."""
+    """! @brief Controls an existing NetworkManager hotspot connection."""
 
     def __init__(
         self,
@@ -24,6 +24,13 @@ class NetworkManagerRouter(RouterIf):
         wan_interface: str,
         lan_interface: str,
     ) -> None:
+        """! @brief Bind router control to an existing NetworkManager hotspot profile.
+
+        @param self NetworkManagerRouter instance.
+        @param connection_name Name of the existing NetworkManager hotspot profile.
+        @param wan_interface Linux interface name providing WAN connectivity.
+        @param lan_interface Linux interface name used by the hotspot.
+        """
         if not connection_name.strip():
             raise ValueError("connection_name cannot be empty")
 
@@ -39,24 +46,39 @@ class NetworkManagerRouter(RouterIf):
 
     @property
     def connection_name(self) -> str:
-        """Return the managed NetworkManager connection name."""
+        """! @brief Return the managed NetworkManager connection name.
+
+        @param self NetworkManagerRouter instance.
+        @return Configured NetworkManager connection name.
+        """
 
         return self._connection_name
 
     @property
     def wan_interface(self) -> str:
-        """Return the configured WAN interface name."""
+        """! @brief Return the configured WAN interface name.
+
+        @param self NetworkManagerRouter instance.
+        @return Configured WAN interface name.
+        """
 
         return self._wan_interface
 
     @property
     def lan_interface(self) -> str:
-        """Return the configured LAN interface name."""
+        """! @brief Return the configured LAN interface name.
+
+        @param self NetworkManagerRouter instance.
+        @return Configured LAN interface name.
+        """
 
         return self._lan_interface
 
     def start_router(self) -> None:
-        """Activate the configured NetworkManager connection."""
+        """! @brief Activate the configured NetworkManager connection.
+
+        @param self NetworkManagerRouter instance.
+        """
 
         if self.is_running():
             return
@@ -71,7 +93,10 @@ class NetworkManagerRouter(RouterIf):
         )
 
     def stop_router(self) -> None:
-        """Deactivate the configured NetworkManager connection."""
+        """! @brief Deactivate the configured NetworkManager connection.
+
+        @param self NetworkManagerRouter instance.
+        """
 
         if not self.is_running():
             return
@@ -86,7 +111,10 @@ class NetworkManagerRouter(RouterIf):
         )
 
     def restart_router(self) -> None:
-        """Restart the configured NetworkManager connection."""
+        """! @brief Restart the configured NetworkManager connection.
+
+        @param self NetworkManagerRouter instance.
+        """
 
         if self.is_running():
             self.stop_router()
@@ -94,7 +122,11 @@ class NetworkManagerRouter(RouterIf):
         self.start_router()
 
     def get_status(self) -> RouterStatus:
-        """Return the current NetworkManager router status."""
+        """! @brief Return the current NetworkManager router status.
+
+        @param self NetworkManagerRouter instance.
+        @return Status snapshot for the configured hotspot.
+        """
 
         connection_exists = self._connection_exists()
 

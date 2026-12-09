@@ -10,7 +10,11 @@ class LifecycleError(RuntimeError):
 
 
 def run_nmcli(arguments: list[str]) -> str:
-    """Execute nmcli without logging potentially sensitive output."""
+    """! @brief Execute nmcli without logging potentially sensitive output.
+
+    @param arguments Arguments passed to nmcli after the executable name.
+    @return Standard output from a successful nmcli invocation.
+    """
     result = subprocess.run(
         ["nmcli", "--wait", "20", *arguments],
         capture_output=True,
@@ -27,6 +31,11 @@ class NetworkManagerBackend:
     """! @brief Query NetworkManager independently of profile policy."""
 
     def __init__(self, runner: Callable[[list[str]], str] = run_nmcli) -> None:
+        """! @brief Bind the NetworkManager command runner.
+
+        @param self NetworkManagerBackend instance.
+        @param runner Callable used to execute backend commands.
+        """
         self._run = runner
 
     def _uuids(self, *, active: bool = False) -> set[str]:
@@ -66,7 +75,12 @@ class NetworkManagerBackend:
         return devices
 
     def deactivate(self, identifier: str, *, error: str) -> None:
-        """! @brief Deactivate a previously verified owned UUID and confirm release."""
+        """! @brief Deactivate a previously verified owned UUID and confirm release.
+
+        @param self NetworkManagerBackend instance.
+        @param identifier Canonical UUID of the managed NetworkManager connection.
+        @param error Diagnostic to report when the required active state is absent.
+        """
         if identifier in self._uuids(active=True):
             self._run(["connection", "down", "uuid", identifier])
         if identifier in self._uuids(active=True):
@@ -75,7 +89,14 @@ class NetworkManagerBackend:
     def load_profile(
         self, identifier: str, path: Path, *, existed: bool, remove: Callable[[], bool]
     ) -> None:
-        """! @brief Load a keyfile and roll back a new file only if confirmed unloaded."""
+        """! @brief Load a keyfile and roll back a new file only if confirmed unloaded.
+
+        @param self NetworkManagerBackend instance.
+        @param identifier Canonical UUID of the managed NetworkManager connection.
+        @param path Path to the managed NetworkManager keyfile.
+        @param existed Whether the managed keyfile already existed before loading.
+        @param remove Callback to remove the newly staged keyfile after a failed load.
+        """
         try:
             self._run(["connection", "load", str(path)])
             if identifier not in self._uuids():
@@ -86,7 +107,11 @@ class NetworkManagerBackend:
             raise
 
     def reload_removed_profile(self, identifier: str) -> None:
-        """! @brief Refresh NetworkManager and confirm a removed UUID is absent."""
+        """! @brief Refresh NetworkManager and confirm a removed UUID is absent.
+
+        @param self NetworkManagerBackend instance.
+        @param identifier Canonical UUID of the managed NetworkManager connection.
+        """
         self._run(["connection", "reload"])
         if identifier in self._uuids():
             raise LifecycleError("Connection remains loaded after removal")
@@ -94,7 +119,13 @@ class NetworkManagerBackend:
     def activate_verified(
         self, identifier: str, interface: str | None, verify: Callable[[], None]
     ) -> None:
-        """! @brief Activate an inactive connection and roll back failed verification."""
+        """! @brief Activate an inactive connection and roll back failed verification.
+
+        @param self NetworkManagerBackend instance.
+        @param identifier Canonical UUID of the managed NetworkManager connection.
+        @param interface Linux network interface name.
+        @param verify Callback to verify activation and the expected runtime state.
+        """
         try:
             activate_connection(self._run, identifier, interface=interface)
             verify()
@@ -109,7 +140,12 @@ class NetworkManagerBackend:
 def require_owned_profile(
     filenames: list[str], path: Path, read_owned: Callable[[Path], str | None]
 ) -> None:
-    """! @brief Require a unique loaded filename and an owned keyfile."""
+    """! @brief Require a unique loaded filename and an owned keyfile.
+
+    @param filenames Keyfile paths NetworkManager reports for the connection.
+    @param path Path to the managed NetworkManager keyfile.
+    @param read_owned Callback that verifies the keyfile is managed by this library.
+    """
     if filenames != [str(path)] or read_owned(path) is None:
         raise LifecycleError("Connection is not a managed profile")
 
@@ -117,7 +153,13 @@ def require_owned_profile(
 def require_free_interface(
     active: Mapping[str, set[str]], identifier: str, interface: str, *, error: str
 ) -> None:
-    """! @brief Reject an interface occupied by a different connection."""
+    """! @brief Reject an interface occupied by a different connection.
+
+    @param active Map of active connection UUIDs to their interface names.
+    @param identifier Canonical UUID of the managed NetworkManager connection.
+    @param interface Linux network interface name.
+    @param error Diagnostic to report when the required active state is absent.
+    """
     if any(interface in devices for uuid, devices in active.items() if uuid != identifier):
         raise LifecycleError(error)
 
@@ -125,7 +167,13 @@ def require_free_interface(
 def require_active_interface(
     active: Mapping[str, set[str]], identifier: str, interface: str, *, error: str
 ) -> None:
-    """! @brief Require the connection to be active on exactly one expected interface."""
+    """! @brief Require the connection to be active on exactly one expected interface.
+
+    @param active Map of active connection UUIDs to their interface names.
+    @param identifier Canonical UUID of the managed NetworkManager connection.
+    @param interface Linux network interface name.
+    @param error Diagnostic to report when the required active state is absent.
+    """
     if active.get(identifier) != {interface}:
         raise LifecycleError(error)
 
@@ -133,7 +181,12 @@ def require_active_interface(
 def activate_connection(
     runner: Callable[[list[str]], str], identifier: str, *, interface: str | None = None
 ) -> None:
-    """! @brief Activate a previously verified connection by UUID."""
+    """! @brief Activate a previously verified connection by UUID.
+
+    @param runner Callable used to execute backend commands.
+    @param identifier Canonical UUID of the managed NetworkManager connection.
+    @param interface Linux network interface name.
+    """
     arguments = ["connection", "up", "uuid", identifier]
     if interface is not None:
         arguments.extend(["ifname", interface])

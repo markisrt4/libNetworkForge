@@ -1,4 +1,4 @@
-"""Router TOML configuration loading and validation."""
+"""! @brief Router TOML configuration loading and validation."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ class RouterConfigError(ValueError):
 
 @dataclass(frozen=True, slots=True)
 class RouterIdentityConfig:
-    """General router identity settings."""
+    """! @brief General router identity settings."""
 
     name: str
     profile: str
@@ -23,7 +23,7 @@ class RouterIdentityConfig:
 
 @dataclass(frozen=True, slots=True)
 class WanConfig:
-    """WAN interface settings."""
+    """! @brief WAN interface settings."""
 
     connection_type: str
     interface: str
@@ -31,7 +31,7 @@ class WanConfig:
 
 @dataclass(frozen=True, slots=True)
 class WifiLanConfig:
-    """Wireless LAN access-point settings."""
+    """! @brief Wireless LAN access-point settings."""
 
     enabled: bool
     interface: str
@@ -48,7 +48,7 @@ class WifiLanConfig:
 
 @dataclass(frozen=True, slots=True)
 class EthernetLanConfig:
-    """Optional wired LAN settings."""
+    """! @brief Optional wired LAN settings."""
 
     enabled: bool
     interface: str
@@ -56,7 +56,7 @@ class EthernetLanConfig:
 
 @dataclass(frozen=True, slots=True)
 class DnsConfig:
-    """DNS forwarding configuration."""
+    """! @brief DNS forwarding configuration."""
 
     mode: str
     servers: tuple[str, ...]
@@ -64,7 +64,7 @@ class DnsConfig:
 
 @dataclass(frozen=True, slots=True)
 class VpnConfig:
-    """VPN gateway configuration."""
+    """! @brief VPN gateway configuration."""
 
     enabled: bool
     interface: str
@@ -73,7 +73,7 @@ class VpnConfig:
 
 @dataclass(frozen=True, slots=True)
 class RouterConfig:
-    """Complete router configuration."""
+    """! @brief Complete router configuration."""
 
     router: RouterIdentityConfig
     wan: WanConfig
@@ -84,7 +84,13 @@ class RouterConfig:
 
     @classmethod
     def load(cls, path: str | Path) -> RouterConfig:
-        """Load and validate a router configuration file."""
+        """! @brief Load and validate a router configuration file.
+
+        @param cls RouterConfig class used to construct the result.
+        @param path Path to the router TOML file.
+        @return Validated router configuration read from TOML.
+        @exception RouterConfigError If the file cannot be read or its router settings are invalid.
+        """
 
         config_path = Path(path).expanduser().resolve()
 
@@ -100,7 +106,13 @@ class RouterConfig:
 
     @classmethod
     def from_mapping(cls, data: dict[str, Any]) -> RouterConfig:
-        """Build a validated configuration from a dictionary."""
+        """! @brief Build a validated configuration from a dictionary.
+
+        @param cls RouterConfig class used to construct the result.
+        @param data Parsed TOML fields for the complete router configuration.
+        @return Validated router configuration built from the supplied fields.
+        @exception RouterConfigError If the router settings are invalid.
+        """
 
         router_data = cls._require_table(data, "router")
         wan_data = cls._require_table(data, "wan")
