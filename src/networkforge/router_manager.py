@@ -12,7 +12,7 @@ from .router_status import RouterStatus
 
 
 class RouterManagerError(RuntimeError):
-    """Raised when router orchestration fails."""
+    """! @brief Raised when router orchestration fails."""
 
 
 class RouterManager:
