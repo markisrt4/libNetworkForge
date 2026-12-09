@@ -12,7 +12,7 @@ from .router_status import RouterStatus
 
 
 class NetworkManagerRouterError(RuntimeError):
-    """Raised when a NetworkManager router operation fails."""
+    """! @brief Raised when a NetworkManager router operation fails."""
 
 
 class NetworkManagerRouter(RouterIf):
