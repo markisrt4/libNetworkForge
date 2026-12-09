@@ -416,6 +416,14 @@ REPLACEMENTS["mpp_service.c"].extend([
 ])
 
 
+REPLACEMENTS["mpp_service.c"].extend([
+    [
+        "static int mpp_remove_driver(struct mpp_service *srv, int i)\n{\n\tif (srv && srv->sub_drivers[i]) {\n\t\tmpp_set_grf(&srv->grf_infos[i]);\n\t\tplatform_driver_unregister(srv->sub_drivers[i]);\n\t\tsrv->sub_drivers[i] = NULL;\n\t}\n\n\treturn 0;\n}",
+        "static int mpp_remove_driver(struct mpp_service *srv, int i)\n{\n\tif (srv && srv->sub_drivers[i]) {\n\t\t/* VEPU2 is probe-only: no task routing needs restoration. */\n\t\tif (i != MPP_DRIVER_VEPU2)\n\t\t\tmpp_set_grf(&srv->grf_infos[i]);\n\t\tdev_info(srv->dev, \"teardown: platform driver %d (%s) unregister begin\\n\",\n\t\t\t i, srv->sub_drivers[i]->driver.name);\n\t\tplatform_driver_unregister(srv->sub_drivers[i]);\n\t\tdev_info(srv->dev, \"teardown: platform driver %d unregister complete\\n\", i);\n\t\tsrv->sub_drivers[i] = NULL;\n\t}\n\n\treturn 0;\n}"
+    ]
+])
+
+
 def main() -> None:
     """Check all source anchors before writing any corrected files."""
     root = Path(sys.argv[1]) / "drivers/video/rockchip/mpp"
