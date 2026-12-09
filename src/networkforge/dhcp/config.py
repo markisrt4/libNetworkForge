@@ -10,7 +10,12 @@ class DhcpConfigError(ValueError):
 
 
 def render_dns_option(servers: tuple[IPv4Address, ...]) -> str:
-    """! @brief Render explicit DNS server advertisement for dnsmasq."""
+    """! @brief Render explicit DNS server advertisement for dnsmasq.
+
+    @param servers Ordered IPv4 addresses to advertise to DHCP clients.
+    @return dnsmasq configuration line advertising the supplied servers.
+    @exception DhcpConfigError If the address list is empty or contains an unusable address.
+    """
     if not servers:
         raise DhcpConfigError("At least one IPv4 DNS server is required")
     if any(not isinstance(server, IPv4Address) for server in servers):

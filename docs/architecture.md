@@ -100,3 +100,11 @@ connection on a running NetworkManager host. Run it on a disposable test VM.
 Use `bash deploy/install-dependencies.sh --check` to inspect common userspace
 dependencies on Debian-family hosts. Installation is explicit via `--install`;
 it may affect network management and should be performed from a local console.
+
+## Python documentation
+
+Forge CI checks Doxygen docstrings recursively under `src/networkforge`,
+including the command-line component tests. Document declarations using
+`"""! @brief`, include `@param` for each declared parameter (including
+`self` and `cls`), and use `@return` for annotated value returns. The
+interface-contract gate checks interface documentation independently.

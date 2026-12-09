@@ -2,4 +2,4 @@
 
 
 class ProvisioningError(ValueError):
-    """Invalid or unsupported provisioning configuration."""
+    """! @brief Invalid or unsupported provisioning configuration."""

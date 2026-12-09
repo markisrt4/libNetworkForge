@@ -1,4 +1,4 @@
-"""Linux network interface discovery."""
+"""! @brief Linux network interface discovery."""
 
 from __future__ import annotations
 
@@ -19,16 +19,20 @@ from .network_interface import (
 
 
 class InterfaceProbeError(RuntimeError):
-    """Raised when interface discovery cannot be completed."""
+    """! @brief Raised when interface discovery cannot be completed."""
 
 
 class InterfaceProbe:
-    """Discovers Linux network interfaces and driver capabilities."""
+    """! @brief Discovers Linux network interfaces and driver capabilities."""
 
     SYS_CLASS_NET = Path("/sys/class/net")
 
     def discover(self) -> list[NetworkInterface]:
-        """Return all network interfaces discovered on the host."""
+        """! @brief Return all network interfaces discovered on the host.
+
+        @param self InterfaceProbe instance.
+        @return Discovered interfaces and their available driver capabilities.
+        """
 
         if not self.SYS_CLASS_NET.exists():
             raise InterfaceProbeError(f"Network sysfs path does not exist: {self.SYS_CLASS_NET}")
@@ -82,7 +86,12 @@ class InterfaceProbe:
         return interfaces
 
     def discover_by_name(self, name: str) -> NetworkInterface | None:
-        """Return one interface by name, if present."""
+        """! @brief Return one interface by name, if present.
+
+        @param self InterfaceProbe instance.
+        @param name Exact Linux interface name to look up.
+        @return Matching interface, or None if the name was absent.
+        """
 
         for interface in self.discover():
             if interface.name == name:

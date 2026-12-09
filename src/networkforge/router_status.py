@@ -1,4 +1,4 @@
-"""Router runtime status models."""
+"""! @brief Router runtime status models."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ IpInterface = IPv4Interface | IPv6Interface
 
 @dataclass(frozen=True, slots=True)
 class RouterStatus:
-    """Describes the current runtime state of a router connection."""
+    """! @brief Describes the current runtime state of a router connection."""
 
     running: bool
     connection_name: str
@@ -22,6 +22,10 @@ class RouterStatus:
 
     @property
     def state_text(self) -> str:
-        """Return a user-friendly router state string."""
+        """! @brief Return a user-friendly router state string.
+
+        @param self RouterStatus instance.
+        @return Display label for the observed router state.
+        """
 
         return "running" if self.running else "stopped"

@@ -1,4 +1,4 @@
-"""Build an inactive NetworkManager hotspot keyfile without exposing secrets."""
+"""! @brief Build an inactive NetworkManager hotspot keyfile without exposing secrets."""
 
 from __future__ import annotations
 
@@ -20,7 +20,11 @@ def _value(value: str) -> str:
 
 
 def read_password(path: Path) -> str:
-    """Read a private regular password file without following symlinks."""
+    """! @brief Read a private regular password file without following symlinks.
+
+    @param path Path to the private passphrase file.
+    @return Passphrase read from the private file.
+    """
     with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)) as stream:
         info = os.fstat(stream.fileno())
         if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077:
@@ -33,12 +37,21 @@ def read_password(path: Path) -> str:
 
 
 def profile_uuid(config: RouterConfig) -> str:
-    """Return a stable identifier for the managed connection."""
+    """! @brief Return a stable identifier for the managed connection.
+
+    @param config Validated router configuration.
+    @return Deterministic UUID string for the router profile.
+    """
     return str(uuid.uuid5(uuid.NAMESPACE_URL, "networkforge:" + config.router.name))
 
 
 def render_hotspot(config: RouterConfig, password: str) -> str:
-    """Render an inactive WPA2 shared IPv4 profile."""
+    """! @brief Render an inactive WPA2 shared IPv4 profile.
+
+    @param config Validated router configuration.
+    @param password Wi-Fi passphrase used to render the hotspot keyfile.
+    @return NetworkManager keyfile text for the inactive IPv4 hotspot.
+    """
     wifi = config.lan_wifi
     if not wifi.enabled or wifi.interface == config.wan.interface:
         raise ProvisioningError("A dedicated Wi-Fi LAN interface is required")

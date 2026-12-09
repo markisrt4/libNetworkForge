@@ -1,4 +1,4 @@
-"""Router control interface."""
+"""! @brief Router control interface."""
 
 from __future__ import annotations
 
@@ -8,31 +8,42 @@ from .router_status import RouterStatus
 
 
 class RouterIf(ABC):
-    """Interface implemented by router management backends."""
+    """! @brief Interface implemented by router management backends."""
 
     @abstractmethod
     def start_router(self) -> None:
-        """Start the router connection."""
+        """! @brief Start the router connection.
+
+        @param self RouterIf instance.
+        """
 
     @abstractmethod
     def stop_router(self) -> None:
-        """Stop the router connection."""
+        """! @brief Stop the router connection.
+
+        @param self RouterIf instance.
+        """
 
     @abstractmethod
     def restart_router(self) -> None:
-        """Restart the router connection."""
+        """! @brief Restart the router connection.
+
+        @param self RouterIf instance.
+        """
 
     @abstractmethod
     def get_status(self) -> RouterStatus:
-        """Return the current router status.
+        """! @brief Return the current router status.
 
         @return Current router status.
+        @param self RouterIf instance.
         """
 
     def is_running(self) -> bool:
-        """Return whether the router connection is active.
+        """! @brief Return whether the router connection is active.
 
         @return Whether the router is active.
+        @param self RouterIf instance.
         """
 
         return self.get_status().running

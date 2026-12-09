@@ -1,4 +1,4 @@
-"""Command-line router backend component test."""
+"""! @brief Command-line router backend component test."""
 
 from __future__ import annotations
 
@@ -74,7 +74,10 @@ def _print_status(status: RouterStatus) -> None:
 
 
 def main() -> int:
-    """Run the router control CLI."""
+    """! @brief Run the router control CLI.
+
+    @return Exit status for the requested command.
+    """
 
     parser = _create_parser()
     arguments = parser.parse_args()
