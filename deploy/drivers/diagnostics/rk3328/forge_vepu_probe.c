@@ -62,7 +62,7 @@ MODULE_DEVICE_TABLE(of, forge_ids);
 
 static struct platform_driver forge_driver = {
 	.probe = forge_probe,
-	.remove_new = forge_remove,
+	.remove = forge_remove,
 	.driver = {
 		.name = "forge_vepu_probe",
 		.of_match_table = forge_ids,
