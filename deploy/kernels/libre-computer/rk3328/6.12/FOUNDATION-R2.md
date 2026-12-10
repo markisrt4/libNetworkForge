@@ -30,3 +30,21 @@ Stop on any lockup or unexpected error. MPP encoding remains disabled until
 the independent foundation lifecycle is accepted.
 
 The root cause of the observed pre-remove lockup is not yet confirmed.
+
+## IOMMU core ownership audit
+
+Pinned Linux 6b2d05eda9163695b46215049050e745090ef1c9:
+
+- Rockchip identity attachment drops the old domain list membership before
+  disabling hardware; native runtime suspend ignores disable failures.
+- Generic __iommu_group_set_domain_internal advances group->domain even
+  after failed attachment when IOMMU_SET_DOMAIN_MUST_SUCCEED is set.
+- iommu_detach_group returns void; iommu_domain_free releases the DMA cookie
+  before invoking the driver free callback. Retaining page tables alone is
+  therefore not a complete DMA quarantine strategy.
+
+Do not treat a failed detach as a recoverable success. A complete solution
+must establish DMA quiescence and reconcile the mandatory domain switch
+contract before allowing old mappings or domain resources to be released.
+Do not enable MPP DMA or deploy R2 pending this review. Dynamic-debug suspend
+checkpoints are available for later controlled hardware diagnostics.
