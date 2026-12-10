@@ -106,9 +106,7 @@ def validate(output: Path, require_debs: bool) -> None:
         raise ValueError("Unexpected module release")
     if not any(name.endswith((".ko", ".ko.xz", ".ko.zst", ".ko.gz")) for name in modules):
         raise ValueError("No staged kernel modules")
-    if mode == "foundation" and any(
-        Path(name).name.startswith("rk_vcodec.ko") for name in modules
-    ):
+    if mode == "foundation" and any(Path(name).name.startswith("rk_vcodec.ko") for name in modules):
         raise ValueError("Foundation module inventory contains MPP")
     if release.endswith("-forge-foundation-r2"):
         if mode != "foundation":
