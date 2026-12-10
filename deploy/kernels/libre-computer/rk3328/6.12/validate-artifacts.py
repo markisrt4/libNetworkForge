@@ -50,6 +50,19 @@ def verify_manifest(directory: Path, manifest: Path) -> set[str]:
     return seen
 
 
+def verify_r2_isolation(dtb: Path) -> None:
+    """Require explicit disabled status for all experimental encoder nodes."""
+    for node in ("/mpp-srv", "/vepu@ff340000", "/iommu@ff340800"):
+        result = subprocess.run(
+            ["fdtget", str(dtb), node, "status"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        if result.stdout.strip() != "disabled":
+            raise ValueError(f"R2 encoder node is not disabled: {node}")
+
+
 def validate(output: Path, require_debs: bool) -> None:
     """Verify raw boot artifacts and optionally Bookworm arm64 Debian packages."""
     release_file = output / "kernel.release"
@@ -93,6 +106,14 @@ def validate(output: Path, require_debs: bool) -> None:
         raise ValueError("Unexpected module release")
     if not any(name.endswith((".ko", ".ko.xz", ".ko.zst", ".ko.gz")) for name in modules):
         raise ValueError("No staged kernel modules")
+    if mode == "foundation" and any(
+        Path(name).name.startswith("rk_vcodec.ko") for name in modules
+    ):
+        raise ValueError("Foundation module inventory contains MPP")
+    if release.endswith("-forge-foundation-r2"):
+        if mode != "foundation":
+            raise ValueError("R2 must use foundation mode")
+        verify_r2_isolation(output / required[1])
     if not require_debs:
         return
     packages = output / "packages"
