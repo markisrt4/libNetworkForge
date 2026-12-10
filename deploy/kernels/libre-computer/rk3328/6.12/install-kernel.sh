@@ -117,6 +117,8 @@ stage = Path(directory)
 expected = {"Image", "rk3328-roc-cc.dtb", "config", "System.map", "kernel.release", "modules.SHA256SUMS"}
 if module.verify_manifest(stage, stage / "stage.SHA256SUMS") != expected:
     raise SystemExit("Invalid stage manifest")
+if release.endswith("-forge-foundation-r2"):
+    module.verify_r2_isolation(stage / "rk3328-roc-cc.dtb")
 files = module.verify_manifest(stage, stage / "modules.SHA256SUMS")
 tree = stage / "module-stage"
 actual = {p.relative_to(stage).as_posix() for p in tree.rglob("*") if p.is_file() or p.is_symlink()}
