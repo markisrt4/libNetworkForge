@@ -41,12 +41,19 @@ def test_named_default(
         "named_entry() {" + helpers
         + 'original_default=$(protected_entry "$1")\n'
         + "preserves_default() {" + comparison
-        + 'preserves_default "$2"\n'
+        + '\npreserves_default "$2"\n'
     )
+    syntax = subprocess.run(
+        ["bash", "-n", "-c", script],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert syntax.returncode == 0, syntax.stderr
     result = subprocess.run(
         ["bash", "-c", script, "test", str(original), str(proposed)],
         check=False,
         capture_output=True,
         text=True,
     )
-    assert (result.returncode == 0) is expected, result.stderr
+    assert result.returncode == (0 if expected else 1), result.stderr
