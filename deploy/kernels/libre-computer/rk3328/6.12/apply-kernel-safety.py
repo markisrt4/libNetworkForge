@@ -234,6 +234,44 @@ def patch_pmu(root: Path) -> None:
     source = replace_once(source, "\tif (!rockchip_pmu_domain_is_on(pd)) {\n\t\tret = -EHOSTDOWN;\n\t\tgoto out_unlock;\n\t}", "\t{\n\t\tbool is_on;\n\t\tret = rockchip_pmu_domain_is_on(pd, &is_on);\n\t\tif (ret)\n\t\t\tgoto out_unlock;\n\t\tif (!is_on) {\n\t\t\tret = -EHOSTDOWN;\n\t\t\tgoto out_unlock;\n\t\t}\n\t}")
     source = replace_once(source, "\tregmap_write(pmu->regmap, pmu->info->mem_pwr_offset + pd->info->pwr_offset,\n\t\t     (pd->info->pwr_mask | pd->info->pwr_w_mask));\n", "\tret = regmap_write(pmu->regmap, pmu->info->mem_pwr_offset + pd->info->pwr_offset,\n\t\t     (pd->info->pwr_mask | pd->info->pwr_w_mask));\n\tif (ret)\n\t\treturn ret;\n")
     source = replace_once(source, "\tregmap_write(pmu->regmap, pmu->info->mem_pwr_offset + pd->info->pwr_offset,\n\t\t     pd->info->pwr_w_mask);\n", "\tret = regmap_write(pmu->regmap, pmu->info->mem_pwr_offset + pd->info->pwr_offset,\n\t\t     pd->info->pwr_w_mask);\n\tif (ret)\n\t\treturn ret;\n")
+    source = replace_once(
+        source,
+        "struct rockchip_pm_domain {\n\tstruct generic_pm_domain genpd;",
+        "struct rockchip_pm_domain {\n\tstruct generic_pm_domain genpd;\n"
+        "\tint transition_error; /* Protected by pmu->mutex. */",
+    )
+    source = replace_once(
+        source,
+        "\tmutex_lock(&pmu->mutex);\n"
+        "\tret = rockchip_pmu_domain_is_on(pd, &is_on);",
+        "\tmutex_lock(&pmu->mutex);\n"
+        "\tif (pd->transition_error) {\n"
+        "\t\tret = pd->transition_error;\n"
+        "\t\tmutex_unlock(&pmu->mutex);\n"
+        "\t\treturn ret;\n\t}\n"
+        "\tret = rockchip_pmu_domain_is_on(pd, &is_on);",
+    )
+    source = replace_once(
+        source,
+        "\tmutex_unlock(&pmu->mutex);\n\treturn ret;\n}\n\n"
+        "static int rockchip_pd_power_on",
+        "\tif (ret) {\n"
+        "\t\tpd->transition_error = ret;\n"
+        '\t\tdev_err(pmu->dev, "forge-r2: domain %s transition to %d failed: %d; quarantined\\n",\n'
+        "\t\t\tpd->genpd.name, power_on, ret);\n"
+        "\t}\n"
+        "\tmutex_unlock(&pmu->mutex);\n\treturn ret;\n}\n\n"
+        "static int rockchip_pd_power_on",
+    )
+    source = replace_once(
+        source,
+        "\tmutex_lock(&pmu->mutex);\n\n\t{\n\t\tbool is_on;",
+        "\tmutex_lock(&pmu->mutex);\n"
+        "\tif (pd->transition_error) {\n"
+        "\t\tret = pd->transition_error;\n"
+        "\t\tgoto out_unlock;\n\t}\n\n"
+        "\t{\n\t\tbool is_on;",
+    )
     path.write_text(source)
 
 
