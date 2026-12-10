@@ -97,6 +97,29 @@ def patch_pmu(root: Path) -> None:
         "\t\t\t\tgoto out_clocks;\n\t\t\t}\n\n"
         "\t\t\trockchip_pmu_restore_qos(pd);",
     )
+    source = replace_once(
+        source,
+        "\t\trockchip_pmu_ungate_clk(pd, true);",
+        "\t\tret = rockchip_pmu_ungate_clk(pd, true);\n"
+        "\t\tif (ret)\n\t\t\tgoto out_disable_bulk;",
+    )
+    source = replace_once(
+        source,
+        "\tregmap_write(pmu->regmap, pmu->info->clk_ungate_offset, val);\n\n"
+        "\treturn 0;",
+        "\treturn regmap_write(pmu->regmap, pmu->info->clk_ungate_offset, val);",
+    )
+    source = replace_once(
+        source,
+        "out_clocks:\n\t\trockchip_pmu_ungate_clk(pd, false);\n"
+        "\t\tclk_bulk_disable(pd->num_clks, pd->clks);",
+        "out_clocks:\n"
+        "\t\t{\n"
+        "\t\t\tint gate_ret = rockchip_pmu_ungate_clk(pd, false);\n"
+        "\t\t\tif (!ret)\n\t\t\t\tret = gate_ret;\n"
+        "\t\t}\n"
+        "out_disable_bulk:\n\t\tclk_bulk_disable(pd->num_clks, pd->clks);",
+    )
     path.write_text(source)
 
 
