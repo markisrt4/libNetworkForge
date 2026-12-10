@@ -72,7 +72,8 @@ PY
 for path in "$dest" "$modules" "$entry" "$config" "$systemmap"; do
     [[ ! -e "$path" && ! -L "$path" ]] || { echo "Already exists: $path" >&2; exit 1; }
 done
-# Only support the known GRUB configuration: first entry remains default.
+# Preserve a fixed GRUB default. Do not accept state-dependent saved or
+# one-shot boot selection, and do not change the configured default.
 effective_default=$(
     . /etc/default/grub
     for cfg in /etc/default/grub.d/*.cfg; do
@@ -80,10 +81,22 @@ effective_default=$(
     done
     printf '%s' "${GRUB_DEFAULT:-0}"
 )
-[[ "$effective_default" == 0 ]]
+[[ "$effective_default" == 0 || "$effective_default" == networkforge-* ]] || {
+    echo "Unsupported GRUB default: $effective_default" >&2
+    exit 1
+}
 environment=$(grub-editenv list)
-[[ -z "$environment" ]]
+[[ -z "$environment" ]] || {
+    echo "Nonempty GRUB environment; refusing installation" >&2
+    exit 1
+}
 grub-script-check /boot/grub/grub.cfg
+if [[ "$effective_default" == networkforge-* ]]; then
+    grep -Fq -- "--id '$effective_default'" /boot/grub/grub.cfg || {
+        echo "Configured GRUB default entry is missing: $effective_default" >&2
+        exit 1
+    }
+fi
 root_uuid=$(findmnt -n -o UUID /)
 efi_uuid=$(findmnt -n -o UUID /boot/efi)
 [[ "$root_uuid" =~ ^[a-fA-F0-9-]+$ && "$efi_uuid" =~ ^[a-fA-F0-9-]+$ ]]
@@ -150,7 +163,8 @@ created_entry=1
 install -m 0755 "$work/entry" "$entry"
 grub-mkconfig -o "$work/grub.cfg"
 grub-script-check "$work/grub.cfg"
-# Ensure the first menu entry remains identical.
+# Ensure the first menu entry remains identical. With a named default,
+# the configured target must still exist after regeneration.
 first_entry() {
     awk '/^menuentry / && !seen {active=1; seen=1}
          active {print}
@@ -159,10 +173,16 @@ first_entry() {
 test -n "$(first_entry /boot/grub/grub.cfg)"
 test "$(first_entry /boot/grub/grub.cfg)" = "$(first_entry "$work/grub.cfg")"
 grep -F "networkforge-$release" "$work/grub.cfg"
+if [[ "$effective_default" == networkforge-* ]]; then
+    grep -Fq -- "--id '$effective_default'" "$work/grub.cfg"
+fi
 update-grub
 grub-script-check /boot/grub/grub.cfg
 diff -u <(first_entry "$work/original-grub.cfg") <(first_entry /boot/grub/grub.cfg)
 grep -F "networkforge-$release" /boot/grub/grub.cfg
+if [[ "$effective_default" == networkforge-* ]]; then
+    grep -Fq -- "--id '$effective_default'" /boot/grub/grub.cfg
+fi
 sync
 committed=1
 echo "Installed $release as a separate manual boot option. No reboot performed."
