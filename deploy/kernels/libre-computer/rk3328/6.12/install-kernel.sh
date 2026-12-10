@@ -23,7 +23,64 @@ entry="/etc/grub.d/42_networkforge_$release"
 marker="$dest/networkforge-owned"
 config="/boot/config-$release"
 systemmap="/boot/System.map-$release"
+# Preserve a fixed GRUB default. Do not accept state-dependent saved or
+# one-shot boot selection, and do not change the configured default.
+effective_default=$(
+    . /etc/default/grub
+    for cfg in /etc/default/grub.d/*.cfg; do
+        if [[ -f "$cfg" ]]; then . "$cfg"; fi
+    done
+    printf '%s' "${GRUB_DEFAULT:-0}"
+)
+[[ "$effective_default" == 0 || "$effective_default" == networkforge-* ]] || {
+    echo "Unsupported GRUB default: $effective_default" >&2
+    exit 1
+}
+environment=$(grub-editenv list)
+[[ -z "$environment" ]] || {
+    echo "Nonempty GRUB environment; refusing kernel operation" >&2
+    exit 1
+}
+grub-script-check /boot/grub/grub.cfg
+if [[ "$effective_default" == networkforge-* ]]; then
+    grep -Fq -- "--id '$effective_default'" /boot/grub/grub.cfg || {
+        echo "Configured GRUB default entry is missing: $effective_default" >&2
+        exit 1
+    }
+fi
+# Only accept a unique, complete top-level named entry.
+named_entry() {
+    awk -v id="$effective_default" '
+        /^menuentry / && index($0, "--id \047" id "\047") {
+            count++; active=1
+        }
+        active {print}
+        active && /^}/ {active=0; closed++}
+        END {if (count != 1 || closed != 1 || active) exit 1}
+    ' "$1"
+}
+first_entry() {
+    awk '/^menuentry / && !seen {active=1; seen=1}
+         active {print}
+         active && /^}/ {active=0; closed=1}
+         END {if (!closed) exit 1}' "$1"
+}
+protected_entry() {
+    if [[ "$effective_default" == 0 ]]; then
+        first_entry "$1"
+    else
+        named_entry "$1"
+    fi
+}
+original_default=$(protected_entry /boot/grub/grub.cfg)
+test -n "$original_default"
+preserves_default() {
+    local candidate
+    candidate=$(protected_entry "$1") || return 1
+    [[ "$candidate" == "$original_default" ]]
+}
 if [[ "$action" == remove ]]; then
+    [[ "$effective_default" != "networkforge-$release" ]] || { echo "Refusing removal of configured default" >&2; exit 1; }
     test -f "$marker"
     test "$(cat "$marker")" = "$release"
     # New installations record ownership of the additional boot metadata.
@@ -34,7 +91,7 @@ if [[ "$action" == remove ]]; then
     cp -a "$entry" "$backup/entry"
     cp -a /boot/grub/grub.cfg "$backup/grub.cfg"
     rm -- "$entry"
-    if ! update-grub || ! grub-script-check /boot/grub/grub.cfg; then
+    if ! update-grub || ! grub-script-check /boot/grub/grub.cfg || ! preserves_default /boot/grub/grub.cfg; then
         cp -a "$backup/entry" "$entry"
         cp -a "$backup/grub.cfg" /boot/grub/grub.cfg
         rm -rf -- "$backup"
@@ -72,31 +129,6 @@ PY
 for path in "$dest" "$modules" "$entry" "$config" "$systemmap"; do
     [[ ! -e "$path" && ! -L "$path" ]] || { echo "Already exists: $path" >&2; exit 1; }
 done
-# Preserve a fixed GRUB default. Do not accept state-dependent saved or
-# one-shot boot selection, and do not change the configured default.
-effective_default=$(
-    . /etc/default/grub
-    for cfg in /etc/default/grub.d/*.cfg; do
-        if [[ -f "$cfg" ]]; then . "$cfg"; fi
-    done
-    printf '%s' "${GRUB_DEFAULT:-0}"
-)
-[[ "$effective_default" == 0 || "$effective_default" == networkforge-* ]] || {
-    echo "Unsupported GRUB default: $effective_default" >&2
-    exit 1
-}
-environment=$(grub-editenv list)
-[[ -z "$environment" ]] || {
-    echo "Nonempty GRUB environment; refusing installation" >&2
-    exit 1
-}
-grub-script-check /boot/grub/grub.cfg
-if [[ "$effective_default" == networkforge-* ]]; then
-    grep -Fq -- "--id '$effective_default'" /boot/grub/grub.cfg || {
-        echo "Configured GRUB default entry is missing: $effective_default" >&2
-        exit 1
-    }
-fi
 root_uuid=$(findmnt -n -o UUID /)
 efi_uuid=$(findmnt -n -o UUID /boot/efi)
 [[ "$root_uuid" =~ ^[a-fA-F0-9-]+$ && "$efi_uuid" =~ ^[a-fA-F0-9-]+$ ]]
@@ -163,15 +195,10 @@ created_entry=1
 install -m 0755 "$work/entry" "$entry"
 grub-mkconfig -o "$work/grub.cfg"
 grub-script-check "$work/grub.cfg"
-# Ensure the first menu entry remains identical. With a named default,
-# the configured target must still exist after regeneration.
-first_entry() {
-    awk '/^menuentry / && !seen {active=1; seen=1}
-         active {print}
-         active && /^}/ {active=0}' "$1"
-}
+# Preserve both the first menu entry and the configured default.
 test -n "$(first_entry /boot/grub/grub.cfg)"
 test "$(first_entry /boot/grub/grub.cfg)" = "$(first_entry "$work/grub.cfg")"
+preserves_default "$work/grub.cfg"
 grep -F "networkforge-$release" "$work/grub.cfg"
 if [[ "$effective_default" == networkforge-* ]]; then
     grep -Fq -- "--id '$effective_default'" "$work/grub.cfg"
@@ -179,6 +206,7 @@ fi
 update-grub
 grub-script-check /boot/grub/grub.cfg
 diff -u <(first_entry "$work/original-grub.cfg") <(first_entry /boot/grub/grub.cfg)
+preserves_default /boot/grub/grub.cfg
 grep -F "networkforge-$release" /boot/grub/grub.cfg
 if [[ "$effective_default" == networkforge-* ]]; then
     grep -Fq -- "--id '$effective_default'" /boot/grub/grub.cfg
