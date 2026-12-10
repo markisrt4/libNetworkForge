@@ -32,6 +32,23 @@ def main() -> None:
         "\tif (rk_iommu_disable_stall(iommu) && !ret)\n"
         "\t\tret = -ETIMEDOUT;",
     )
+    source = replace_once(
+        source,
+        "static int __maybe_unused rk_iommu_suspend(struct device *dev)\n"
+        "{\n\tstruct rk_iommu *iommu = dev_get_drvdata(dev);",
+        "static int __maybe_unused rk_iommu_suspend(struct device *dev)\n"
+        "{\n\tstruct rk_iommu *iommu = dev_get_drvdata(dev);\n"
+        '\tdev_dbg(dev, "forge-r2: IOMMU suspend entered\\n");',
+    )
+    source = replace_once(
+        source,
+        "\trk_iommu_disable(iommu);\n\treturn 0;\n}\n\n"
+        "static int __maybe_unused rk_iommu_resume",
+        "\trk_iommu_disable(iommu);\n"
+        '\tdev_dbg(dev, "forge-r2: IOMMU suspend returned\\n");\n'
+        "\treturn 0;\n}\n\n"
+        "static int __maybe_unused rk_iommu_resume",
+    )
     path.write_text(source)
 
 
