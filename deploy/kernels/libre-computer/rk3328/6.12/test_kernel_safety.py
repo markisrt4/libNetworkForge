@@ -25,3 +25,13 @@ def test_reject_ambiguous_anchor(source: str) -> None:
     """Reject missing or duplicated source anchors."""
     with pytest.raises(ValueError, match="exactly one"):
         MODULE.replace_once(source, "old", "new")
+
+
+def test_pmu_status_contract() -> None:
+    """Ensure the recipe includes each error-aware status conversion."""
+    source = SCRIPT.read_text()
+    for helper in ("idle", "on", "mem_on", "chain_on"):
+        assert f"rockchip_pmu_domain_is_{helper}(struct rockchip_pm_domain *pd, bool *state)" in source
+    assert "rockchip_pmu_read_ack(struct rockchip_pmu *pmu, unsigned int *val)" in source
+    assert "read_poll_timeout_atomic" in source
+    assert "error = pm_genpd_init" in source
