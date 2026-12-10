@@ -35,5 +35,60 @@ def main() -> None:
     path.write_text(source)
 
 
+def patch_pmu(root: Path) -> None:
+    """Propagate idle request writes and prevent unsafe power-down."""
+    path = root / "drivers/pmdomain/rockchip/pm-domains.c"
+    source = path.read_text()
+    source = replace_once(
+        source,
+        "else if (pd_info->req_w_mask)\n\t\tregmap_write(",
+        "else if (pd_info->req_w_mask)\n\t\tret = regmap_write(",
+    )
+    source = replace_once(
+        source,
+        "else\n\t\tregmap_update_bits(pmu->regmap, pmu->info->req_offset",
+        "else\n\t\tret = regmap_update_bits(pmu->regmap, pmu->info->req_offset",
+    )
+    source = replace_once(
+        source,
+        "\twmb();\n\n\t/* Wait util idle_ack = 1 */",
+        "\tif (ret)\n\t\treturn ret;\n\n"
+        "\twmb();\n\n\t/* Wait util idle_ack = 1 */",
+    )
+    source = replace_once(
+        source,
+        "\t\t\trockchip_pmu_set_idle_request(pd, true);",
+        "\t\t\tret = rockchip_pmu_set_idle_request(pd, true);\n"
+        "\t\t\tif (ret) {\n"
+        "\t\t\t\tint recovery = rockchip_pmu_set_idle_request(pd, false);\n"
+        "\n\t\t\t\tif (recovery)\n"
+        '\t\t\t\t\tdev_err(pmu->dev, "idle recovery failed: %d\\n", recovery);\n'
+        "\t\t\t\tgoto out_clocks;\n\t\t\t}",
+    )
+    source = replace_once(
+        source,
+        "\t\trockchip_pmu_ungate_clk(pd, false);\n"
+        "\t\tclk_bulk_disable(pd->num_clks, pd->clks);",
+        "out_clocks:\n\t\trockchip_pmu_ungate_clk(pd, false);\n"
+        "\t\tclk_bulk_disable(pd->num_clks, pd->clks);",
+    )
+    source = replace_once(
+        source,
+        "\tint ret;\n\n\tmutex_lock(&pmu->mutex);\n\n"
+        "\tif (rockchip_pmu_domain_is_on(pd) != power_on)",
+        "\tint ret = 0;\n\n\tmutex_lock(&pmu->mutex);\n\n"
+        "\tif (rockchip_pmu_domain_is_on(pd) != power_on)",
+    )
+    source = replace_once(
+        source,
+        "\tmutex_unlock(&pmu->mutex);\n\treturn 0;\n}\n\n"
+        "static int rockchip_pd_power_on",
+        "\tmutex_unlock(&pmu->mutex);\n\treturn ret;\n}\n\n"
+        "static int rockchip_pd_power_on",
+    )
+    path.write_text(source)
+
+
 if __name__ == "__main__":
     main()
+    patch_pmu(Path(sys.argv[1]))
