@@ -6,6 +6,10 @@ on:
         type: choice
         options: [combined, foundation]
         default: combined
+      revision:
+        type: choice
+        options: [r1, r2]
+        default: r1
 permissions:
   contents: read
 jobs:
@@ -49,6 +53,7 @@ jobs:
         env:
           BUILD_DEB: "1"
           KERNEL_MODE: ${{ inputs.mode }}
+          FOUNDATION_REVISION: ${{ inputs.revision }}
           KERNEL_CCACHE_DIR: ${{ runner.temp }}/kernel-ccache
         run: |
           set -euo pipefail
