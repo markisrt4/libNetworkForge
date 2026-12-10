@@ -24,6 +24,14 @@ def main() -> None:
         "\tif (WARN_ON(clk_bulk_enable(iommu->num_clocks, iommu->clocks)))\n"
         "\t\treturn;",
     )
+    source = replace_once(
+        source,
+        "\tret = rk_iommu_enable_paging(iommu);\n\nout_disable_stall:\n"
+        "\trk_iommu_disable_stall(iommu);",
+        "\tret = rk_iommu_enable_paging(iommu);\n\nout_disable_stall:\n"
+        "\tif (rk_iommu_disable_stall(iommu) && !ret)\n"
+        "\t\tret = -ETIMEDOUT;",
+    )
     path.write_text(source)
 
 
