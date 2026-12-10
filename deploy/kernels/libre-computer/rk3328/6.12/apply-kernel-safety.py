@@ -98,6 +98,7 @@ def main() -> None:
         "\tret = rk_iommu_disable(iommu);\n"
         "\tpm_runtime_put(iommu->dev);\n\treturn ret;",
     )
+    source = replace_once(source, "static int __maybe_unused rk_iommu_resume(struct device *dev)\n{\n\tstruct rk_iommu *iommu = dev_get_drvdata(dev);\n\n\tif (iommu->domain == &rk_identity_domain)\n\t\treturn 0;\n\n\treturn rk_iommu_enable(iommu);\n}", "static int __maybe_unused rk_iommu_resume(struct device *dev)\n{\n\tstruct rk_iommu *iommu = dev_get_drvdata(dev);\n\tint ret;\n\n\tif (iommu->domain == &rk_identity_domain)\n\t\treturn 0;\n\n\tdev_dbg(dev, \"forge-r2: IOMMU resume begin\\n\");\n\tret = rk_iommu_enable(iommu);\n\tdev_dbg(dev, \"forge-r2: IOMMU resume result=%d\\n\", ret);\n\treturn ret;\n}")
     path.write_text(source)
 
 
