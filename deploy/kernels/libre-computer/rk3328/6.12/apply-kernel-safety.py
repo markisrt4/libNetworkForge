@@ -94,7 +94,7 @@ def main() -> None:
     )
     source = replace_once(
         source,
-        "\trk_iommu_disable(iommu);\n\tpm_runtime_put(iommu->dev);\n\treturn 0;",
+        "\trk_iommu_disable(iommu);\n\n\tpm_runtime_put(iommu->dev);\n\treturn 0;",
         "\tret = rk_iommu_disable(iommu);\n"
         "\tpm_runtime_put(iommu->dev);\n\treturn ret;",
     )
