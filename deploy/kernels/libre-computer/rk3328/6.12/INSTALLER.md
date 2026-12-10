@@ -1,7 +1,10 @@
 # Installer validation notes
 
 The experimental installer supports ARM64, mounted EFI, a root filesystem
-with a UUID and FSROOT=/, an empty GRUB environment, and a fixed\nGRUB_DEFAULT of either 0 or an existing NetworkForge entry ID. The installer\nverifies that a configured named default is present before and after GRUB\nregeneration, and never selects the experimental entry automatically.
+with a UUID and FSROOT=/, an empty GRUB environment, and a fixed
+GRUB_DEFAULT of either 0 or an existing NetworkForge entry ID. The installer
+verifies that a configured named default is present before and after GRUB
+regeneration, and never selects the experimental entry automatically.
 Vendor timeout and menu settings are preserved. Both foundation and combined
 VEPU2 releases are supported. No Debian package maintainer scripts are invoked.
 
