@@ -86,6 +86,17 @@ def patch_pmu(root: Path) -> None:
         "\tmutex_unlock(&pmu->mutex);\n\treturn ret;\n}\n\n"
         "static int rockchip_pd_power_on",
     )
+    source = replace_once(
+        source,
+        "\t\t\trockchip_pmu_set_idle_request(pd, false);\n\n"
+        "\t\t\trockchip_pmu_restore_qos(pd);",
+        "\t\t\tret = rockchip_pmu_set_idle_request(pd, false);\n"
+        "\t\t\tif (ret) {\n"
+        '\t\t\t\tdev_err(pmu->dev, "domain %s idle release failed: %d\\n",\n'
+        "\t\t\t\t\tpd->genpd.name, ret);\n"
+        "\t\t\t\tgoto out_clocks;\n\t\t\t}\n\n"
+        "\t\t\trockchip_pmu_restore_qos(pd);",
+    )
     path.write_text(source)
 
 
