@@ -49,6 +49,55 @@ def main() -> None:
         "\treturn 0;\n}\n\n"
         "static int __maybe_unused rk_iommu_resume",
     )
+    source = replace_once(
+        source,
+        "static void rk_iommu_disable(struct rk_iommu *iommu)\n"
+        "{\n\tint i;",
+        "static int rk_iommu_disable(struct rk_iommu *iommu)\n"
+        "{\n\tint i, ret, cleanup;",
+    )
+    source = replace_once(
+        source,
+        "\tif (WARN_ON(clk_bulk_enable(iommu->num_clocks, iommu->clocks)))\n"
+        "\t\treturn;\n\trk_iommu_enable_stall(iommu);\n"
+        "\trk_iommu_disable_paging(iommu);",
+        "\tret = clk_bulk_enable(iommu->num_clocks, iommu->clocks);\n"
+        "\tif (ret)\n\t\treturn ret;\n"
+        "\tret = rk_iommu_enable_stall(iommu);\n"
+        "\tif (ret)\n\t\tgoto out_clocks;\n"
+        "\tret = rk_iommu_disable_paging(iommu);\n"
+        "\tif (ret)\n\t\tgoto out_stall;",
+    )
+    source = replace_once(
+        source,
+        "\trk_iommu_disable_stall(iommu);\n"
+        "\tclk_bulk_disable(iommu->num_clocks, iommu->clocks);\n}\n",
+        "out_stall:\n\tcleanup = rk_iommu_disable_stall(iommu);\n"
+        "\tif (!ret)\n\t\tret = cleanup;\n"
+        "out_clocks:\n"
+        "\tclk_bulk_disable(iommu->num_clocks, iommu->clocks);\n"
+        "\treturn ret;\n}\n",
+    )
+    source = replace_once(
+        source,
+        '\tdev_dbg(dev, "forge-r2: IOMMU suspend entered\\n");',
+        '\tint ret;\n\n\tdev_dbg(dev, "forge-r2: IOMMU suspend entered\\n");',
+    )
+    source = replace_once(
+        source,
+        "\trk_iommu_disable(iommu);\n"
+        '\tdev_dbg(dev, "forge-r2: IOMMU suspend returned\\n");\n'
+        "\treturn 0;",
+        "\tret = rk_iommu_disable(iommu);\n"
+        '\tdev_dbg(dev, "forge-r2: IOMMU suspend result=%d\\n", ret);\n'
+        "\treturn ret;",
+    )
+    source = replace_once(
+        source,
+        "\trk_iommu_disable(iommu);\n\tpm_runtime_put(iommu->dev);\n\treturn 0;",
+        "\tret = rk_iommu_disable(iommu);\n"
+        "\tpm_runtime_put(iommu->dev);\n\treturn ret;",
+    )
     path.write_text(source)
 
 
