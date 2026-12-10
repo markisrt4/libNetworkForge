@@ -137,6 +137,13 @@ def patch_pmu(root: Path) -> None:
         "\t\t}\n"
         "out_disable_bulk:\n\t\tclk_bulk_disable(pd->num_clks, pd->clks);",
     )
+    source = replace_once(source, "static void rockchip_do_pmu_set_power_domain(struct rockchip_pm_domain *pd,\n\t\t\t\t\t     bool on)\n{\n\tstruct rockchip_pmu *pmu = pd->pmu;\n\tstruct generic_pm_domain *genpd = &pd->genpd;\n\tu32 pd_pwr_offset = pd->info->pwr_offset;\n\tbool is_on, is_mem_on = false;\n\n\tif (pd->info->pwr_mask == 0)\n\t\treturn;\n\n\tif (on && pd->info->mem_status_mask)\n\t\tis_mem_on = rockchip_pmu_domain_is_mem_on(pd);\n\n\tif (pd->info->pwr_w_mask)\n\t\tregmap_write(pmu->regmap, pmu->info->pwr_offset + pd_pwr_offset,\n\t\t\t     on ? pd->info->pwr_w_mask :\n\t\t\t     (pd->info->pwr_mask | pd->info->pwr_w_mask));\n\telse\n\t\tregmap_update_bits(pmu->regmap, pmu->info->pwr_offset + pd_pwr_offset,\n\t\t\t\t   pd->info->pwr_mask, on ? 0 : -1U);\n\n\twmb();\n\n\tif (is_mem_on && rockchip_pmu_domain_mem_reset(pd))\n\t\treturn;\n\n\tif (readx_poll_timeout_atomic(rockchip_pmu_domain_is_on, pd, is_on,\n\t\t\t\t      is_on == on, 0, 10000)) {\n\t\tdev_err(pmu->dev,\n\t\t\t\"failed to set domain '%s', val=%d\\n\",\n\t\t\tgenpd->name, is_on);\n\t\treturn;\n\t}\n}\n", "static int rockchip_do_pmu_set_power_domain(struct rockchip_pm_domain *pd,\n\t\t\t\t\t     bool on)\n{\n\tstruct rockchip_pmu *pmu = pd->pmu;\n\tstruct generic_pm_domain *genpd = &pd->genpd;\n\tu32 pd_pwr_offset = pd->info->pwr_offset;\n\tbool is_on, is_mem_on = false;\n\tint ret;\n\n\tif (pd->info->pwr_mask == 0)\n\t\treturn 0;\n\n\tif (on && pd->info->mem_status_mask)\n\t\tis_mem_on = rockchip_pmu_domain_is_mem_on(pd);\n\n\tif (pd->info->pwr_w_mask)\n\t\tret = regmap_write(pmu->regmap, pmu->info->pwr_offset + pd_pwr_offset,\n\t\t\t     on ? pd->info->pwr_w_mask :\n\t\t\t     (pd->info->pwr_mask | pd->info->pwr_w_mask));\n\telse\n\t\tret = regmap_update_bits(pmu->regmap, pmu->info->pwr_offset + pd_pwr_offset,\n\t\t\t\t   pd->info->pwr_mask, on ? 0 : -1U);\n\n\tif (ret)\n\t\treturn ret;\n\n\twmb();\n\n\tif (is_mem_on && rockchip_pmu_domain_mem_reset(pd))\n\t\treturn;\n\n\tret = readx_poll_timeout_atomic(rockchip_pmu_domain_is_on, pd, is_on,\n\t\t\t\t      is_on == on, 0, 10000);\n\tif (ret) {\n\t\tdev_err(pmu->dev,\n\t\t\t\"failed to set domain '%s', val=%d\\n\",\n\t\t\tgenpd->name, is_on);\n\t\treturn;\n\t}\n}\n")
+    source = replace_once(
+        source,
+        "\t\trockchip_do_pmu_set_power_domain(pd, power_on);",
+        "\t\tret = rockchip_do_pmu_set_power_domain(pd, power_on);\n"
+        "\t\tif (ret)\n\t\t\tgoto out_clocks;",
+    )
     path.write_text(source)
 
 
