@@ -35,6 +35,19 @@ case "$revision" in r1|r2) ;; *) exit 2;; esac
 if [[ "$revision" == r2 ]]; then
     test "$mode" = foundation
     python3 "$(dirname "$(realpath "$0")")/apply-kernel-safety.py" "$work"
+    python3 - "$work/arch/arm64/boot/dts/rockchip/rk3328-roc-cc.dts" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text()
+for label in ("mpp_srv", "vepu", "vepu_mmu"):
+    old = f'&{label} {{\n\tstatus = "okay";\n}};'
+    if source.count(old) != 1:
+        raise SystemExit(f"Unexpected device-tree anchor: {label}")
+    source = source.replace(old, old.replace('"okay"', '"disabled"'), 1)
+path.write_text(source)
+PY
 fi
 case "$mode" in
     combined) ;;
@@ -49,7 +62,7 @@ jobs=${JOBS:-$(nproc)}
 [[ "$jobs" =~ ^[1-9][0-9]*$ ]]
 runtime=${CONTAINER_RUNTIME:-docker}
 case "$runtime" in docker|podman) ;; *) exit 2;; esac
-args=(--rm --network none --user "$(id -u):$(id -g)" -v "$work:/source" -v "$output:/output" -e BUILD_DEB="${BUILD_DEB:-0}" -e KERNEL_MODE="$mode")
+args=(--rm --network none --user "$(id -u):$(id -g)" -v "$work:/source" -v "$output:/output" -e BUILD_DEB="${BUILD_DEB:-0}" -e KERNEL_MODE="$mode" -e FOUNDATION_REVISION="$revision")
 if [[ -n "${KERNEL_CCACHE_DIR:-}" ]]; then
     mkdir -p "$KERNEL_CCACHE_DIR"
     args+=(-v "$(realpath "$KERNEL_CCACHE_DIR"):/cache" -e USE_CCACHE=1 -e CCACHE_MAXSIZE=3G -e CCACHE_COMPILERCHECK=content)
@@ -116,6 +129,12 @@ PY
         done
     fi
     test -s /output/arch/arm64/boot/dts/rockchip/rk3328-roc-cc.dtb
+    if [[ "$FOUNDATION_REVISION" == r2 ]]; then
+        dtb=/output/arch/arm64/boot/dts/rockchip/rk3328-roc-cc.dtb
+        for node in /mpp-srv /vepu@ff340000 /iommu@ff340800; do
+            test "$(fdtget "$dtb" "$node" status)" = disabled
+        done
+    fi
 
 ' bash "$jobs"
 (
