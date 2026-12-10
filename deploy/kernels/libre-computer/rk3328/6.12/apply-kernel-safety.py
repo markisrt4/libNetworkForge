@@ -158,6 +158,18 @@ def patch_pmu(root: Path) -> None:
         "\t\t\tret = rockchip_pmu_restore_qos(pd);\n"
         "\t\t\tif (ret)\n\t\t\t\tgoto out_clocks;",
     )
+    source = replace_once(source, "static unsigned int rockchip_pmu_read_ack(struct rockchip_pmu *pmu)\n{\n\tunsigned int val;\n\n\tregmap_read(pmu->regmap, pmu->info->ack_offset, &val);\n\treturn val;\n}\n", "static int rockchip_pmu_read_ack(struct rockchip_pmu *pmu, unsigned int *val)\n{\n\treturn regmap_read(pmu->regmap, pmu->info->ack_offset, val);\n}\n")
+    source = replace_once(
+        source,
+        "\tret = readx_poll_timeout_atomic(rockchip_pmu_read_ack, pmu, val,\n"
+        "\t\t\t\t\t(val & pd_info->ack_mask) == target_ack,\n"
+        "\t\t\t\t\t0, 10000);",
+        "\t{\n\t\tint read_ret;\n"
+        "\t\tret = read_poll_timeout_atomic(rockchip_pmu_read_ack, read_ret,\n"
+        "\t\t\tread_ret || (val & pd_info->ack_mask) == target_ack,\n"
+        "\t\t\t0, 10000, false, pmu, &val);\n"
+        "\t\tif (read_ret)\n\t\t\treturn read_ret;\n\t}",
+    )
     path.write_text(source)
 
 
