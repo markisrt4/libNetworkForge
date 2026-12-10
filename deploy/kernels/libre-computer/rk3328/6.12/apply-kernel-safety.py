@@ -144,6 +144,20 @@ def patch_pmu(root: Path) -> None:
         "\t\tret = rockchip_do_pmu_set_power_domain(pd, power_on);\n"
         "\t\tif (ret)\n\t\t\tgoto out_clocks;",
     )
+    source = replace_once(source, "static int rockchip_pmu_save_qos(struct rockchip_pm_domain *pd)\n{\n\tint i;\n\n\tfor (i = 0; i < pd->num_qos; i++) {\n\t\tregmap_read(pd->qos_regmap[i],\n\t\t\t    QOS_PRIORITY,\n\t\t\t    &pd->qos_save_regs[0][i]);\n\t\tregmap_read(pd->qos_regmap[i],\n\t\t\t    QOS_MODE,\n\t\t\t    &pd->qos_save_regs[1][i]);\n\t\tregmap_read(pd->qos_regmap[i],\n\t\t\t    QOS_BANDWIDTH,\n\t\t\t    &pd->qos_save_regs[2][i]);\n\t\tregmap_read(pd->qos_regmap[i],\n\t\t\t    QOS_SATURATION,\n\t\t\t    &pd->qos_save_regs[3][i]);\n\t\tregmap_read(pd->qos_regmap[i],\n\t\t\t    QOS_EXTCONTROL,\n\t\t\t    &pd->qos_save_regs[4][i]);\n\t}\n\treturn 0;\n}\n", "static int rockchip_pmu_save_qos(struct rockchip_pm_domain *pd)\n{\n\tint i, ret;\n\n\tfor (i = 0; i < pd->num_qos; i++) {\n\t\tret = regmap_read(pd->qos_regmap[i],\n\t\t\t    QOS_PRIORITY,\n\t\t\t    &pd->qos_save_regs[0][i]);\n\t\tif (ret)\n\t\t\treturn ret;\n\t\tret = regmap_read(pd->qos_regmap[i],\n\t\t\t    QOS_MODE,\n\t\t\t    &pd->qos_save_regs[1][i]);\n\t\tif (ret)\n\t\t\treturn ret;\n\t\tret = regmap_read(pd->qos_regmap[i],\n\t\t\t    QOS_BANDWIDTH,\n\t\t\t    &pd->qos_save_regs[2][i]);\n\t\tif (ret)\n\t\t\treturn ret;\n\t\tret = regmap_read(pd->qos_regmap[i],\n\t\t\t    QOS_SATURATION,\n\t\t\t    &pd->qos_save_regs[3][i]);\n\t\tif (ret)\n\t\t\treturn ret;\n\t\tret = regmap_read(pd->qos_regmap[i],\n\t\t\t    QOS_EXTCONTROL,\n\t\t\t    &pd->qos_save_regs[4][i]);\n\t\tif (ret)\n\t\t\treturn ret;\n\t}\n\treturn 0;\n}\n")
+    source = replace_once(
+        source,
+        "\t\t\trockchip_pmu_save_qos(pd);",
+        "\t\t\tret = rockchip_pmu_save_qos(pd);\n"
+        "\t\t\tif (ret)\n\t\t\t\tgoto out_clocks;",
+    )
+    source = replace_once(source, "static int rockchip_pmu_restore_qos(struct rockchip_pm_domain *pd)\n{\n\tint i;\n\n\tfor (i = 0; i < pd->num_qos; i++) {\n\t\tregmap_write(pd->qos_regmap[i],\n\t\t\t     QOS_PRIORITY,\n\t\t\t     pd->qos_save_regs[0][i]);\n\t\tregmap_write(pd->qos_regmap[i],\n\t\t\t     QOS_MODE,\n\t\t\t     pd->qos_save_regs[1][i]);\n\t\tregmap_write(pd->qos_regmap[i],\n\t\t\t     QOS_BANDWIDTH,\n\t\t\t     pd->qos_save_regs[2][i]);\n\t\tregmap_write(pd->qos_regmap[i],\n\t\t\t     QOS_SATURATION,\n\t\t\t     pd->qos_save_regs[3][i]);\n\t\tregmap_write(pd->qos_regmap[i],\n\t\t\t     QOS_EXTCONTROL,\n\t\t\t     pd->qos_save_regs[4][i]);\n\t}\n\n\treturn 0;\n}\n", "static int rockchip_pmu_restore_qos(struct rockchip_pm_domain *pd)\n{\n\tint i, ret;\n\n\tfor (i = 0; i < pd->num_qos; i++) {\n\t\tret = regmap_write(pd->qos_regmap[i],\n\t\t\t     QOS_PRIORITY,\n\t\t\t     pd->qos_save_regs[0][i]);\n\t\tif (ret)\n\t\t\treturn ret;\n\t\tret = regmap_write(pd->qos_regmap[i],\n\t\t\t     QOS_MODE,\n\t\t\t     pd->qos_save_regs[1][i]);\n\t\tif (ret)\n\t\t\treturn ret;\n\t\tret = regmap_write(pd->qos_regmap[i],\n\t\t\t     QOS_BANDWIDTH,\n\t\t\t     pd->qos_save_regs[2][i]);\n\t\tif (ret)\n\t\t\treturn ret;\n\t\tret = regmap_write(pd->qos_regmap[i],\n\t\t\t     QOS_SATURATION,\n\t\t\t     pd->qos_save_regs[3][i]);\n\t\tif (ret)\n\t\t\treturn ret;\n\t\tret = regmap_write(pd->qos_regmap[i],\n\t\t\t     QOS_EXTCONTROL,\n\t\t\t     pd->qos_save_regs[4][i]);\n\t\tif (ret)\n\t\t\treturn ret;\n\t}\n\n\treturn 0;\n}\n")
+    source = replace_once(
+        source,
+        "\t\t\trockchip_pmu_restore_qos(pd);",
+        "\t\t\tret = rockchip_pmu_restore_qos(pd);\n"
+        "\t\t\tif (ret)\n\t\t\t\tgoto out_clocks;",
+    )
     path.write_text(source)
 
 
