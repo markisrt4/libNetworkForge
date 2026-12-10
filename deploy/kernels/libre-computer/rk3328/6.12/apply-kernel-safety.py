@@ -272,6 +272,10 @@ def patch_pmu(root: Path) -> None:
         "\t\tgoto out_unlock;\n\t}\n\n"
         "\t{\n\t\tbool is_on;",
     )
+    source = replace_once(source, "\t\tret = rockchip_pmu_ungate_clk(pd, true);", "\t\tdev_dbg(pmu->dev, \"forge-r2: %s ungate begin\\n\", pd->genpd.name);\n\t\tret = rockchip_pmu_ungate_clk(pd, true);\n\t\tdev_dbg(pmu->dev, \"forge-r2: %s ungate result=%d\\n\", pd->genpd.name, ret);")
+    source = replace_once(source, "\t\t\tret = rockchip_pmu_save_qos(pd);", "\t\t\tdev_dbg(pmu->dev, \"forge-r2: %s save QoS begin\\n\", pd->genpd.name);\n\t\t\tret = rockchip_pmu_save_qos(pd);\n\t\t\tdev_dbg(pmu->dev, \"forge-r2: %s save QoS result=%d\\n\", pd->genpd.name, ret);")
+    source = replace_once(source, "\t\tret = rockchip_do_pmu_set_power_domain(pd, power_on);", "\t\tdev_dbg(pmu->dev, \"forge-r2: %s power control begin\\n\", pd->genpd.name);\n\t\tret = rockchip_do_pmu_set_power_domain(pd, power_on);\n\t\tdev_dbg(pmu->dev, \"forge-r2: %s power control result=%d\\n\", pd->genpd.name, ret);")
+    source = replace_once(source, "\t\t\tret = rockchip_pmu_restore_qos(pd);", "\t\t\tdev_dbg(pmu->dev, \"forge-r2: %s restore QoS begin\\n\", pd->genpd.name);\n\t\t\tret = rockchip_pmu_restore_qos(pd);\n\t\t\tdev_dbg(pmu->dev, \"forge-r2: %s restore QoS result=%d\\n\", pd->genpd.name, ret);")
     path.write_text(source)
 
 
