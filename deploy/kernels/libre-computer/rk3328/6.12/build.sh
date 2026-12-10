@@ -30,10 +30,16 @@ python3 "$(dirname "$(realpath "$0")")/apply-mpp-runtime.py" "$work"
 cp "$bundle/kernel.config" "$output/.config"
 "$work/scripts/config" --file "$output/.config" --disable IOMMU_DEFAULT_DMA_STRICT --disable IOMMU_DEFAULT_DMA_LAZY --enable IOMMU_DEFAULT_PASSTHROUGH --set-str LOCALVERSION "-vepu2-r3"
 mode=${KERNEL_MODE:-combined}
+revision=${FOUNDATION_REVISION:-r1}
+case "$revision" in r1|r2) ;; *) exit 2;; esac
+if [[ "$revision" == r2 ]]; then
+    test "$mode" = foundation
+    python3 "$(dirname "$(realpath "$0")")/apply-kernel-safety.py" "$work"
+fi
 case "$mode" in
     combined) ;;
     foundation)
-        "$work/scripts/config" --file "$output/.config" --disable ROCKCHIP_MPP_SERVICE --disable ROCKCHIP_MPP_VEPU2 --set-str LOCALVERSION "-forge-foundation-r1"
+        "$work/scripts/config" --file "$output/.config" --disable ROCKCHIP_MPP_SERVICE --disable ROCKCHIP_MPP_VEPU2 --set-str LOCALVERSION "-forge-foundation-$revision"
         ;;
     *) echo "Invalid KERNEL_MODE: $mode" >&2; exit 2;;
 esac
