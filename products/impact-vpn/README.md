@@ -29,3 +29,31 @@ dashboard responses, security boundaries and managed VPN dependencies.
 
 See [local administration](documentation/local-administration.md) for
 credential enrollment and authenticated status service configuration.
+
+## Test before deployment
+
+From the repository root, run the offline smoke checks with Bash and Python
+3.11 or later:
+
+```sh
+bash ci/test_impact_vpn.sh
+```
+
+The smoke run checks the Python backend and runs only the portal's read-only
+deployment plan. JavaScript checks run when Node.js 18 or newer is installed.
+The runner reports an explicit skip if Node.js is missing or too old.
+Smoke mode does not contact the network or install dependencies.
+
+On a development machine with Node.js 18 or newer and working access to
+GitHub release assets, provision the quality environment and run the full gates:
+
+```sh
+bash ci/setup_quality_env.sh && bash ci/test_impact_vpn.sh full
+```
+
+If the environment is already provisioned, run the full command directly.
+Full mode checks for both the Forge environment and Node.js before starting.
+A bootstrap download failure stops the combined command before any quality
+gate runs. Full mode uses the installed toolchain and does not bootstrap it.
+Use the offline smoke result as a development checkpoint. Record a skipped
+JavaScript check separately from a pass.
