@@ -27,7 +27,9 @@ After=NetworkManager.service
 StartLimitIntervalSec=0
 
 [Service]
-ExecStartPre=/bin/sh -c 'for i in $(seq 1 30); do ip -o -4 addr show | grep -F " 192.168.50.1/24 " >/dev/null && exit 0; sleep 1; done; exit 1'
+ExecStartPre=
+ExecStartPre=/bin/sh -c 'for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do ip -o -4 addr show | grep -F " 192.168.50.1/24 " >/dev/null && exit 0; sleep 1; done; exit 1'
+ExecStartPre=/usr/sbin/nginx -t -q -g 'daemon on; master_process on;'
 Restart=on-failure
 RestartSec=5s
 TimeoutStartSec=90s
