@@ -15,9 +15,7 @@ SPEC.loader.exec_module(MODULE)
 
 def test_replace_once() -> None:
     """Replace a unique source anchor without changing surrounding text."""
-    assert MODULE.replace_once("before old after", "old", "new") == (
-        "before new after"
-    )
+    assert MODULE.replace_once("before old after", "old", "new") == ("before new after")
 
 
 @pytest.mark.parametrize("source", ["missing", "old old"])
@@ -31,7 +29,9 @@ def test_pmu_status_contract() -> None:
     """Ensure the recipe includes each error-aware status conversion."""
     source = SCRIPT.read_text()
     for helper in ("idle", "on", "mem_on", "chain_on"):
-        assert f"rockchip_pmu_domain_is_{helper}(struct rockchip_pm_domain *pd, bool *state)" in source
+        assert (
+            f"rockchip_pmu_domain_is_{helper}(struct rockchip_pm_domain *pd, bool *state)" in source
+        )
     assert "rockchip_pmu_read_ack(struct rockchip_pmu *pmu, unsigned int *val)" in source
     assert "read_poll_timeout_atomic" in source
     assert "error = pm_genpd_init" in source

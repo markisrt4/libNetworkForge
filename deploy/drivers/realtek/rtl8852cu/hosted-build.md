@@ -16,6 +16,16 @@ flowchart LR
     Package --> Plan[Target installation plan]
 ```
 
+
+<div class="forge-diagram-legend">
+
+**Diagram legend**
+
+- Rectangles show build inputs, validation steps, and deployment artifacts.
+- Directed arrows show how verified inputs flow through packaging to installation planning.
+
+</div>
+
 ## Acquire and build
 
 Obtain `rtl8852cu-dkms` version `1.19.22-103b4` through a verified BrosTrend
