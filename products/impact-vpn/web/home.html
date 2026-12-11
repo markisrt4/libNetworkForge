@@ -22,5 +22,21 @@
 <button id="connect" disabled>Connect</button>
 <noscript><p>JavaScript is required for this interactive demo.</p></noscript>
 </section>
+<section class="location" id="home-security">
+<h2>My Home Security</h2><p>Romeo, Michigan · Simulated cameras</p>
+<p id="camera-status" role="status">Connect to your home demo to view cameras.</p>
+<div class="camera-controls">
+<button type="button" data-camera="front" disabled>◉ Front Door</button>
+<button type="button" data-camera="drive" disabled>◉ Driveway</button>
+<button type="button" data-camera="yard" disabled>◉ Backyard</button>
+<button type="button" data-camera="all" disabled>View all cameras</button>
+</div>
+<div id="camera-views" hidden>
+<figure data-feed="front" hidden><svg viewBox="0 0 160 140" role="img" aria-label="Illustrated Front Door demo camera"><rect width="160" height="140" fill="#617e87"/><path d="M20 100V35L80 8L140 35V100Z" fill="#9c9a85"/><rect x="62" y="42" width="36" height="58" fill="#36484a"/><rect x="25" y="48" width="26" height="25" fill="#72959d"/><path d="M65 100L45 140H115L95 100" fill="#a9a99b"/><rect x="4" y="4" width="75" height="13" rx="2" fill="#081719"/><text x="9" y="13" font-size="8" fill="#eef8f5">● SIMULATED</text></svg><figcaption>Front Door · Demo illustration</figcaption></figure>
+<figure data-feed="drive" hidden><svg viewBox="0 0 160 140" role="img" aria-label="Illustrated Driveway demo camera"><rect width="160" height="140" fill="#617e87"/><path d="M0 100V35H85V100Z" fill="#858b83"/><rect x="10" y="48" width="65" height="52" fill="#435456"/><path d="M30 100H100L160 140H0Z" fill="#929994"/><path d="M85 108L95 85H130L145 108V123H85Z" fill="#506b79"/><circle cx="98" cy="123" r="8"/><circle cx="132" cy="123" r="8"/><rect x="4" y="4" width="75" height="13" rx="2" fill="#081719"/><text x="9" y="13" font-size="8" fill="#eef8f5">● SIMULATED</text></svg><figcaption>Driveway · Demo illustration</figcaption></figure>
+<figure data-feed="yard" hidden><svg viewBox="0 0 160 140" role="img" aria-label="Illustrated Backyard demo camera"><rect width="160" height="140" fill="#617e87"/><path d="M0 80H160V140H0Z" fill="#46664b"/><path d="M0 75H160M0 90H160" stroke="#9e9279" stroke-width="8"/><path d="M35 80V32M120 80V24" stroke="#55483b" stroke-width="9"/><circle cx="35" cy="28" r="25" fill="#365b46"/><circle cx="120" cy="24" r="28" fill="#365b46"/><rect x="55" y="100" width="50" height="24" rx="4" fill="#a49a80"/><rect x="4" y="4" width="75" height="13" rx="2" fill="#081719"/><text x="9" y="13" font-size="8" fill="#eef8f5">● SIMULATED</text></svg><figcaption>Backyard · Demo illustration</figcaption></figure>
+<button type="button" id="close-cameras">Close camera views</button>
+</div><p class="notice">Illustrative feeds only. No real camera footage is being accessed.</p>
+</section>
 <section class="location"><h3>Getting connected</h3><p>A future setup will pair this appliance with a compatible VPN server at home. Setup is not available in this demo.</p></section>
 <p class="notice">Simulated connection only. No actual VPN protection or private network access.</p><a class="info-button" href="vpn-info.html"><span aria-hidden="true">ⓘ</span> Learn about VPN protection</a><footer><span>Powered by NetworkForge</span></footer></main></body></html>
