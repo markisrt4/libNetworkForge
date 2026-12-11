@@ -6,6 +6,13 @@ on:
         description: Successful foundation Debian artifact run ID
         required: true
         type: string
+      kernel_release:
+        description: Exact foundation kernel release to build against
+        required: true
+        type: choice
+        options:
+          - 6.12.73-forge-foundation-r1
+          - 6.12.73-forge-foundation-r2
       driver_url:
         description: HTTPS URL of trusted rtl8852cu-dkms Debian package
         required: true
@@ -14,6 +21,11 @@ on:
         description: Independently verified SHA256 of driver package
         required: true
         type: string
+      publish_approved:
+        description: Redistribution and corresponding source obligations have been reviewed
+        required: true
+        default: false
+        type: boolean
 permissions:
   contents: read
   actions: read
@@ -25,6 +37,19 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: Verify foundation run provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FOUNDATION_RUN: ${{ inputs.foundation_run }}
+        run: |
+          set -euo pipefail
+          [[ "$FOUNDATION_RUN" =~ ^[1-9][0-9]*$ ]]
+          workflow_id="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/renegade-kernel.yml" --jq .id)"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$FOUNDATION_RUN" > "$RUNNER_TEMP/foundation-run.json"
+          jq -e --arg repo "$GITHUB_REPOSITORY" --argjson workflow "$workflow_id" '
+            .workflow_id == $workflow and .conclusion == "success" and .event == "workflow_dispatch"
+            and .head_repository.full_name == $repo
+          ' "$RUNNER_TEMP/foundation-run.json" >/dev/null
       - uses: actions/download-artifact@v4
         with:
           name: renegade-experimental-debs
@@ -42,14 +67,21 @@ jobs:
           curl --fail --location --proto '=https' --proto-redir '=https' --retry 3 "$DRIVER_URL" -o "$RUNNER_TEMP/driver.deb"
           printf '%s  %s\n' "$DRIVER_SHA256" "$RUNNER_TEMP/driver.deb" | sha256sum -c -
       - name: Build and validate module
+        env:
+          FOUNDATION_RUN: ${{ inputs.foundation_run }}
+          KERNEL_RELEASE: ${{ inputs.kernel_release }}
+          DRIVER_SHA256: ${{ inputs.driver_sha256 }}
         run: |
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y gcc-14 make binutils kmod libelf-dev libssl-dev
-          bash deploy/drivers/realtek/rtl8852cu/build.sh "$RUNNER_TEMP/packages" "$RUNNER_TEMP/driver.deb" "$RUNNER_TEMP/output"
+          FOUNDATION_COMMIT="$(jq -er .head_sha "$RUNNER_TEMP/foundation-run.json")"
+          export FOUNDATION_COMMIT
+          bash deploy/drivers/realtek/rtl8852cu/build.sh "$RUNNER_TEMP/packages" "$RUNNER_TEMP/driver.deb" "$RUNNER_TEMP/output" "$KERNEL_RELEASE" "$DRIVER_SHA256"
       - name: Package validated module
         run: bash deploy/drivers/realtek/rtl8852cu/package.sh "$RUNNER_TEMP/output"
       - uses: actions/upload-artifact@v7
+        if: ${{ inputs.publish_approved }}
         with:
           name: renegade-rtl8852cu
           path: ${{ runner.temp }}/output/

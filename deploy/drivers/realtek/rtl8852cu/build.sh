@@ -1,8 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/../../common/external-module.sh"
+if [[ "$#" != 5 ]]; then
+    echo "Usage: $0 FOUNDATION_ARTIFACTS DRIVER.deb OUTPUT KERNEL_RELEASE DRIVER_SHA256" >&2
+    exit 2
+fi
+foundation_release "$4"
+[[ "$5" =~ ^[a-fA-F0-9]{64}$ ]]
 packages="$(realpath "$1")"
 driver="$(realpath "$2")"
 output="$(realpath -m "$3")"
+driver_hash="$(sha256sum < "$driver")"
+[[ "${driver_hash%% *}" == "${5,,}" ]] || { echo 'Driver checksum mismatch' >&2; exit 1; }
 test "$(uname -m)" = aarch64
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -20,8 +29,17 @@ trees=("$work"/headers/usr/src/linux-headers-*-forge-foundation-*)
 test "${#trees[@]}" -eq 1
 tree="${trees[0]}"
 release="$(cat "$tree/include/config/kernel.release")"
-[[ "$release" =~ ^6\.12\.73-forge-foundation-r[12]$ ]]
+test "$release" = "$4" || { echo 'Foundation artifact release mismatch' >&2; exit 1; }
 test -s "$tree/Module.symvers"
+for host_tool in scripts/basic/fixdep scripts/mod/modpost; do
+    dependencies="$(LC_ALL=C ldd -v "$tree/$host_tool" 2>&1)" ||
+        { printf 'Incompatible Kbuild utility %s:\n%s\n' "$host_tool" "$dependencies" >&2; exit 1; }
+    if grep -q 'not found' <<< "$dependencies"; then
+        printf 'Missing runtime dependency for %s:\n%s\n' "$host_tool" "$dependencies" >&2
+        exit 1
+    fi
+done
+test "$(make -s -C "$tree" ARCH=arm64 CC=gcc-14 HOSTCC=gcc-14 kernelrelease)" = "$release"
 test "$(dpkg-deb -f "$driver" Package)" = rtl8852cu-dkms
 test "$(dpkg-deb -f "$driver" Version)" = 1.19.22-103b4
 dpkg-deb -x "$driver" "$work/driver"
@@ -30,19 +48,71 @@ test -f "$source/Makefile"
 make -C "$source" -j2 all ARCH=arm64 KVER="$release" KSRC="$tree" CC=gcc-14 HOSTCC=gcc-14 CROSS_COMPILE= 2>&1 | tee "$output/build.log"
 module="$source/8852cu.ko"
 test -s "$module"
-readelf -h "$module" | grep -E 'Machine:.*AArch64'
-test "$(modinfo -F vermagic "$module" | cut -d' ' -f1)" = "$release"
-modinfo -F alias "$module" | grep -i 'v0BDApC832'
+validate_external_module "$module" "$release" 8852cu \
+    'usb:v0BDApC832d*dc*dsc*dp*icFFiscFFipFFin*'
 install -m 0644 "$module" "$output/8852cu.ko"
+if grep -qx 'CONFIG_MODVERSIONS=y' "$tree/include/config/auto.conf"; then
+    modprobe --show-modversions "$module" > "$work/imports"
+    test -s "$work/imports"
+    awk '
+        NR == FNR { versions[$2] = tolower($1); next }
+        versions[$2] != tolower($1) {
+            print "Kernel symbol CRC mismatch or unknown import: " $2 > "/dev/stderr"
+            failed = 1
+        }
+        END { exit failed }
+    ' "$tree/Module.symvers" "$work/imports"
+fi
 {
     printf 'kernel_release=%s\n' "$release"
     printf 'driver_version=%s\n' "$(dpkg-deb -f "$driver" Version)"
     printf 'driver_sha256=%s\n' "$(sha256sum "$driver" | cut -d' ' -f1)"
     printf 'headers_sha256=%s\n' "$(sha256sum "${headers[0]}" | cut -d' ' -f1)"
+    printf 'symvers_sha256=%s\n' "$(sha256sum "$tree/Module.symvers" | cut -d' ' -f1)"
     gcc-14 --version
     modinfo "$module"
 } > "$output/manifest.txt"
 (
     cd "$output"
-    sha256sum 8852cu.ko manifest.txt build.log > SHA256SUMS
+    python3 - "$release" "$driver" "${headers[0]}" "$tree/Module.symvers" <<'PYTHON'
+import hashlib
+import json
+import os
+import subprocess
+import sys
+
+def digest(path):
+    with open(path, "rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+def info(field):
+    return subprocess.check_output(
+        ["modinfo", "-F", field, "./8852cu.ko"], text=True
+    ).strip()
+
+release, driver, headers, symvers = sys.argv[1:]
+manifest = {
+    "kernel_release": release,
+    "module": info("name"),
+    "vermagic": info("vermagic"),
+    "aliases": info("alias").splitlines(),
+    "dependencies": [name for name in info("depends").split(",") if name],
+    "signer": info("signer") or None,
+    "architecture": "arm64",
+    "compiler": subprocess.check_output(["gcc-14", "--version"], text=True).splitlines()[0],
+    "driver_sha256": digest(driver),
+    "headers_sha256": digest(headers),
+    "symvers_sha256": digest(symvers),
+    "module_sha256": digest("8852cu.ko"),
+    "repository": os.environ.get("GITHUB_REPOSITORY"),
+    "build_commit": os.environ.get("GITHUB_SHA"),
+    "build_run": os.environ.get("GITHUB_RUN_ID"),
+    "foundation_run": os.environ.get("FOUNDATION_RUN"),
+    "foundation_commit": os.environ.get("FOUNDATION_COMMIT"),
+}
+with open("manifest.json", "w", encoding="utf-8") as stream:
+    json.dump(manifest, stream, indent=2, sort_keys=True)
+    stream.write("\n")
+PYTHON
+    sha256sum 8852cu.ko manifest.txt manifest.json build.log > SHA256SUMS
 )
