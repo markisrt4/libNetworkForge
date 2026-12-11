@@ -12,15 +12,24 @@
 <header><div class="brand"><span class="mark">◈</span> IMPACT<span>VPN</span></div><span class="pill">DEMO MODE</span></header>
 <p class="eyebrow">YOUR DIGITAL PEACE OF MIND</p>
 <h1>Go anywhere.<br>Feel at home.</h1>
+<section class="location destination">
+<label for="destination">Where would you like to connect?</label>
+<select id="destination">
+<option value="impact">🌐 Impact VPN</option>
+<option value="home">⌂ My Home</option>
+<option value="work">▣ My Work</option>
+</select>
+<p id="destination-detail">Browse through Impact VPN servers.</p>
+</section>
 <section class="hero" id="hero" data-state="off" aria-labelledby="state">
 <div class="halo"><svg viewBox="0 0 80 80" aria-hidden="true"><path d="M40 8 67 19v20c0 15-12 27-27 34C25 66 13 54 13 39V19Z"/><path d="m28 40 8 8 17-19"/></svg></div>
 <p class="eyebrow" id="indicator">● READY TO CONNECT</p>
 <h2 id="state" role="status">Your privacy starts here</h2>
-<p id="detail">Choose a VPN location and connect in one tap.</p>
+<p id="detail">Choose your destination and connect in one tap.</p>
 <button id="connect" disabled>Connect</button>
 <noscript><p>JavaScript is required for this interactive demo.</p></noscript>
 </section>
-<section class="location">
+<section class="location" id="region-panel">
 <label for="location">VPN location</label>
 <select id="location">
 <option value="Automatic · fastest available">⚡ Automatic · fastest available</option>
