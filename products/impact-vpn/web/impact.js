@@ -12,6 +12,7 @@ let pending = null;
 function render(next) {
     state = next;
     hero.dataset.state = next;
+    hero.hidden = next === "off";
     const row = rows[selected];
     const point = points[selected];
     const x = point.getAttribute("cx");
@@ -40,6 +41,7 @@ function choose(index) {
     if (pending !== null) window.clearTimeout(pending);
     selected = index;
     render("connecting");
+    hero.scrollIntoView({ block: "nearest" });
     pending = window.setTimeout(() => { pending = null; render("on"); }, 900);
 }
 rows.forEach((row, i) => row.addEventListener("click", () => choose(i)));
@@ -62,4 +64,4 @@ window.setInterval(() => {
     const seconds = Math.floor((performance.now() - started) / 1000);
     document.getElementById("global-time").textContent = String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
 }, 1000);
-render("on");
+render("off");
