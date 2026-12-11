@@ -90,3 +90,6 @@ a { color: #83edc5; }
 #global-hero:not([data-state="on"]) #global-pin { opacity: .3; }
 @keyframes global-pulse { 0%, 100% { opacity: .2; stroke-width: 2; } 50% { opacity: .9; stroke-width: 5; } }
 @media (prefers-reduced-motion: reduce) { #global-hero[data-state="on"] .global-ring { animation: none; opacity: .7; } }
+
+.hero[data-state="connecting"] .map-tunnel { opacity: .6; animation: tunnel-flow 1.2s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .hero[data-state="connecting"] .map-tunnel { animation: none; } }
