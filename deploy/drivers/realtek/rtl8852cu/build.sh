@@ -13,6 +13,17 @@ output="$(realpath -m "$3")"
 driver_hash="$(sha256sum < "$driver")"
 [[ "${driver_hash%% *}" == "${5,,}" ]] || { echo 'Driver checksum mismatch' >&2; exit 1; }
 test "$(uname -m)" = aarch64
+cross_compile="${CROSS_COMPILE:-}"
+compiler="${CC:-${cross_compile}gcc-14}"
+host_compiler="${HOSTCC:-gcc-14}"
+command -v "$compiler" >/dev/null
+command -v "$host_compiler" >/dev/null
+[[ "$("$compiler" -dumpmachine)" == aarch64* ]] ||
+    { echo 'Target compiler must emit AArch64 code' >&2; exit 1; }
+[[ "$("$host_compiler" -dumpmachine)" == aarch64* ]] ||
+    { echo 'Host compiler must emit native AArch64 code' >&2; exit 1; }
+printf 'int probe(void) { return 0; }\n' |
+    "$compiler" -fmin-function-alignment=8 -x c -fsyntax-only -
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$output"
@@ -31,6 +42,10 @@ tree="${trees[0]}"
 release="$(cat "$tree/include/config/kernel.release")"
 test "$release" = "$4" || { echo 'Foundation artifact release mismatch' >&2; exit 1; }
 test -s "$tree/Module.symvers"
+if [[ "${FORGE_REPAIR_HEADER_TOOLS:-0}" == 1 ]]; then
+    HOSTCC="$host_compiler" bash "$(dirname "${BASH_SOURCE[0]}")/../../common/repair-header-tools.sh" "$tree"
+fi
+kbuild=(ARCH=arm64 CC="$compiler" HOSTCC="$host_compiler" CROSS_COMPILE="$cross_compile")
 for host_tool in scripts/basic/fixdep scripts/mod/modpost; do
     dependencies="$(LC_ALL=C ldd -v "$tree/$host_tool" 2>&1)" ||
         { printf 'Incompatible Kbuild utility %s:\n%s\n' "$host_tool" "$dependencies" >&2; exit 1; }
@@ -39,13 +54,13 @@ for host_tool in scripts/basic/fixdep scripts/mod/modpost; do
         exit 1
     fi
 done
-test "$(make -s -C "$tree" ARCH=arm64 CC=gcc-14 HOSTCC=gcc-14 kernelrelease)" = "$release"
+test "$(make -s -C "$tree" "${kbuild[@]}" kernelrelease)" = "$release"
 test "$(dpkg-deb -f "$driver" Package)" = rtl8852cu-dkms
 test "$(dpkg-deb -f "$driver" Version)" = 1.19.22-103b4
 dpkg-deb -x "$driver" "$work/driver"
 source="$work/driver/usr/src/rtl8852cu-1.19.22"
 test -f "$source/Makefile"
-make -C "$source" -j2 all ARCH=arm64 KVER="$release" KSRC="$tree" CC=gcc-14 HOSTCC=gcc-14 CROSS_COMPILE= 2>&1 | tee "$output/build.log"
+make -C "$source" -j2 all KVER="$release" KSRC="$tree" "${kbuild[@]}" 2>&1 | tee "$output/build.log"
 module="$source/8852cu.ko"
 test -s "$module"
 validate_external_module "$module" "$release" 8852cu \
@@ -69,12 +84,12 @@ fi
     printf 'driver_sha256=%s\n' "$(sha256sum "$driver" | cut -d' ' -f1)"
     printf 'headers_sha256=%s\n' "$(sha256sum "${headers[0]}" | cut -d' ' -f1)"
     printf 'symvers_sha256=%s\n' "$(sha256sum "$tree/Module.symvers" | cut -d' ' -f1)"
-    gcc-14 --version
+    "$compiler" --version
     modinfo "$module"
 } > "$output/manifest.txt"
 (
     cd "$output"
-    python3 - "$release" "$driver" "${headers[0]}" "$tree/Module.symvers" <<'PYTHON'
+    python3 - "$release" "$driver" "${headers[0]}" "$tree/Module.symvers" "$compiler" <<'PYTHON'
 import hashlib
 import json
 import os
@@ -90,7 +105,7 @@ def info(field):
         ["modinfo", "-F", field, "./8852cu.ko"], text=True
     ).strip()
 
-release, driver, headers, symvers = sys.argv[1:]
+release, driver, headers, symvers, compiler = sys.argv[1:]
 manifest = {
     "kernel_release": release,
     "module": info("name"),
@@ -99,10 +114,11 @@ manifest = {
     "dependencies": [name for name in info("depends").split(",") if name],
     "signer": info("signer") or None,
     "architecture": "arm64",
-    "compiler": subprocess.check_output(["gcc-14", "--version"], text=True).splitlines()[0],
+    "compiler": subprocess.check_output([compiler, "--version"], text=True).splitlines()[0],
     "driver_sha256": digest(driver),
     "headers_sha256": digest(headers),
     "symvers_sha256": digest(symvers),
+    "modpost_sha256": digest(os.path.join(os.path.dirname(symvers), "scripts/mod/modpost")),
     "module_sha256": digest("8852cu.ko"),
     "repository": os.environ.get("GITHUB_REPOSITORY"),
     "build_commit": os.environ.get("GITHUB_SHA"),

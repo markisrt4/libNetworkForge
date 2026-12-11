@@ -43,14 +43,15 @@ gh workflow run renegade-rtl8852cu.yml --repo markisrt4/libNetworkForge \
     --ref feature/hardware-deployment \
     -f foundation_run="$foundation_run" -f kernel_release="$release" \
     -f driver_url="$driver_url" -f driver_sha256="$driver_sha256" \
-    -f publish_approved=false
+    -f build_environment=ubuntu -f publish_approved=false
 ```
 
 The dispatch defaults to no artifact publication. A published package needs a
-trusted digest conveyed independently of the download. The existing MPP
-workflow carries Bookworm host-tool certification. x86-64 host utility
-rebuild, Bookworm RTL8852CU certification, dependency resolution against installed kernel modules, and separate validation
-reports still need qualification. The build records module metadata and SHA-256
+trusted digest conveyed independently of the download. Select `build_environment=bookworm` and provide
+`bookworm_toolchain_sha256` for the native Bookworm path. It reuses the MPP
+modpost repair and the pinned Arm compiler archive. The hosted paths still
+need qualification. x86-64 host utility rebuild and separate structured
+validation reports remain pending. The build records module metadata and SHA-256
 digests in a JSON manifest and checks imported symbol CRCs when kernel
 modversioning is enabled. A successful module link
 does not establish that the running kernel will accept the module and its
@@ -79,8 +80,10 @@ On an installation failure, record `dpkg --audit` and the installation output.
 Review package ownership before using the emitted purge command to remove the
 new package. If the module has already been loaded or bound to an interface,
 plan rollback in a maintenance window with console recovery. Package purge
-does not unload an active module. Transactional replacement of an existing
-driver is pending.
+does not unload an active module. The guarded installer stages a private copy, serializes Forge installs and
+checks module resolution before reporting success. A failed first install
+attempts to purge only the package version it staged. Existing drivers
+require a separate, reviewed migration.
 
 ## Physical acceptance
 

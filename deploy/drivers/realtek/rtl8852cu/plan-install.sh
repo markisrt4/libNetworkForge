@@ -28,8 +28,22 @@ trap 'rm -f "$module"' EXIT
 dpkg-deb --fsys-tarfile "$deb" | tar -xOf - "$module_path" > "$module"
 validate_external_module "$module" "$release" 8852cu \
     'usb:v0BDApC832d*dc*dsc*dp*icFFiscFFipFFin*'
+signing_required=false
+if [[ -r /sys/module/module/parameters/sig_enforce ]] &&
+   grep -Fixq Y /sys/module/module/parameters/sig_enforce; then
+    signing_required=true
+fi
+if [[ -r /sys/kernel/security/lockdown ]] &&
+   grep -Eq '\[(integrity|confidentiality)\]' /sys/kernel/security/lockdown; then
+    signing_required=true
+fi
+if [[ "$signing_required" == true && -z "$(modinfo -F signer "$module")" ]]; then
+    echo 'The kernel requires module signing, but no signer was found' >&2
+    exit 1
+fi
 printf 'Package: %s\nKernel: %s\nModule: %s\n' "$package" "$release" "$module_path"
 printf 'Review signing and package control scripts before installation.\n'
-printf 'Install: sudo dpkg -i %q\n' "$deb"
+printf 'Install: sudo bash %q %q %q\n' \
+    "$(realpath "$(dirname "${BASH_SOURCE[0]}")/install-package.sh")" "$deb" "${2,,}"
 printf 'Activate after validation: sudo modprobe 8852cu\n'
 printf 'Undo package installation: sudo dpkg --purge %q\n' "$package"

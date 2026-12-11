@@ -21,6 +21,17 @@ on:
         description: Independently verified SHA256 of driver package
         required: true
         type: string
+      build_environment:
+        description: Native ARM64 userspace used for compilation
+        required: true
+        type: choice
+        options:
+          - ubuntu
+          - bookworm
+      bookworm_toolchain_sha256:
+        description: Verified digest of the Arm GNU 14.2.rel1 native toolchain for Bookworm
+        required: false
+        type: string
       publish_approved:
         description: Redistribution and corresponding source obligations have been reviewed
         required: true
@@ -66,7 +77,8 @@ jobs:
           [[ "$DRIVER_SHA256" =~ ^[a-fA-F0-9]{64}$ ]]
           curl --fail --location --proto '=https' --proto-redir '=https' --retry 3 "$DRIVER_URL" -o "$RUNNER_TEMP/driver.deb"
           printf '%s  %s\n' "$DRIVER_SHA256" "$RUNNER_TEMP/driver.deb" | sha256sum -c -
-      - name: Build and validate module
+      - name: Build and validate module on Ubuntu
+        if: ${{ inputs.build_environment == 'ubuntu' }}
         env:
           FOUNDATION_RUN: ${{ inputs.foundation_run }}
           KERNEL_RELEASE: ${{ inputs.kernel_release }}
@@ -78,8 +90,41 @@ jobs:
           FOUNDATION_COMMIT="$(jq -er .head_sha "$RUNNER_TEMP/foundation-run.json")"
           export FOUNDATION_COMMIT
           bash deploy/drivers/realtek/rtl8852cu/build.sh "$RUNNER_TEMP/packages" "$RUNNER_TEMP/driver.deb" "$RUNNER_TEMP/output" "$KERNEL_RELEASE" "$DRIVER_SHA256"
+      - name: Build and validate module on native Bookworm
+        if: ${{ inputs.build_environment == 'bookworm' }}
+        env:
+          FOUNDATION_RUN: ${{ inputs.foundation_run }}
+          KERNEL_RELEASE: ${{ inputs.kernel_release }}
+          DRIVER_SHA256: ${{ inputs.driver_sha256 }}
+          TOOLCHAIN_SHA256: ${{ inputs.bookworm_toolchain_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$TOOLCHAIN_SHA256" =~ ^[a-fA-F0-9]{64}$ ]]
+          toolchain=arm-gnu-toolchain-14.2.rel1-aarch64-aarch64-none-linux-gnu
+          archive="$RUNNER_TEMP/$toolchain.tar.xz"
+          curl --fail --location --proto '=https' --proto-redir '=https' --retry 3 \
+            "https://developer.arm.com/-/media/Files/downloads/gnu/14.2.rel1/binrel/$toolchain.tar.xz" -o "$archive"
+          printf '%s  %s\n' "$TOOLCHAIN_SHA256" "$archive" | sha256sum -c -
+          tar -xJf "$archive" -C "$RUNNER_TEMP"
+          FOUNDATION_COMMIT="$(jq -er .head_sha "$RUNNER_TEMP/foundation-run.json")"
+          export FOUNDATION_COMMIT
+          mkdir -p "$RUNNER_TEMP/output"
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo:ro" -v "$RUNNER_TEMP:/work" \
+            -e FOUNDATION_RUN -e FOUNDATION_COMMIT -e KERNEL_RELEASE -e DRIVER_SHA256 \
+            -e GITHUB_REPOSITORY -e GITHUB_SHA -e GITHUB_RUN_ID debian:bookworm \
+            bash -euxo pipefail -c '
+              apt-get update
+              apt-get install -y gcc make binutils kmod libelf-dev libssl-dev python3
+              export CROSS_COMPILE=/work/arm-gnu-toolchain-14.2.rel1-aarch64-aarch64-none-linux-gnu/bin/aarch64-none-linux-gnu-
+              export CC="${CROSS_COMPILE}gcc" HOSTCC=/usr/bin/gcc FORGE_REPAIR_HEADER_TOOLS=1
+              bash /repo/deploy/drivers/realtek/rtl8852cu/build.sh \
+                /work/packages /work/driver.deb /work/output "$KERNEL_RELEASE" "$DRIVER_SHA256"
+            '
       - name: Package validated module
-        run: bash deploy/drivers/realtek/rtl8852cu/package.sh "$RUNNER_TEMP/output"
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y kmod binutils
+          bash deploy/drivers/realtek/rtl8852cu/package.sh "$RUNNER_TEMP/output"
       - uses: actions/upload-artifact@v7
         if: ${{ inputs.publish_approved }}
         with:

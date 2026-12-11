@@ -75,3 +75,23 @@ if bash "$plan" "$deb" "$(printf '%064d' 0)" > "$work/plan.log" 2>&1; then
 fi
 grep -Fxq 'Package checksum mismatch' "$work/plan.log"
 echo 'Install planner checksum rejection passed'
+
+source "$(dirname "${BASH_SOURCE[0]}")/install-package.sh"
+mock_installed=1.0
+purged=
+dpkg-query() {
+    [[ -n "$mock_installed" ]] || return 1
+    printf '%s' "$mock_installed"
+}
+dpkg() {
+    [[ "$1" == --purge ]] || return 2
+    purged="$2"
+}
+rollback_installation test-package 1.0
+[[ "$purged" == test-package ]]
+purged=
+mock_installed=2.0 reject rollback_installation test-package 1.0
+[[ -z "$purged" ]]
+mock_installed= rollback_installation test-package 1.0
+[[ -z "$purged" ]]
+echo 'Rollback ownership cases passed'
