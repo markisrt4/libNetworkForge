@@ -2,11 +2,23 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Impact VPN | My Work</title><link rel="stylesheet" href="demo.css"><script src="demo.js" defer></script></head>
 <body><main><header><a class="brand" href="demo.html">◈ IMPACT<span>VPN</span></a><span class="pill">DEMO MODE</span></header>
 <p><a href="demo.html">‹ All connections</a></p><p class="eyebrow">YOUR PRIVATE CONNECTION</p><h1>My Work</h1><p>Reach approved workplace resources while traveling.</p>
-<section class="hero" data-destination="My Work" id="hero" data-state="off" aria-labelledby="state">
-<div class="halo"><svg viewBox="0 0 80 80" aria-hidden="true"><path d="M40 8 67 19v20c0 15-12 27-27 34C25 66 13 54 13 39V19Z"/><path d="m28 40 8 8 17-19"/></svg></div>
+<section class="hero" data-destination="Washington, D.C." data-preview-connected="true" id="hero" data-state="off" aria-labelledby="state">
+<div class="destination-map"><svg viewBox="0 0 360 240" role="img" aria-label="Illustrative map of Washington, D.C.">
+<rect width="360" height="240" fill="#142e2d"/>
+<g class="map-roads"><path d="M-25 0 L15 240 M0 0 L360 -14"/><path d="M13 0 L53 240 M0 26 L360 12"/><path d="M51 0 L91 240 M0 52 L360 38"/><path d="M89 0 L129 240 M0 78 L360 64"/><path d="M127 0 L167 240 M0 104 L360 90"/><path d="M165 0 L205 240 M0 130 L360 116"/><path d="M203 0 L243 240 M0 156 L360 142"/><path d="M241 0 L281 240 M0 182 L360 168"/><path d="M279 0 L319 240 M0 208 L360 194"/><path d="M317 0 L357 240 M0 234 L360 220"/></g>
+<path class="map-water" d="M0 20 Q120 35 105 110 T170 240 H135 Q70 160 75 110 T0 50Z"/>
+<path class="map-highway" d="M0 190 L100 150 L180 105 L350 25 M90 0 L180 105 L280 240"/>
+<g class="map-labels"><text x="25" y="150">Arlington</text><text x="120" y="35">Georgetown</text><text x="220" y="175">National Mall</text><text x="225" y="65">Washington</text></g>
+<path class="map-tunnel" d="M30 210 Q60 85 180 105"/><circle class="map-origin" cx="30" cy="210" r="5"/>
+<circle class="map-ring ring-one" cx="180" cy="105" r="28"/><circle class="map-ring ring-two" cx="180" cy="105" r="45"/><circle class="map-ring ring-three" cx="180" cy="105" r="62"/>
+<circle class="map-pin" cx="180" cy="105" r="19"/>
+<path class="map-symbol" d="M170 100 H190 V115 H170 Z M176 100 V95 H184 V100 M170 106 H190"/>
+<rect x="85" y="139" width="190" height="28" rx="14" fill="#081719" stroke="#53766c"/><text class="map-city" x="180" y="157" text-anchor="middle">Washington, D.C.</text>
+<text class="map-labels" x="10" y="232">ILLUSTRATIVE MAP · DEMO</text></svg></div>
 <p class="eyebrow" id="indicator">● READY TO CONNECT</p>
 <h2 id="state" role="status">Your privacy starts here</h2>
 <p id="detail">Reach approved workplace resources while traveling.</p>
+<div class="connection-metrics"><div><small>Demo tunnel</small><strong id="tunnel-state">Inactive</strong></div><div><small>Session time</small><strong id="session-time">00:00</strong></div></div>
 <button id="connect" disabled>Connect</button>
 <noscript><p>JavaScript is required for this interactive demo.</p></noscript>
 </section>
