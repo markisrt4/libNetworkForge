@@ -7,12 +7,30 @@ const heading = document.getElementById("state");
 const indicator = document.getElementById("indicator");
 const detail = document.getElementById("detail");
 let state = "off";
+let started = 0;
+let timer = null;
+const sessionTime = document.getElementById("session-time");
+const tunnelState = document.getElementById("tunnel-state");
+function tick() {
+    if (!sessionTime) return;
+    const seconds = Math.floor((performance.now() - started) / 1000);
+    sessionTime.textContent = String(Math.floor(seconds / 60)).padStart(2, "0") +
+        ":" + String(seconds % 60).padStart(2, "0");
+}
 function target() {
     return locationPicker ? locationPicker.value : hero.dataset.destination;
 }
 
 function render(next) {
     state = next;
+    if (timer !== null) window.clearInterval(timer);
+    timer = null;
+    if (tunnelState) tunnelState.textContent = next === "on" ? "Simulated active" : "Inactive";
+    if (sessionTime) sessionTime.textContent = "00:00";
+    if (next === "on" && sessionTime) {
+        started = performance.now();
+        timer = window.setInterval(tick, 1000);
+    }
     hero.dataset.state = next;
     button.disabled = next === "connecting";
     if (locationPicker) locationPicker.disabled = next !== "off";
@@ -42,4 +60,4 @@ button.addEventListener("click", () => {
         window.setTimeout(() => render("on"), 1100);
     }
 });
-render("off");
+render(hero.dataset.previewConnected === "true" ? "on" : "off");
