@@ -2,11 +2,14 @@
 
 import io
 import json
+import os
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from ipaddress import IPv4Network
 from pathlib import Path
 from sys import path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 path.insert(0, str(Path(__file__).resolve().parents[1] / "products" / "impact-vpn"))
 
@@ -64,6 +67,31 @@ class SessionTest(unittest.TestCase):
         symlink.symlink_to(self.file)
         with self.assertRaises(OSError):
             Credential.load(symlink)
+        with self.assertRaises(FileExistsError):
+            initialize(symlink, _PASSWORD)
+        self.assertTrue(symlink.is_symlink())
+
+    def test_initialization_without_hard_links(self) -> None:
+        target = self.file.with_name("portable.credential")
+        with patch.object(os, "link", side_effect=AssertionError("hard link"), create=True):
+            initialize(target, _PASSWORD)
+        self.assertTrue(Credential.load(target).verify(_PASSWORD))
+
+    def test_concurrent_initialization_preserves_the_winning_credential(self) -> None:
+        target = self.file.with_name("concurrent.credential")
+
+        def enroll(password: str) -> str | None:
+            try:
+                initialize(target, password)
+            except FileExistsError:
+                return None
+            return password
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            results = list(executor.map(enroll, [_PASSWORD, "different test password"]))
+        self.assertEqual(results.count(None), 1)
+        winner = next(password for password in results if password is not None)
+        self.assertTrue(Credential.load(target).verify(winner))
 
     def test_login_logout_and_expiry(self) -> None:
         status, headers = self.request()

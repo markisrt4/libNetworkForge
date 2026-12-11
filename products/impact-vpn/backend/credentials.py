@@ -1,6 +1,8 @@
 """Initialize and verify one local administrator credential."""
 
 import argparse
+import errno
+import fcntl
 import getpass
 import hashlib
 import hmac
@@ -61,21 +63,32 @@ def initialize(path: Path, password: str) -> None:
     """Publish the initial credential atomically, preserving an existing file."""
     if len(password) < 16 or len(password.encode("utf-8")) > 1024:
         raise ValueError("Use at least 16 characters and at most 1024 UTF-8 bytes")
-    salt = secrets.token_bytes(_SALT_BYTES)
-    with NamedTemporaryFile(dir=path.parent, delete=False) as stream:
-        temporary = Path(stream.name)
+    parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        info = os.fstat(parent)
+        if info.st_uid != os.geteuid() or info.st_mode & 0o077:
+            raise ValueError("Credential directory must be private and owned by the current user")
+        fcntl.flock(parent, fcntl.LOCK_EX)
         try:
-            stream.write(salt + _digest(password, salt))
-            stream.flush()
-            os.fsync(stream.fileno())
-            os.link(temporary, path)
-            parent = os.open(path.parent, os.O_DIRECTORY)
+            path.lstat()
+        except FileNotFoundError:
+            pass
+        else:
+            raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), path)
+
+        salt = secrets.token_bytes(_SALT_BYTES)
+        with NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+            temporary = Path(stream.name)
             try:
+                stream.write(salt + _digest(password, salt))
+                stream.flush()
+                os.fsync(stream.fileno())
+                os.replace(temporary, path)
                 os.fsync(parent)
             finally:
-                os.close(parent)
-        finally:
-            temporary.unlink()
+                temporary.unlink(missing_ok=True)
+    finally:
+        os.close(parent)
 
 
 def main() -> None:
