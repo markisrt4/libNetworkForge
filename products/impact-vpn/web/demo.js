@@ -21,7 +21,30 @@ function target() {
     return locationPicker ? locationPicker.value : hero.dataset.destination;
 }
 
+const cameraButtons = document.querySelectorAll("[data-camera]");
+const cameraViews = document.getElementById("camera-views");
+const cameraStatus = document.getElementById("camera-status");
+const feeds = document.querySelectorAll("[data-feed]");
+function closeCameras() {
+    if (cameraViews) cameraViews.hidden = true;
+    feeds.forEach(feed => { feed.hidden = true; });
+}
+cameraButtons.forEach(control => {
+    control.addEventListener("click", () => {
+        if (state !== "on" || !cameraViews) return;
+        cameraViews.hidden = false;
+        feeds.forEach(feed => {
+            feed.hidden = control.dataset.camera !== "all" &&
+                control.dataset.camera !== feed.dataset.feed;
+        });
+    });
+});
+document.getElementById("close-cameras")?.addEventListener("click", closeCameras);
 function render(next) {
+    cameraButtons.forEach(control => { control.disabled = next !== "on"; });
+    if (cameraStatus) cameraStatus.textContent = next === "on" ?
+        "Home demo connected. Select a camera." : "Connect to your home demo to view cameras.";
+    if (next !== "on") closeCameras();
     state = next;
     if (timer !== null) window.clearInterval(timer);
     timer = null;
