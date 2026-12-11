@@ -1,0 +1,54 @@
+name: Renegade RTL8852CU module
+on:
+  workflow_dispatch:
+    inputs:
+      foundation_run:
+        description: Successful foundation Debian artifact run ID
+        required: true
+        type: string
+      driver_url:
+        description: HTTPS URL of trusted rtl8852cu-dkms Debian package
+        required: true
+        type: string
+      driver_sha256:
+        description: Independently verified SHA256 of driver package
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: renegade-experimental-debs
+          run-id: ${{ inputs.foundation_run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/packages
+      - name: Acquire verified driver source
+        env:
+          DRIVER_URL: ${{ inputs.driver_url }}
+          DRIVER_SHA256: ${{ inputs.driver_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$DRIVER_URL" == https://* ]]
+          [[ "$DRIVER_SHA256" =~ ^[a-fA-F0-9]{64}$ ]]
+          curl --fail --location --proto '=https' --proto-redir '=https' --retry 3 "$DRIVER_URL" -o "$RUNNER_TEMP/driver.deb"
+          printf '%s  %s\n' "$DRIVER_SHA256" "$RUNNER_TEMP/driver.deb" | sha256sum -c -
+      - name: Build and validate module
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y gcc-14 make binutils kmod libelf-dev libssl-dev
+          bash deploy/drivers/realtek/rtl8852cu/build.sh "$RUNNER_TEMP/packages" "$RUNNER_TEMP/driver.deb" "$RUNNER_TEMP/output"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: renegade-rtl8852cu
+          path: ${{ runner.temp }}/output/
+          if-no-files-found: error
