@@ -70,3 +70,11 @@ a { color: #83edc5; }
 .connection-metrics small { color: #b5cfca; font-size: 11px; }
 .connection-metrics strong { color: #83edc5; font-variant-numeric: tabular-nums; margin-top: 4px; }
 @media (prefers-reduced-motion: reduce) { .hero[data-state="on"] .map-tunnel, .hero[data-state="on"] .map-ring { animation: none; opacity: .6; } }
+
+.camera-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.camera-controls button { background: #23483e; color: #c8f8e4; border: 1px solid #5a9d85; font-size: 13px; }
+.camera-controls button:last-child { grid-column: 1 / -1; background: #83edc5; color: #092c24; }
+#camera-views figure { margin: 14px 0; border: 1px solid #53766c; border-radius: 12px; overflow: hidden; background: #081719; }
+#camera-views svg { display: block; width: 100%; height: auto; }
+#camera-views figcaption { padding: 10px; font-size: 12px; color: #b5cfca; }
+[hidden] { display: none !important; }
