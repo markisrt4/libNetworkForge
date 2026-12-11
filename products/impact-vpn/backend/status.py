@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from enum import Enum
-from math import isfinite
+from sys import float_info
 
 
 class Protection(str, Enum):
@@ -29,34 +29,48 @@ class Evidence:
     bypass_authorized: bool = False
 
 
+def _valid_clock(value: float) -> bool:
+    """Reject booleans, nonnumeric values and invalid monotonic readings."""
+    return type(value) in (float, int) and 0 <= value <= float_info.max
+
+
 def protection_status(
     evidence: Evidence | None, now: float, max_age: float = 10.0
 ) -> Protection:
     """Return a conservative state from fresh, consistent observations."""
-    if evidence is None or not all(
-        isfinite(value) for value in (now, max_age, evidence.observed_at)
+    if not isinstance(evidence, Evidence) or not all(
+        _valid_clock(value) for value in (now, max_age, evidence.observed_at)
     ):
         return Protection.UNKNOWN
     if max_age <= 0 or not 0 <= now - evidence.observed_at <= max_age:
         return Protection.UNKNOWN
+    optional_flags = (
+        evidence.internet,
+        evidence.tunnel_verified,
+        evidence.firewall_verified,
+        evidence.traffic_blocked,
+    )
+    if any(flag is not None and type(flag) is not bool for flag in optional_flags):
+        return Protection.UNKNOWN
+    if type(evidence.connecting) is not bool or type(evidence.bypass_authorized) is not bool:
+        return Protection.UNKNOWN
+
+    if evidence.bypass_authorized and evidence.traffic_blocked is True:
+        return Protection.UNKNOWN
     if evidence.traffic_blocked is True:
-        return Protection.BLOCKED
+        if evidence.firewall_verified is True:
+            return Protection.BLOCKED
+        return Protection.UNKNOWN
     if evidence.internet is False:
         return Protection.OFFLINE
+    if evidence.internet is not True:
+        return Protection.UNKNOWN
     if evidence.connecting:
         return Protection.CONNECTING
-    if (
-        evidence.internet is True
-        and evidence.tunnel_verified is True
-        and evidence.firewall_verified is True
-        and evidence.traffic_blocked is False
-        and not evidence.bypass_authorized
-    ):
-        return Protection.PROTECTED
-    if (
-        evidence.internet is True
-        and evidence.traffic_blocked is False
-        and evidence.bypass_authorized
-    ):
+    if evidence.traffic_blocked is not False:
+        return Protection.UNKNOWN
+    if evidence.bypass_authorized:
         return Protection.UNPROTECTED
+    if evidence.tunnel_verified is True and evidence.firewall_verified is True:
+        return Protection.PROTECTED
     return Protection.UNKNOWN

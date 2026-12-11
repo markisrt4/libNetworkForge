@@ -23,3 +23,6 @@ Protection status must derive from verified backend state, never a UI toggle alo
 - Integrate existing libNetworkForge lifecycle, WireGuard and firewall capabilities rather than duplicating them. Audit availability on the base branch before integration.
 - Managed provider enrollment is a future service integration; advanced bring-your-own VPN configuration remains separate.
 - Validate onboarding, failure states, DNS, authentication, recovery, and mobile accessibility before release. Run Forge CI under the established maintainer execution policy.
+
+See the [status API integration contract](documentation/status-api.md) for
+dashboard responses, security boundaries and managed VPN dependencies.
