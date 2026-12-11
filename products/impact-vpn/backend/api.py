@@ -46,7 +46,7 @@ def get_status(
     try:
         evidence = source.observe()
         state = protection_status(evidence, clock())
-    except Exception:
+    except (OSError, RuntimeError, ValueError):
         return 503, {"error": "status_unavailable"}
     internet = evidence.internet if evidence and state is not Protection.UNKNOWN else None
     return 200, {"protection": state.value, "internet": internet}

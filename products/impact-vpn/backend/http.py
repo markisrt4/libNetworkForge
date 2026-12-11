@@ -33,9 +33,7 @@ def is_secure_lan_request(environ: Mapping[str, object], lan: IPv4Network) -> bo
 class StatusApplication:
     """Expose one read-only endpoint on the configured direct LAN subnet."""
 
-    def __init__(
-        self, source: StatusSource, clock: Callable[[], float], lan: IPv4Network
-    ) -> None:
+    def __init__(self, source: StatusSource, clock: Callable[[], float], lan: IPv4Network) -> None:
         self.source = source
         self.clock = clock
         self.lan = lan

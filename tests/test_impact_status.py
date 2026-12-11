@@ -10,9 +10,9 @@ from typing import cast
 
 path.insert(0, str(Path(__file__).resolve().parents[1] / "products" / "impact-vpn"))
 
-from backend.api import get_status  # noqa: E402
-from backend.http import StatusApplication  # noqa: E402
-from backend.status import Evidence, Protection, protection_status  # noqa: E402
+from backend.api import get_status
+from backend.http import StatusApplication
+from backend.status import Evidence, Protection, protection_status
 
 HEALTHY = Evidence(
     observed_at=100.0,

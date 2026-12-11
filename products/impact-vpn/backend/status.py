@@ -34,9 +34,7 @@ def _valid_clock(value: float) -> bool:
     return type(value) in (float, int) and 0 <= value <= float_info.max
 
 
-def protection_status(
-    evidence: Evidence | None, now: float, max_age: float = 10.0
-) -> Protection:
+def protection_status(evidence: Evidence | None, now: float, max_age: float = 10.0) -> Protection:
     """Return a conservative state from fresh, consistent observations."""
     if not isinstance(evidence, Evidence) or not all(
         _valid_clock(value) for value in (now, max_age, evidence.observed_at)

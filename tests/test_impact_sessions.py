@@ -13,10 +13,10 @@ from unittest.mock import patch
 
 path.insert(0, str(Path(__file__).resolve().parents[1] / "products" / "impact-vpn"))
 
-from backend.application import create_application  # noqa: E402
-from backend.credentials import Credential, initialize  # noqa: E402
-from backend.http import StatusApplication  # noqa: E402
-from backend.sessions import SessionApplication  # noqa: E402
+from backend.application import create_application
+from backend.credentials import Credential, initialize
+from backend.http import StatusApplication
+from backend.sessions import SessionApplication
 
 _PASSWORD = "a local test password"
 _ORIGIN = "https://impact.home.arpa"
@@ -34,7 +34,9 @@ class SessionTest(unittest.TestCase):
         self.file = Path(directory.name) / "admin.credential"
         initialize(self.file, _PASSWORD)
         self.now = 100.0
-        status = StatusApplication(OfflineSource(), lambda: self.now, IPv4Network("192.168.50.0/24"))
+        status = StatusApplication(
+            OfflineSource(), lambda: self.now, IPv4Network("192.168.50.0/24")
+        )
         self.app = SessionApplication(status, Credential.load(self.file), _ORIGIN, lambda: self.now)
 
     def request(self, **changes: object) -> tuple[str, dict[str, str]]:
