@@ -2,7 +2,7 @@
 # Prepare deployment without enabling or starting networking services.
 set -euo pipefail
 
-recipe=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)/drivers/realtek/rtl8852cu/install.sh"
+recipe=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)/drivers/realtek/rtl8852cu/install.sh
 case "${1:-}" in
     --plan)
         bash "$recipe" --plan
