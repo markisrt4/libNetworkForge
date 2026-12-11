@@ -6,9 +6,15 @@ site=/etc/nginx/sites-available/impact-vpn
 enabled=/etc/nginx/sites-enabled/impact-vpn
 root=/var/www/impact
 assets=(index.html style.css setup.html demo.html demo.css demo.js)
+landing="${IMPACT_PORTAL_LANDING:-status}"
+case "$landing" in
+    status|demo) ;;
+    *) echo "Invalid IMPACT_PORTAL_LANDING: use status or demo" >&2; exit 2 ;;
+esac
 case "${1:-plan}" in
     plan)
         printf 'Deploy portal assets to %s and configuration to %s\n' "$root" "$site"
+        printf 'Landing page: %s\n' "$landing"
         printf 'Requires existing 192.168.50.1/24 LAN, reviewed firewall and active Nginx.\n'
         exit 0 ;;
     install) ;;
@@ -74,7 +80,12 @@ trap rollback EXIT
 for asset in "${assets[@]}"; do
     publish "$product/web/$asset" "$root/$asset"
 done
-publish "$product/configuration/nginx.conf.example" "$site"
+if [[ $landing == demo ]]; then
+    sed 's/index index.html;/index demo.html;/' "$product/configuration/nginx.conf.example" > "$backup/demo-site"
+    publish "$backup/demo-site" "$site"
+else
+    publish "$product/configuration/nginx.conf.example" "$site"
+fi
 nginx -t
 systemctl reload nginx
 headers="$(curl --noproxy '*' -fsSI --max-time 10 http://192.168.50.1/demo.html)"
@@ -82,4 +93,9 @@ grep -Fi "script-src 'self'" <<< "$headers" >/dev/null
 for asset in "${assets[@]}"; do
     curl --noproxy '*' -fsS --max-time 10 "http://192.168.50.1/$asset" -o /dev/null
 done
+if [[ $landing == demo ]]; then
+    curl --noproxy '*' -fsS --max-time 10 http://192.168.50.1/ > "$backup/root-response"
+    cmp "$backup/root-response" "$product/web/demo.html"
+    curl --noproxy '*' -fsSI --max-time 10 http://192.168.50.1/ | grep -Fi "script-src 'self'" >/dev/null
+fi
 printf 'Portal deployed. Previous files retained at %s\n' "$backup"
