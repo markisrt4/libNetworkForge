@@ -36,3 +36,11 @@ h3 { font-size: 14px; margin: 8px 0 4px; }
 footer { font-size: 11px; color: #a1c5bc; flex-wrap: wrap; }
 a { color: #83edc5; }
 :focus-visible { outline: 3px solid #f5d99c; outline-offset: 3px; }
+
+.destinations { display: grid; gap: 10px; margin-bottom: 16px; }
+.destination-button { display: grid; grid-template-columns: 30px 1fr 16px; align-items: center; gap: 12px; padding: 16px; background: #102829; border: 1px solid #31504e; border-radius: 16px; text-decoration: none; color: #eef8f5; }
+.destination-button > span:first-child, .destination-button > span:last-child { color: #83edc5; font-size: 24px; }
+.destination-button small { display: block; color: #b5cfca; margin-top: 4px; font-size: 12px; }
+.info-button { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 52px; padding: 12px; margin: 16px 0; border: 1px solid #53766c; border-radius: 13px; background: #102829; color: #83edc5; text-decoration: none; font-weight: 700; text-align: center; }
+.info-button span { font-size: 22px; }
+.brand { text-decoration: none; color: #eef8f5; }
