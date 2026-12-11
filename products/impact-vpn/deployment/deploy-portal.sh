@@ -88,14 +88,33 @@ else
 fi
 nginx -t
 systemctl reload nginx
-headers="$(curl --noproxy '*' -fsSI --max-time 10 http://192.168.50.1/demo.html)"
-grep -Fi "script-src 'self'" <<< "$headers" >/dev/null
-for asset in "${assets[@]}"; do
-    curl --noproxy '*' -fsS --max-time 10 "http://192.168.50.1/$asset" -o /dev/null
+# Reload is asynchronous: old workers may still answer briefly.
+verify_page() {
+    local route=$1 expected=$2
+    curl --noproxy '*' -fsS --max-time 2 -D "$backup/response-headers" \
+        "http://192.168.50.1/$route" -o "$backup/response-body" || return 1
+    grep -i '^Content-Security-Policy:' "$backup/response-headers" |
+        grep -Fi "script-src 'self'" >/dev/null || return 1
+    cmp -s "$backup/response-body" "$expected"
+}
+ready=no
+for attempt in {1..15}; do
+    if verify_page demo.html "$product/web/demo.html" &&
+        { [[ $landing != demo ]] || verify_page "" "$product/web/demo.html"; }; then
+        ready=yes
+        break
+    fi
+    echo "Waiting for updated nginx workers (attempt $attempt/15)"
+    sleep 1
 done
-if [[ $landing == demo ]]; then
-    curl --noproxy '*' -fsS --max-time 10 http://192.168.50.1/ > "$backup/root-response"
-    cmp "$backup/root-response" "$product/web/demo.html"
-    curl --noproxy '*' -fsSI --max-time 10 http://192.168.50.1/ | grep -Fi "script-src 'self'" >/dev/null
+if [[ $ready != yes ]]; then
+    echo "Portal acceptance failed after reload; rolling back." >&2
+    cat "$backup/response-headers" >&2
+    exit 1
 fi
+for asset in "${assets[@]}"; do
+    curl --noproxy '*' -fsS --max-time 10 "http://192.168.50.1/$asset" -o "$backup/response-body"
+    cmp "$backup/response-body" "$product/web/$asset"
+    cmp "$root/$asset" "$product/web/$asset"
+done
 printf 'Portal deployed. Previous files retained at %s\n' "$backup"
