@@ -13,6 +13,15 @@ flowchart LR
     Observe --> Runtime[Managed VPN runtime]
 ```
 
+<div class="forge-diagram-legend">
+
+**Diagram legend**
+
+- Rectangles represent the dashboard and the components that provide appliance status.
+- Directed arrows show the request and observation flow from browser to VPN runtime.
+
+</div>
+
 The production service must authenticate requests, restrict administration to
 the LAN and return `Cache-Control: no-store`. Its HTTPS and authentication flags
 must come from trusted server middleware. Request headers or body fields must
