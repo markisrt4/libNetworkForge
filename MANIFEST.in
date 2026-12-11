@@ -1,0 +1,8 @@
+include forge-ci.toml
+include ci/dev_check_changes.py ci/quality_gate.py
+include config/renegade.toml
+include deploy/renegade/install.sh deploy/renegade/networkforge-router.service
+include deploy/common/verified-artifact.sh deploy/common/kernel-headers.sh deploy/common/regulatory.sh
+include deploy/drivers/realtek/rtl8852cu/install.sh
+include scripts/install_forge_ci.sh
+recursive-include products/impact-vpn/backend *.py
