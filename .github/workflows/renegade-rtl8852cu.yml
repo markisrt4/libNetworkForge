@@ -47,6 +47,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y gcc-14 make binutils kmod libelf-dev libssl-dev
           bash deploy/drivers/realtek/rtl8852cu/build.sh "$RUNNER_TEMP/packages" "$RUNNER_TEMP/driver.deb" "$RUNNER_TEMP/output"
+      - name: Package validated module
+        run: bash deploy/drivers/realtek/rtl8852cu/package.sh "$RUNNER_TEMP/output"
       - uses: actions/upload-artifact@v7
         with:
           name: renegade-rtl8852cu
