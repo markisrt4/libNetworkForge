@@ -22,7 +22,8 @@ async function display(protocol, request) {
         clearTimeout() {},
     };
     await runInNewContext(script, {
-        document: { getElementById: (id) => elements.get(id) },
+        document: { getElementById: (id) => elements.get(id), dispatchEvent() {} },
+        CustomEvent: class {},
         window,
         fetch: request,
         AbortController,

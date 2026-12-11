@@ -40,9 +40,10 @@ client lifecycle for transport. The connector returned 404 for
 `feature/vpn-server`. The support branch comparison already exposes server
 components. Local server deployment is outside initial appliance enrollment.
 
-The HTTPS listener, credential and session lifecycle, CSRF, rate limits,
-transactional provisioning, service installation and recovery still need
-implementation. Use an isolated deployment test with mock adapters before
+The [local administration service](local-administration.md) provides local
+enrollment and origin-checked, rate-limited sign-in and sign-out. Trusted
+HTTPS deployment, transactional provisioning, service installation and
+physical recovery still need qualification. Use an isolated deployment test with mock adapters before
 physical acceptance. A production deployment must retain local management
 during WAN and VPN failures and must avoid introducing a second DHCP server
 on the NetworkManager-managed LAN.

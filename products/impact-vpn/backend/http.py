@@ -17,6 +17,19 @@ class StartResponse(Protocol):
         ...
 
 
+def is_secure_lan_request(environ: Mapping[str, object], lan: IPv4Network) -> bool:
+    """Check direct peer and transport metadata from the WSGI server."""
+    peer = environ.get("REMOTE_ADDR")
+    try:
+        return (
+            isinstance(peer, str)
+            and ip_address(peer) in lan
+            and environ.get("wsgi.url_scheme") == "https"
+        )
+    except ValueError:
+        return False
+
+
 class StatusApplication:
     """Expose one read-only endpoint on the configured direct LAN subnet."""
 
@@ -45,12 +58,7 @@ class StatusApplication:
         return [payload]
 
     def _dispatch(self, environ: Mapping[str, object]) -> tuple[int, StatusBody | ErrorBody]:
-        peer = environ.get("REMOTE_ADDR")
-        try:
-            on_lan = isinstance(peer, str) and ip_address(peer) in self.lan
-        except ValueError:
-            on_lan = False
-        if not on_lan or environ.get("wsgi.url_scheme") != "https":
+        if not is_secure_lan_request(environ, self.lan):
             return HTTPStatus.FORBIDDEN, {"error": "lan_https_required"}
         user = environ.get("REMOTE_USER")
         if not isinstance(user, str) or not user:

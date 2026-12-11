@@ -6,6 +6,7 @@
 <title>Impact VPN</title>
 <link rel="stylesheet" href="style.css">
 <script src="status.js" defer></script>
+<script src="session.js" defer></script>
 </head>
 <body>
 <main>
@@ -15,6 +16,16 @@
 <h1 id="status-title">Protection not verified</h1>
 <p id="internet-status">Internet connection unknown</p>
 <p id="status-detail">Open the setup guide for help connecting your appliance.</p>
+</section>
+<section id="admin-session" aria-labelledby="admin-title" hidden>
+<h2 id="admin-title">Appliance administration</h2>
+<form id="admin-login" method="post" action="/api/v1/session" hidden>
+<label for="admin-password">Administrator password</label>
+<input id="admin-password" type="password" autocomplete="current-password" required disabled>
+<button type="submit">Sign in</button>
+</form>
+<button type="button" id="admin-logout" hidden>Sign out</button>
+<p id="admin-feedback" role="status"></p>
 </section>
 <section aria-labelledby="setup-title">
 <h2 id="setup-title">Getting started</h2>

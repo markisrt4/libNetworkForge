@@ -33,6 +33,9 @@ async function refreshStatus() {
             redirect: "error",
             signal: controller.signal,
         });
+        document.dispatchEvent(new CustomEvent("impact-session-status", {
+            detail: response.status,
+        }));
         if (!response.ok) {
             throw new Error("Status unavailable");
         }

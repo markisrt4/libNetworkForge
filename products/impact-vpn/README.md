@@ -26,3 +26,6 @@ Protection status must derive from verified backend state, never a UI toggle alo
 
 See the [status API integration contract](documentation/status-api.md) for
 dashboard responses, security boundaries and managed VPN dependencies.
+
+See [local administration](documentation/local-administration.md) for
+credential enrollment and authenticated status service configuration.
