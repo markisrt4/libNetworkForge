@@ -52,7 +52,9 @@ bash ci/setup_quality_env.sh && bash ci/test_impact_vpn.sh full
 ```
 
 If the environment is already provisioned, run the full command directly.
-Full mode checks for both the Forge environment and Node.js before starting.
+Full mode checks the branch-pinned Forge CI version and Node.js before
+starting. When another branch uses a different Forge CI release, rerun
+`bash ci/setup_quality_env.sh` from the branch you want to test.
 A bootstrap download failure stops the combined command before any quality
 gate runs. Full mode uses the installed toolchain and does not bootstrap it.
 Use the offline smoke result as a development checkpoint. Record a skipped

@@ -20,6 +20,20 @@ if [[ "$mode" == full ]]; then
     if [[ ! -x .venv-quality/bin/forge-ci || ! -x .venv-quality/bin/python ]]; then
         echo 'Forge quality environment missing. Run bash ci/setup_quality_env.sh on a connected host.' >&2
         missing=true
+    else
+        required_forge="$(bash scripts/install_forge_ci.sh --version)"
+        if ! installed_forge="$(.venv-quality/bin/python -I -c \
+            'from importlib.metadata import version; print(version("forge-ci"))' 2>/dev/null)"; then
+            echo 'Cannot read the Forge CI version from .venv-quality.' >&2
+            missing=true
+        elif [[ "$installed_forge" != "$required_forge" ]]; then
+            printf 'Forge CI version mismatch: found %s, this branch requires %s.\n' \
+                "$installed_forge" "$required_forge" >&2
+            missing=true
+        fi
+        if [[ "$missing" == true ]]; then
+            echo 'Refresh this branch’s environment with bash ci/setup_quality_env.sh.' >&2
+        fi
     fi
     if [[ "$node_ready" == false ]]; then
         echo 'Full validation requires Node.js 18 or newer.' >&2
