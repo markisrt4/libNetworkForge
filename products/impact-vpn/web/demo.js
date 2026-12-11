@@ -6,34 +6,16 @@ const locationPicker = document.getElementById("location");
 const heading = document.getElementById("state");
 const indicator = document.getElementById("indicator");
 const detail = document.getElementById("detail");
-const destination = document.getElementById("destination");
-const regionPanel = document.getElementById("region-panel");
-const destinationDetail = document.getElementById("destination-detail");
-const descriptions = {
-    impact: "Browse through Impact VPN servers.",
-    home: "Access your home network while traveling.",
-    work: "Access your organization's approved VPN."
-};
 let state = "off";
-
 function target() {
-    if (destination.value === "home") return "My Home";
-    if (destination.value === "work") return "My Work";
-    return locationPicker.value;
+    return locationPicker ? locationPicker.value : hero.dataset.destination;
 }
-function updateDestination() {
-    regionPanel.hidden = destination.value !== "impact";
-    destinationDetail.textContent = descriptions[destination.value];
-}
-destination.addEventListener("change", updateDestination);
-updateDestination();
 
 function render(next) {
     state = next;
     hero.dataset.state = next;
     button.disabled = next === "connecting";
-    locationPicker.disabled = next !== "off";
-    destination.disabled = next !== "off";
+    if (locationPicker) locationPicker.disabled = next !== "off";
     if (next === "on") {
         heading.textContent = "You're connected";
         indicator.textContent = "● SIMULATED PROTECTION ACTIVE";
