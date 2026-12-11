@@ -2,6 +2,26 @@
 # Prepare deployment without enabling or starting networking services.
 set -euo pipefail
 
+recipe=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)/drivers/realtek/rtl8852cu/install.sh
+case "${1:-}" in
+    --plan)
+        bash "$recipe" --plan
+        echo "Router preparation is separate; no hotspot is activated."
+        exit 0
+        ;;
+    --drivers-only)
+        shift
+        exec bash "$recipe" "$@"
+        ;;
+    "")
+        [[ $# == 0 ]] || exit 2
+        ;;
+    *)
+        echo "Usage: install.sh [--plan | --drivers-only GCC_ARCHIVE GCC_SHA256 DRIVER_DEB DRIVER_SHA256 COUNTRY]" >&2
+        exit 2
+        ;;
+esac
+
 if [[ $(id -u) != 0 ]]; then
     echo "Run as root from a trusted checkout." >&2
     exit 1

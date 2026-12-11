@@ -1,0 +1,131 @@
+name: External MPP validation
+on:
+  push:
+    branches: [feature/hardware-deployment]
+    paths:
+      - 'deploy/drivers/**'
+      - 'deploy/kernels/libre-computer/rk3328/6.12/apply-*.py'
+      - '.github/workflows/external-mpp.yml'
+  workflow_dispatch:
+    inputs:
+      foundation_run:
+        description: Successful foundation build run ID containing Debian artifacts
+        required: false
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Validate shell scripts
+        run: |
+          for script in deploy/drivers/common/*.sh; do bash -n "$script"; done
+          bash -n deploy/drivers/rockchip/mpp/prepare.sh
+      - name: Extract pinned corrected source
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/kernel"
+          git -C "$RUNNER_TEMP/kernel" fetch --depth=1 https://github.com/libre-computer-project/libretech-linux.git 6b2d05eda9163695b46215049050e745090ef1c9
+          git -C "$RUNNER_TEMP/kernel" checkout --detach FETCH_HEAD
+          bash deploy/drivers/rockchip/mpp/prepare.sh "$RUNNER_TEMP/kernel" "$RUNNER_TEMP/mpp"
+          test -s "$RUNNER_TEMP/mpp/Kbuild"
+          test -s "$RUNNER_TEMP/mpp/required-symbols.txt"
+          test "$(wc -l < "$RUNNER_TEMP/mpp/required-symbols.txt")" -eq 4
+      - uses: actions/upload-artifact@v7
+        with:
+          name: experimental-mpp-source
+          path: ${{ runner.temp }}/mpp/
+          if-no-files-found: error
+  binary:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.foundation_run != '' }}
+    needs: source
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Download foundation Debian packages
+        uses: actions/download-artifact@v4
+        with:
+          name: renegade-experimental-debs
+          run-id: ${{ inputs.foundation_run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/packages
+      - uses: actions/download-artifact@v4
+        with:
+          name: experimental-mpp-source
+          path: ${{ runner.temp }}/mpp
+      - name: Install native ARM64 build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-14 gcc-aarch64-linux-gnu make binutils kmod libelf-dev libssl-dev
+      - name: Compile against native foundation headers
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/packages"
+          sha256sum -c SHA256SUMS
+          shopt -s nullglob
+          packages=(linux-headers-*-forge-foundation-*_arm64.deb)
+          test "${#packages[@]}" -eq 1
+          test "$(dpkg-deb -f "${packages[0]}" Architecture)" = arm64
+          dpkg-deb -x "${packages[0]}" "$RUNNER_TEMP/headers"
+          headers=("$RUNNER_TEMP"/headers/usr/src/linux-headers-*-forge-foundation-*)
+          test "${#headers[@]}" -eq 1
+          test "$(uname -m)" = aarch64
+          CROSS_COMPILE=aarch64-linux-gnu- CC=gcc-14 HOSTCC=gcc-14 bash "$GITHUB_WORKSPACE/deploy/drivers/common/build-module.sh" "${headers[0]}" "$RUNNER_TEMP/mpp"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: experimental-external-mpp
+          path: ${{ runner.temp }}/mpp/rk_vcodec.ko
+          if-no-files-found: error
+  bookworm-headers:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.foundation_run != '' }}
+    needs: source
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: renegade-experimental-debs
+          run-id: ${{ inputs.foundation_run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/packages
+      - uses: actions/download-artifact@v4
+        with:
+          name: experimental-mpp-source
+          path: ${{ runner.temp }}/mpp
+      - name: Repair and certify headers in native Bookworm
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/repaired"
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo:ro" -v "$RUNNER_TEMP:/work" debian:bookworm bash -euxo pipefail -c '
+            apt-get update
+            apt-get install -y gcc make binutils kmod file libelf-dev libssl-dev curl xz-utils ca-certificates
+            cd /work/packages
+            sha256sum -c SHA256SUMS
+            shopt -s nullglob
+            packages=(linux-headers-*-forge-foundation-*_arm64.deb)
+            test "${#packages[@]}" -eq 1
+            output="/work/repaired/${packages[0]}"
+            bash /repo/deploy/drivers/common/repackage-headers.sh "${packages[0]}" "$output"
+            dpkg-deb -x "$output" /work/bookworm-headers
+            headers=(/work/bookworm-headers/usr/src/linux-headers-*-forge-foundation-*)
+            test "${#headers[@]}" -eq 1
+            toolchain=arm-gnu-toolchain-14.2.rel1-aarch64-aarch64-none-linux-gnu
+            curl --fail --location --retry 3 "https://developer.arm.com/-/media/Files/downloads/gnu/14.2.rel1/binrel/$toolchain.tar.xz" -o /work/toolchain.tar.xz
+            tar -xJf /work/toolchain.tar.xz -C /work
+            prefix="/work/$toolchain/bin/aarch64-none-linux-gnu-"
+            CROSS_COMPILE="$prefix" CC="${prefix}gcc" HOSTCC=/usr/bin/gcc bash /repo/deploy/drivers/common/build-module.sh "${headers[0]}" /work/mpp
+          '
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bookworm-foundation-headers
+          path: ${{ runner.temp }}/repaired/
+          if-no-files-found: error
