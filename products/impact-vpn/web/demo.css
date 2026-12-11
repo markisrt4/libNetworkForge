@@ -78,3 +78,15 @@ a { color: #83edc5; }
 #camera-views svg { display: block; width: 100%; height: auto; }
 #camera-views figcaption { padding: 10px; font-size: 12px; color: #b5cfca; }
 [hidden] { display: none !important; }
+
+#server-search { width: 100%; min-height: 44px; border-radius: 12px; border: 1px solid #456660; background: #0b1e20; color: #eef8f5; padding: 10px; font: inherit; }
+.server-button { display: grid; grid-template-columns: 32px 1fr auto; gap: 10px; align-items: center; text-align: left; padding: 12px; background: #102829; color: #eef8f5; border: 1px solid #31504e; }
+.server-button[aria-pressed="true"] { border-color: #83edc5; background: #1c4038; }
+.server-button small { display: block; font-size: 11px; color: #b5cfca; font-weight: 400; }
+.server-button meter { width: 80px; height: 8px; display: block; }
+.server-flag { font-size: 24px; }
+.global-ring { fill: none; stroke: #83edc5; opacity: 0; }
+#global-hero[data-state="on"] .global-ring { animation: global-pulse 2s ease-out infinite; }
+#global-hero:not([data-state="on"]) #global-pin { opacity: .3; }
+@keyframes global-pulse { 0%, 100% { opacity: .2; stroke-width: 2; } 50% { opacity: .9; stroke-width: 5; } }
+@media (prefers-reduced-motion: reduce) { #global-hero[data-state="on"] .global-ring { animation: none; opacity: .7; } }
