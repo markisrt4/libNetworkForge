@@ -55,6 +55,10 @@ function render(next) {
         timer = window.setInterval(tick, 1000);
     }
     hero.dataset.state = next;
+    const map = hero.querySelector(".destination-map");
+    const metrics = hero.querySelector(".connection-metrics");
+    if (map) map.hidden = next === "off";
+    if (metrics) metrics.hidden = next !== "on";
     button.disabled = next === "connecting";
     if (locationPicker) locationPicker.disabled = next !== "off";
     if (next === "on") {
@@ -70,7 +74,7 @@ function render(next) {
     } else {
         heading.textContent = "Your privacy starts here";
         indicator.textContent = "● READY TO CONNECT";
-        detail.textContent = "Choose your destination and connect in one tap.";
+        detail.textContent = "Connect to " + target() + " to start your demo session.";
         button.textContent = "Connect";
     }
 }
@@ -83,4 +87,4 @@ button.addEventListener("click", () => {
         window.setTimeout(() => render("on"), 1100);
     }
 });
-render(hero.dataset.previewConnected === "true" ? "on" : "off");
+render("off");
