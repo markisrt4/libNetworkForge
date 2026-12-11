@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Apply the RK3328-specific DMA policy to the pinned kernel source."""
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
 
 def main() -> None:
