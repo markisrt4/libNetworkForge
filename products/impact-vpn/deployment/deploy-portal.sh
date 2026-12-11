@@ -5,7 +5,7 @@ product="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 site=/etc/nginx/sites-available/impact-vpn
 enabled=/etc/nginx/sites-enabled/impact-vpn
 root=/var/www/impact
-assets=(index.html style.css setup.html demo.html demo.css demo.js home.html work.html vpn-info.html)
+assets=(index.html style.css setup.html demo.html demo.css demo.js home.html work.html vpn-info.html impact.html impact.js)
 landing="${IMPACT_PORTAL_LANDING:-status}"
 case "$landing" in
     status|demo) ;;
@@ -102,6 +102,7 @@ for attempt in {1..15}; do
     if verify_page demo.html "$product/web/demo.html" &&
         verify_page home.html "$product/web/home.html" &&
         verify_page work.html "$product/web/work.html" &&
+        verify_page impact.html "$product/web/impact.html" &&
         { [[ $landing != demo ]] || verify_page "" "$product/web/demo.html"; }; then
         ready=yes
         break
