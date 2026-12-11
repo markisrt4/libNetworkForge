@@ -1,0 +1,25 @@
+# Informational HTTP only. Enable only after LAN address and firewall verification.
+server {
+    listen 192.168.50.1:80;
+    server_name impact.vpn impact.home.arpa 192.168.50.1;
+    root /var/www/impact;
+    index index.html;
+    allow 192.168.50.0/24;
+    deny all;
+    add_header Content-Security-Policy "default-src 'none'; style-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header Cache-Control no-store always;
+    location = /demo.html {
+        add_header Content-Security-Policy "default-src 'none'; style-src 'self'; script-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy no-referrer always;
+        add_header Cache-Control no-store always;
+        limit_except GET { deny all; }
+        try_files $uri =404;
+    }
+    location / {
+        limit_except GET { deny all; }
+        try_files $uri $uri/ =404;
+    }
+}

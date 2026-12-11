@@ -3,6 +3,14 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 version=0.10.4
+if [[ "${1:-}" == --version && "$#" == 1 ]]; then
+    printf '%s\n' "$version"
+    exit 0
+fi
+if [[ "$#" != 0 ]]; then
+    echo 'Usage: bash scripts/install_forge_ci.sh [--version]' >&2
+    exit 2
+fi
 artifact_dir="$(mktemp -d)"
 trap 'rm -rf "$artifact_dir"' EXIT
 export FORGE_CI_DIST_REPOSITORY="${FORGE_CI_DIST_REPOSITORY:-markisrt4/forge-ci-dist}"
