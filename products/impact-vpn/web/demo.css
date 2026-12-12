@@ -93,3 +93,21 @@ a { color: #83edc5; }
 
 .hero[data-state="connecting"] .map-tunnel { opacity: .6; animation: tunnel-flow 1.2s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .hero[data-state="connecting"] .map-tunnel { animation: none; } }
+
+#settings section, #admin-session, #join {
+    padding: 18px; border: 1px solid #31504e; border-radius: 18px;
+    background: #102829; margin-top: 16px; overflow-wrap: anywhere;
+}
+#settings label, #admin-session label { display: block; margin: 14px 0 6px; }
+#settings input, #admin-session input, #settings select {
+    display: block; width: 100%; font: inherit; color: #eef8f5; background: #081719;
+    border: 1px solid #658983; padding: 12px; min-height: 50px; border-radius: 12px;
+}
+.secondary, #admin-logout { background: #203e40; color: #9bf7d6; }
+#nearby button, #saved button { padding: 14px; text-align: left; overflow-wrap: anywhere; }
+#nearby small { display: block; font-weight: 500; margin-top: 4px; }
+#internet-feedback { overflow-wrap: anywhere; color: #a9f6d9; }
+:focus-visible { outline: 3px solid #ffdc94; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+    #settings * { transition: none; animation: none; }
+}

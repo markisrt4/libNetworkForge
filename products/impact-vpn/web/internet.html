@@ -14,19 +14,52 @@
 <div class="halo" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="25"/><ellipse cx="32" cy="32" rx="12" ry="25"/><path d="M7 32h50M12 19h40M12 45h40"/></svg></div>
 <h1>Get online</h1>
 <p>Choose a nearby Wi-Fi network to connect your Impact device.</p>
-<p id="internet-feedback" role="status">Wi-Fi setup is not available on this page yet.</p>
+<p id="internet-feedback" role="status">Open your device’s secure address to set up Wi-Fi. You’ll find it in your setup instructions.</p>
 </section>
 <section class="location">
 <h2>Using an internet cable?</h2>
-<p>Plug it into your Impact device.</p>
+<p>Just plug it in. We'll take care of the rest.</p>
 </section>
+<section id="admin-session" aria-labelledby="admin-title" hidden>
+<h2 id="admin-title">Appliance administration</h2>
+<form id="admin-login" method="post" action="/api/v1/session" hidden>
+<label for="admin-password">Administrator password</label>
+<input id="admin-password" type="password" autocomplete="current-password" required disabled>
+<button type="submit">Sign in</button>
+</form>
+<button type="button" id="admin-logout" hidden>Sign out</button>
+<p id="admin-feedback" role="status"></p>
+</section>
+<div id="settings" hidden>
 <section class="location">
 <h2>Nearby Wi-Fi networks</h2>
-<p>Secure setup must be enabled before you can scan or join a network.</p>
-<button type="button" disabled>Find Wi-Fi networks</button>
+<button id="refresh" class="secondary">Refresh networks</button>
+<p id="progress" role="status"></p>
+<button id="stop" hidden>Cancel</button>
+<button id="disconnect" class="secondary" hidden>Disconnect Wi-Fi</button>
+<div id="nearby"></div>
+<button id="manual" class="secondary">Add a hidden network</button>
+<form id="join" hidden method="post">
+<h3 id="selected"></h3>
+<div id="custom">
+<label>Wi-Fi name<input id="network" maxlength="32"></label>
+<label>Security<select id="mode"><option value="wpa-psk">WPA2 Personal</option><option value="sae">WPA3 Personal</option><option value="open">Open</option></select></label>
+</div>
+<div id="secret">
+<label>Wi-Fi password<input type="password" id="key" autocomplete="off" maxlength="63" disabled></label>
+<button type="button" class="secondary" id="reveal">Show password</button>
+</div>
+<p id="disclosure" hidden>This network is open. Others nearby may be able to read your traffic.</p>
+<button>Connect</button>
+<button type="button" class="secondary" id="close">Cancel</button>
+</form>
 </section>
+<section class="location"><h2>Saved networks</h2><div id="saved"></div></section>
+</div>
 <p>Your Impact device can be accessed locally even without internet.</p>
 <footer><a href="demo.html">Return to dashboard</a><span>Powered by NetworkForge</span></footer>
 </main>
+<script src="session.js"></script>
+<script src="internet.js"></script>
 </body>
 </html>

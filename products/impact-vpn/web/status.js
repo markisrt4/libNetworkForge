@@ -5,7 +5,7 @@ const internet = document.getElementById("internet-status");
 const detail = document.getElementById("status-detail");
 const messages = new Map([
     ["unknown", ["Protection not verified", "Open the setup guide for connection help."]],
-    ["offline", ["Internet disconnected", "Check the Ethernet cable or your internet connection."]],
+    ["offline", ["Internet disconnected", "Check the internet cable or your internet connection."]],
     ["connecting", ["Connecting", "Wait for protection to connect."]],
     ["blocked", ["Internet traffic blocked", "Open the setup guide for connection help."]],
     ["protected", ["VPN protection active", "Your appliance has verified the VPN connection."]],

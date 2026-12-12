@@ -1,0 +1,30 @@
+[Unit]
+Description=Impact local administration
+After=impact-radio.service
+Wants=impact-radio.service
+
+[Service]
+User=impact-web
+Group=www-data
+SupplementaryGroups=impact-web
+RuntimeDirectory=impact-web
+RuntimeDirectoryMode=0750
+WorkingDirectory=/opt/impact-management
+LoadCredential=admin:/etc/impact/admin
+Environment=IMPACT_CREDENTIAL_FILE=%d/admin
+Environment=IMPACT_MANAGEMENT=yes
+Environment=IMPACT_ORIGIN=https://@HOST@
+ExecStart=/usr/bin/gunicorn --workers 1 --threads 4 --umask 7 --bind unix:/run/impact-web/app.sock backend.wsgi:application
+Restart=on-failure
+RestartSec=3
+ProtectSystem=strict
+ProtectHome=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+InaccessiblePaths=/run/dbus /etc/NetworkManager
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

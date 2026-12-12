@@ -8,6 +8,7 @@ case "${1:-plan}" in
         bash "$directory/enable-ap-autostart.sh" plan
         bash "$directory/enable-portal-autostart.sh" plan
         bash "$directory/deploy-portal.sh" plan
+        bash "$directory/management.sh" plan
         exit 0 ;;
     install) ;;
     *) echo "Usage: $0 {plan|install}" >&2; exit 2 ;;
@@ -31,6 +32,9 @@ echo "===== Persistent portal ====="
 bash "$directory/enable-portal-autostart.sh" enable
 echo "===== Website deployment ====="
 bash "$directory/deploy-portal.sh" install
+if [[ -n ${IMPACT_HOST:-} ]]; then
+    bash "$directory/management.sh" install "$IMPACT_HOST" "${IMPACT_CERT:?}" "${IMPACT_KEY:?}"
+fi
 echo "===== Acceptance ====="
 [[ $(nmcli -g connection.autoconnect connection show impact-vpn-ap) == yes ]]
 [[ $(systemctl show nginx -p Restart --value) == on-failure ]]

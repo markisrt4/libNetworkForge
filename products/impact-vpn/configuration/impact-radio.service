@@ -1,0 +1,27 @@
+[Unit]
+Description=Impact dedicated wireless controller
+After=NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+WorkingDirectory=/opt/impact-management
+Group=impact-web
+RuntimeDirectory=impact-radio
+RuntimeDirectoryMode=0750
+StateDirectory=impact-radio
+StateDirectoryMode=0700
+Environment=LC_ALL=C.UTF-8
+ExecStart=/usr/bin/python3 -B -m backend.broker
+Restart=on-failure
+RestartSec=3
+ProtectSystem=strict
+ReadWritePaths=/etc/NetworkManager/system-connections
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+LimitCORE=0
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

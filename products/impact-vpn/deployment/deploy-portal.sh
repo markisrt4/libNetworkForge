@@ -5,7 +5,7 @@ product="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 site=/etc/nginx/sites-available/impact-vpn
 enabled=/etc/nginx/sites-enabled/impact-vpn
 root=/var/www/impact
-assets=(index.html style.css setup.html demo.html demo.css demo.js home.html work.html vpn-info.html impact.html impact.js internet.html)
+assets=(index.html style.css setup.html demo.html demo.css demo.js home.html work.html vpn-info.html impact.html impact.js internet.html internet.js session.js status.js)
 landing="${IMPACT_PORTAL_LANDING:-status}"
 case "$landing" in
     status|demo) ;;
@@ -31,6 +31,7 @@ ip -o -4 addr show | grep -F ' 192.168.50.1/24 ' >/dev/null
 systemctl is-active --quiet nginx
 nginx -t
 [[ -d $root && ! -L $root && -f $site && ! -L $site ]]
+if grep -Eiq "(ssl|443|include[[:space:]])" "$site"; then echo "Refusing to replace custom or TLS configuration" >&2; exit 1; fi
 [[ -L $enabled && $(readlink -f "$enabled") == "$site" ]]
 for asset in "${assets[@]}"; do
     [[ -f $product/web/$asset && ! -L $root/$asset ]]
