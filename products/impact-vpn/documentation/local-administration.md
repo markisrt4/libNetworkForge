@@ -1,5 +1,7 @@
 # Local administration
 
+For the restricted radio service and HTTPS deployment use the [management guide](internet-management.md). The standalone status example below omits Wi-Fi management.
+
 The administration service supports initial local credential enrollment, HTTPS
 sign-in, read-only appliance status and sign-out. A technician must prepare the
 LAN and provision a certificate trusted by customer devices. The HTTP
@@ -60,6 +62,7 @@ address exists and verify recovery when it disappears and returns.
 - The default status provider reports unknown. Attach an adapter using the
   verified managed VPN runtime before exposing any protection action.
 
-This service has no configuration mutation endpoint. Add independent tests
-for authenticated configuration transitions and CSRF before exposing setup
-or VPN control operations.
+The default service has no mutation endpoints. The dedicated deployment
+enables the restricted Wi-Fi API with IMPACT_MANAGEMENT=yes. It uses a
+root-owned credential delivered to the worker via systemd LoadCredential.
+There are no VPN control operations.

@@ -19,7 +19,7 @@ def exchange(data: dict[str, str]) -> dict[str, object]:
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
         client.settimeout(2)
         client.connect("/run/impact-radio/control")
-        client.sendall(json.dumps(data).encode() + b"\n")
+        client.sendall(json.dumps(data, ensure_ascii=False).encode() + b"\n")
         with client.makefile("rb") as stream:
             result = json.loads(stream.readline(262144))
             if not isinstance(result, dict):

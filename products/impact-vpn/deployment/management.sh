@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Install a separate HTTPS virtual host on the existing prototype LAN.
 set -Eeuo pipefail
+umask 022
+trap 'echo "Management preflight or transaction failed at line $LINENO" >&2' ERR
 product=$(cd "$(dirname "$0")/.." && pwd)
 radio=/etc/systemd/system/impact-radio.service
 web=/etc/systemd/system/impact-web.service
@@ -58,6 +60,7 @@ PY
     if ! id impact-web >/dev/null 2>&1; then
         useradd --system --user-group --no-create-home --shell /usr/sbin/nologin impact-web
     fi
+    [[ $(getent passwd impact-web | cut -d: -f7) == /usr/sbin/nologin ]]
     [[ $(id -Gn impact-web) == impact-web && $(id -u impact-web) != 0 ]]
 fi
 backup=$(mktemp -d /var/backups/impact-management.XXXXXXXX)
@@ -91,13 +94,16 @@ if [[ $1 == install ]]; then
     install -d -m 0755 "$app" "$app/backend" "$app/web"
     install -m 0644 backend/*.py "$app/backend/"
     install -m 0644 web/* "$app/web/"
+    [[ -z $(find ../../src/networkforge web backend -type l -print -quit) ]]
     cp -R ../../src/networkforge "$app/"
     find "$app" -name '*.pyc' -delete
     for source in web/*; do cmp "$source" "$app/$source"; done
     install -m 0644 configuration/impact-radio.service "$radio"
     sed "s|@HOST@|$2|g" configuration/impact-web.service > "$web"
     sed -e "s|@HOST@|$2|g" -e "s|@CERT@|$3|g" -e "s|@KEY@|$4|g" configuration/management.conf > "$site"
-    sha256sum "$radio" "$web" "$site" "$app"/web/* "$app"/backend/*.py > "$app/.impact-owned"
+    { sha256sum "$radio" "$web" "$site" "$app"/web/* "$app"/backend/*.py
+      find "$app/networkforge" -type f -name '*.py' -exec sha256sum {} +
+    } > "$app/.impact-owned"
 fi
 systemctl daemon-reload
 nginx -t

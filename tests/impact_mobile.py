@@ -14,7 +14,7 @@ def route(r):
     path = r.request.url.split("/", 3)[3]
     if path.startswith("api/"):
         action = path.split("/")[-1]
-        calls.append((action, r.request.post_data))
+        calls.append(action)
         if action == "scan":
             state["networks"] = [{"name": bad, "id": "sample", "security": "wpa-psk", "signal": 72}]
         if action == "connect":
@@ -43,7 +43,22 @@ with sync_playwright() as p:
     page.locator("#stop").click()
     page.get_by_text("Cancelled.").wait_for()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.locator("#manual").click()
+    page.locator("#network").fill("Hidden")
+    page.locator("#mode").select_option("open")
+    assert page.locator("#disclosure").is_visible() and page.locator("#key").is_disabled()
+    page.locator("#close").click()
+    state.update(error="", saved={"one": bad}, active="one", cable=False, internet=True)
+    page.goto("https://device.example/demo.html")
+    page.get_by_text("Internet connected · " + bad).wait_for()
+    assert not page.locator("img").count()
+    state.update(portal=True, internet=False)
+    page.goto("https://device.example/internet.html")
+    page.get_by_text("You're connected to Wi-Fi. Sign in to get internet access.").wait_for()
+    page.get_by_text("✓ Connected · " + bad).wait_for()
+    count = len(calls)
     page.goto("http://device.example/internet.html")
     assert page.locator("#key").is_disabled() and page.locator("#settings").is_hidden()
-    print("Mobile flow OK", [a for a, b in calls])
+    assert len(calls) == count
+    print("Mobile flow OK", calls)
     browser.close()

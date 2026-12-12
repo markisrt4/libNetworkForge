@@ -171,6 +171,12 @@ class Wireless(NetworkManagerBackend):
             raise LifecycleError("unmanaged")
         return profile, bytes(wifi["ssid"]).decode()
 
+    def _persisted(self, uid: str) -> bool:
+        path = self.settings.GetConnectionByUuid(uid, timeout=3)
+        profile = self.bus.get_object(NM, path, introspect=False)
+        props = self.db.Interface(profile, "org.freedesktop.DBus.Properties")
+        return not props.Get(NM + ".Settings.Connection", "Unsaved", timeout=3)
+
     def saved(self) -> dict[str, str]:
         """! @brief Enumerate authorized profiles.
         @return UUID to display name mapping.
@@ -178,7 +184,10 @@ class Wireless(NetworkManagerBackend):
         return {
             uid: self._owned(uid)[1]
             for uid in self._uuids()
-            if uid == str(UUID(uid)) and (self.registry / uid).is_file() and uid != self.pending
+            if uid == str(UUID(uid))
+            and (self.registry / uid).is_file()
+            and uid != self.pending
+            and self._persisted(uid)
         }
 
     def current(self) -> str | None:
@@ -246,11 +255,10 @@ class Wireless(NetworkManagerBackend):
         """! @brief Activate only on the verified device.
         @param uid Managed UUID.
         """
-        profile, _ = self._owned(uid)
+        self._owned(uid)
+        path = self.settings.GetConnectionByUuid(uid, timeout=3)
         obj = self.db.ObjectPath
-        self.manager.ActivateConnection(
-            obj(profile.object_path), obj(self._device()), obj("/"), timeout=5
-        )
+        self.manager.ActivateConnection(obj(path), obj(self._device()), obj("/"), timeout=5)
 
     def state(self, uid: str) -> tuple[int, int]:
         """! @brief Query state without logging D-Bus errors.
@@ -301,6 +309,8 @@ class Wireless(NetworkManagerBackend):
         @param uid Failed UUID.
         @param previous Prior UUID.
         """
+        if previous == uid and self.current() == uid:
+            return
         if uid == self.pending or self.current() == uid:
             self.remove(uid, uid == self.pending)
         if previous and self.current() is None:

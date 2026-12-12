@@ -1,5 +1,7 @@
 # Impact VPN
 
+See [Get online](documentation/get-online.md) and the [HTTPS installation, API and hardware acceptance guide](documentation/internet-management.md).
+
 Impact VPN is a portable VPN appliance product built on libNetworkForge. Product branding and customer workflows belong here; reusable networking and VPN mechanisms belong in the library.
 
 ## Customer experience

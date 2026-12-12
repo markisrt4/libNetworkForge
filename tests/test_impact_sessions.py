@@ -16,6 +16,7 @@ path.insert(0, str(Path(__file__).resolve().parents[1] / "products" / "impact-vp
 from backend.application import create_application
 from backend.credentials import Credential, initialize
 from backend.http import StatusApplication
+from backend.internet import Internet
 from backend.sessions import SessionApplication
 
 _PASSWORD = "a local test password"
@@ -124,6 +125,32 @@ class SessionTest(unittest.TestCase):
         authenticated["HTTP_COOKIE"] = headers["Set-Cookie"].split(";", 1)[0]
         self.now += 901
         self.assertEqual(self.request(**authenticated)[0], "401")
+
+    def test_management_authentication(self) -> None:
+        self.app.internet = Internet()
+        args = {
+            "PATH_INFO": "/api/v1/internet/scan",
+            "HTTP_X_IMPACT_REQUEST": "1",
+            "REMOTE_USER": "admin",
+            "CONTENT_LENGTH": "2",
+            "wsgi.input": io.BytesIO(b"{}"),
+        }
+        with patch("backend.internet.exchange", return_value={"phase": "scan"}) as exchange:
+            self.assertEqual(self.request(**args)[0], "401")
+            _, headers = self.request()
+            args["HTTP_COOKIE"] = headers["Set-Cookie"].split(";")[0]
+            for changes in (
+                {"HTTP_X_IMPACT_REQUEST": ""},
+                {"HTTP_ORIGIN": "null"},
+                {"wsgi.url_scheme": "http", "HTTP_X_FORWARDED_PROTO": "https"},
+                {"REMOTE_ADDR": "203.0.113.10", "HTTP_X_FORWARDED_FOR": "192.168.50.2"},
+            ):
+                self.assertEqual(self.request(**{**args, **changes})[0], "403")
+            exchange.assert_not_called()
+            self.assertEqual(self.request(**args)[0], "202")
+            self.now += 901
+            self.assertEqual(self.request(**args)[0], "401")
+            exchange.assert_called_once_with({"action": "scan"})
 
     def test_access_csrf_and_rate_limit(self) -> None:
         self.assertEqual(self.request(HTTP_ORIGIN="https://wrong.example")[0], "403")

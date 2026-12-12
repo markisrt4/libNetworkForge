@@ -53,11 +53,11 @@ class Controller:
         return Wireless(self.adapter, Path("/var/lib/impact-radio"), self.lan)
 
     def monitor(self) -> None:
-        radio = self.radio()
         last = None
         while True:
             data: Snapshot = {}
             try:
+                radio = self.radio()
                 data = observe(
                     self.wired, self.adapter.interface, self.adapter.lan_interface, self.probe
                 )
@@ -180,7 +180,10 @@ class Handler(socketserver.StreamRequestHandler):
 
     def handle(self) -> None:
         try:
-            data = json.loads(self.rfile.readline(4097))
+            raw = self.rfile.readline(4097)
+            if len(raw) > 4096 or not raw.endswith(b"\n"):
+                raise ValueError
+            data = json.loads(raw)
             if not isinstance(data, dict) or not all(isinstance(v, str) for v in data.values()):
                 raise ValueError
             result = self.controller.request(data.pop("action"), data)
@@ -198,6 +201,7 @@ if __name__ == "__main__":
         config.get("probe", ""),
         config.get("vpn_uuid", ""),
     )
+    Handler.controller.radio()  # Fail startup if system bus access is unavailable.
     path = Path("/run/impact-radio/control")
     path.unlink(missing_ok=True)
     with socketserver.UnixStreamServer(str(path), Handler) as server:
