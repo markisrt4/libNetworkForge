@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 
 from .credentials import Credential
 from .http import StartResponse, StatusApplication, is_secure_lan_request
+from .internet import PREFIX, Internet
 
 _COOKIE = "__Host-impact_session"
 _LOGIN = "/api/v1/session"
@@ -36,6 +37,7 @@ class SessionApplication:
         credential: Credential,
         origin: str,
         clock: Callable[[], float],
+        internet: Internet | None = None,
     ) -> None:
         parsed = urlsplit(origin)
         if (
@@ -45,6 +47,7 @@ class SessionApplication:
             or origin != f"https://{parsed.netloc}"
         ):
             raise ValueError("Configure the exact HTTPS management origin")
+        self.internet = internet
         self.status = status
         self.credential = credential
         self.origin = origin
@@ -64,6 +67,10 @@ class SessionApplication:
             return self._session_request(environ, start_response, token, now)
         with self.lock:
             authenticated = self.sessions.get(token, 0) > now
+        if self.internet and str(environ.get("PATH_INFO", "")).startswith(PREFIX):
+            if not authenticated:
+                return self._respond(start_response, "401 Unauthorized")
+            return self.internet.respond(environ, self.origin, start_response)
         identity = "admin" if authenticated else ""
         return self.status({**environ, "REMOTE_USER": identity}, start_response)
 
@@ -119,12 +126,16 @@ class SessionApplication:
             return None
         try:
             value = json.loads(cast(RequestBody, environ["wsgi.input"]).read(int(length)))
-        except (UnicodeError, ValueError, KeyError):
+        except (UnicodeError, ValueError, KeyError, RecursionError):
             return None
         if not isinstance(value, dict) or set(value) != {"password"}:
             return None
         password = value.get("password")
-        return password if isinstance(password, str) else None
+        return (
+            password
+            if isinstance(password, str) and password.encode("utf-8", "ignore").decode() == password
+            else None
+        )
 
     @staticmethod
     def _cookie(header: object) -> str:

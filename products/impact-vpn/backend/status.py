@@ -34,6 +34,17 @@ def _valid_clock(value: float) -> bool:
     return type(value) in (float, int) and 0 <= value <= float_info.max
 
 
+def fresh(evidence: Evidence, now: float, max_age: float = 10.0) -> bool:
+    """Validate observations independently of VPN availability."""
+    return (
+        isinstance(evidence, Evidence)
+        and all(_valid_clock(x) for x in (now, max_age, evidence.observed_at))
+        and max_age > 0
+        and 0 <= now - evidence.observed_at <= max_age
+        and type(evidence.internet) is bool
+    )
+
+
 def protection_status(evidence: Evidence | None, now: float, max_age: float = 10.0) -> Protection:
     """Return a conservative state from fresh, consistent observations."""
     if not isinstance(evidence, Evidence) or not all(

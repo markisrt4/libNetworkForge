@@ -9,6 +9,7 @@ from time import monotonic
 from .api import StatusSource
 from .credentials import Credential
 from .http import StatusApplication
+from .internet import Internet
 from .sessions import SessionApplication
 
 
@@ -27,5 +28,8 @@ def create_application(
     settings = os.environ if config is None else config
     lan = IPv4Network(settings.get("IMPACT_LAN", "192.168.50.0/24"))
     credential = Credential.load(Path(settings["IMPACT_CREDENTIAL_FILE"]))
+    internet = Internet(source) if settings.get("IMPACT_MANAGEMENT") == "yes" else None
+    if source is None and internet:
+        source = internet
     status = StatusApplication(UnavailableStatus() if source is None else source, monotonic, lan)
-    return SessionApplication(status, credential, settings["IMPACT_ORIGIN"], monotonic)
+    return SessionApplication(status, credential, settings["IMPACT_ORIGIN"], monotonic, internet)

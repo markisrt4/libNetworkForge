@@ -1,6 +1,7 @@
 """! @brief Read-only discovery for a dedicated upstream Wi-Fi adapter."""
 
 import re
+import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -40,7 +41,20 @@ class UpstreamAdapter:
             if not re.fullmatch(r"(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}", mac):
                 raise LifecycleError("Invalid adapter address")
             try:
-                actual = (sysfs / name / "address").read_text(encoding="utf-8").strip()
+                if sysfs == Path("/sys/class/net"):
+                    # The live address can change during a randomized scan.
+                    result = subprocess.run(
+                        ["ethtool", "-P", name],
+                        check=False,
+                        capture_output=True,
+                        timeout=3,
+                        text=True,
+                    )
+                    actual = result.stdout.partition(": ")[2].strip()
+                    if result.returncode or actual == "00:00:00:00:00:00":
+                        raise LifecycleError("Permanent address unavailable")
+                else:
+                    actual = (sysfs / name / "address").read_text(encoding="utf-8").strip()
             except OSError:
                 raise LifecycleError("Adapter unavailable") from None
             if actual.lower() != mac.lower():
@@ -89,8 +103,15 @@ def parse_scan(output: str) -> list[NearbyNetwork]:
         name, signal, security = fields
         if not name or name == "--":
             continue
-        if not signal.isascii() or not signal.isdecimal() or not 0 <= int(signal) <= 100:
+        if (
+            len(signal) > 3
+            or not signal.isascii()
+            or not signal.isdecimal()
+            or not 0 <= int(signal) <= 100
+        ):
             raise LifecycleError("Invalid signal strength")
+        if len(name.encode()) > 32 or not name.isprintable():
+            continue
         network = NearbyNetwork(name, int(signal), security)
         key = (name, security)
         if key not in networks or networks[key].signal < network.signal:
@@ -111,9 +132,21 @@ def scan_upstream(
     @return Nearby network observations.
     """
     adapter.verify(sysfs)
-    output = runner([
-        "--terse", "--escape", "yes", "--fields", "SSID,SIGNAL,SECURITY",
-        "device", "wifi", "list", "ifname", adapter.interface, "--rescan", "yes",
-    ])
+    output = runner(
+        [
+            "--terse",
+            "--escape",
+            "yes",
+            "--fields",
+            "SSID,SIGNAL,SECURITY",
+            "device",
+            "wifi",
+            "list",
+            "ifname",
+            adapter.interface,
+            "--rescan",
+            "yes",
+        ]
+    )
     adapter.verify(sysfs)
     return parse_scan(output)

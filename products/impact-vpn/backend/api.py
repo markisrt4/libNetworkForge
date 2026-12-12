@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from typing import Protocol, TypedDict
 
-from .status import Evidence, Protection, protection_status
+from .status import Evidence, fresh, protection_status
 
 
 class StatusSource(Protocol):
@@ -45,8 +45,9 @@ def get_status(
         return 401, {"error": "authentication_required"}
     try:
         evidence = source.observe()
-        state = protection_status(evidence, clock())
+        now = clock()
+        state = protection_status(evidence, now)
     except (OSError, RuntimeError, ValueError):
         return 503, {"error": "status_unavailable"}
-    internet = evidence.internet if evidence and state is not Protection.UNKNOWN else None
+    internet = evidence.internet if evidence and fresh(evidence, now) else None
     return 200, {"protection": state.value, "internet": internet}
