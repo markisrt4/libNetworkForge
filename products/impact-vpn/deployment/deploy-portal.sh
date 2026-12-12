@@ -5,7 +5,7 @@ product="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 site=/etc/nginx/sites-available/impact-vpn
 enabled=/etc/nginx/sites-enabled/impact-vpn
 root=/var/www/impact
-assets=(index.html style.css setup.html demo.html demo.css demo.js home.html work.html vpn-info.html impact.html impact.js)
+assets=(index.html style.css setup.html demo.html demo.css demo.js home.html work.html vpn-info.html impact.html impact.js internet.html)
 landing="${IMPACT_PORTAL_LANDING:-status}"
 case "$landing" in
     status|demo) ;;
