@@ -29,6 +29,11 @@ The local root broker uses Debian python3-dbus and the system bus. The web proce
 
 The library checks ethtool permanent addresses independently of randomized scan addresses, distinct sysfs PHY paths, the configured AP UUID on its expected interface and the current upstream owner. Use stable interface naming across USB replug. Drivers without permanent addresses or independent PHY information fail closed. Do not alias radios or share the upstream interface with another manager. Unknown active profiles block operations. Management AP configuration, firewall, DHCP and DNS services are outside the mutation API.
 
+The browser presentation in `internet.js` accepts an injected internet adapter.
+`internet-api.js` owns HTTP routes, headers and serialization; the simulator
+provides its own request transport. No radio interfaces or socket addresses
+belong in the presentation.
+
 ## Session and radio API
 
 Use the existing [session protocol](local-administration.md) over trusted HTTPS. All radio paths start with `/api/v1/internet/`. Send the session cookie and `X-Impact-Request: 1` on every call. POST also requires the exact configured Origin and JSON object of at most 2048 bytes with string values. No CORS. SameSite Strict, a non-simple header and exact origin checks prevent cross-site mutations. There are 120 radio calls per minute per worker. Sign out with DELETE on `/api/v1/session`.

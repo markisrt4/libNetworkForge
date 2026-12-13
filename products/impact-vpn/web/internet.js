@@ -1,6 +1,6 @@
 "use strict";
 
-function startInternet(request) {
+function startInternet(internet) {
     const el = id => document.getElementById(id);
     const settings = el("settings");
     const feedback = el("internet-feedback");
@@ -102,11 +102,7 @@ function startInternet(request) {
             el("progress").textContent = action === "connect" ? "Connecting…" : "Please wait…";
         }
         try {
-            const response = await request("/api/v1/internet/" + action, {
-                method: read ? "GET" : "POST", cache: "no-store", redirect: "error",
-                headers: {"X-Impact-Request":"1", "Content-Type":"application/json"},
-                body: read ? undefined : JSON.stringify(args), signal: AbortSignal.timeout(6000)
-            });
+            const response = await internet.execute(action, args);
             if (id !== generation) return;
             if (settings) document.dispatchEvent(new CustomEvent("impact-session-status", {detail:response.status}));
             if (response.status === 401) {
@@ -157,6 +153,4 @@ function startInternet(request) {
     send("status");
 }
 
-if (location.protocol === "https:") {
-    startInternet(fetch);
-}
+

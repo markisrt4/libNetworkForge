@@ -47,7 +47,7 @@
             document.getElementById("admin-password").autocomplete = "off";
             startSession(request);
         }
-        if (typeof startInternet === "function") startInternet(request);
+        if (typeof startInternet === "function") startInternet(createInternetApi(request));
         if (typeof refreshStatus === "function") refreshStatus(request);
         const hero = document.querySelector("#global-hero, #hero");
         if (hero) {
