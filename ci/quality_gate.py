@@ -25,15 +25,19 @@ def main(argv: list[str] | None = None) -> int:
         "--checks-only", action="store_true", help="Run static checks without the test suites"
     )
     args = parser.parse_args(argv)
+    installer = ["bash", "scripts/install_forge_ci.sh"]
+    pin = subprocess.run(
+        [*installer, "--version"], cwd=PROJECT_ROOT, stdout=subprocess.PIPE, text=True, check=False
+    )
+    if pin.returncode:
+        return pin.returncode
     try:
         installed = version("forge-ci")
     except PackageNotFoundError:
         installed = None
     interpreter = sys.executable
-    if installed != "0.8.0":
-        result = subprocess.run(
-            ["bash", "scripts/install_forge_ci.sh"], cwd=PROJECT_ROOT, check=False
-        )
+    if installed != pin.stdout.strip():
+        result = subprocess.run(installer, cwd=PROJECT_ROOT, check=False)
         if result.returncode:
             return result.returncode
         interpreter = str(PROJECT_ROOT / ".venv-quality" / "bin" / "python")
