@@ -58,3 +58,26 @@ test("HTTPS dashboard rejects missing and contradictory status", async () => {
         throw new Error("offline");
     }), "Protection not verified");
 });
+
+test("internet adapter supports injected transport and API prefix", async () => {
+    const source = readFileSync(
+        join(__dirname, "../products/impact-vpn/web/internet-api.js"), "utf8",
+    );
+    const context = { location: { protocol: "http:" }, AbortSignal };
+    runInNewContext(source, context);
+    const calls = [];
+    const api = context.createInternetApi(async (path, options) => {
+        calls.push({ path, options });
+        return { status: 202 };
+    }, "/test/internet/");
+    await api.execute("status");
+    await api.execute("connect", { id: "sample", password: "test-only" });
+    assert.equal(calls[0].path, "/test/internet/status");
+    assert.equal(calls[0].options.method, "GET");
+    assert.equal(calls[0].options.body, undefined);
+    assert.equal(calls[1].path, "/test/internet/connect");
+    assert.equal(calls[1].options.method, "POST");
+    assert.equal(calls[1].options.credentials, "same-origin");
+    assert.equal(calls[1].options.headers["X-Impact-Request"], "1");
+    assert.equal(JSON.parse(calls[1].options.body).id, "sample");
+});
