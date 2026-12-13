@@ -1,5 +1,7 @@
 """Exercise management transaction in a temporary replica with service doubles."""
 
+import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -10,6 +12,8 @@ PRODUCT = Path(__file__).resolve().parents[1] / "products/impact-vpn"
 
 @pytest.fixture
 def appliance(tmp_path):
+    bash = shutil.which("bash")
+    assert bash is not None, "Deployment tests require Bash"
     commands = tmp_path / "bin"
     commands.mkdir()
     for folder in (
@@ -42,14 +46,18 @@ def appliance(tmp_path):
         "curl": 'if [[ $* == *internet.html* ]]; then cp web/internet.html "${!#}"; else echo 401; fi',
     }.items():
         cmd = commands / name
-        cmd.write_text("#!/bin/bash\n" + body + "\n")
+        cmd.write_text(f"#!{bash}\n" + body + "\n")
         cmd.chmod(0o700)
 
     def invoke(action="install", fail="", host="device.example"):
         return subprocess.run(
-            ["bash", str(script), action, host, "/cert", "/key"],
+            [bash, str(script), action, host, "/cert", "/key"],
             check=False,
-            env={"PATH": f"{commands}:/usr/bin:/bin", "IMPACT_LAN_REVIEWED": "yes", "FAIL": fail},
+            env={
+                "PATH": os.pathsep.join((str(commands), os.environ["PATH"])),
+                "IMPACT_LAN_REVIEWED": "yes",
+                "FAIL": fail,
+            },
         ).returncode
 
     return invoke

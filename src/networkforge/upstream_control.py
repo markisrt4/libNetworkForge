@@ -31,6 +31,10 @@ class Join:
     hidden: bool = False
 
     def __post_init__(self) -> None:
+        """! @brief Validate network and credential constraints before staging.
+        @param self Requested Wi-Fi connection.
+        @exception ValueError If the network or credential is invalid.
+        """
         if not (
             self.name.isprintable()
             and 1 <= len(self.name.encode()) <= 32
@@ -50,12 +54,14 @@ class Radio(Protocol):
 
     def activate(self, uid: str) -> None:
         """! @brief Request association.
+        @param self Radio instance.
         @param uid Authorized profile UUID.
         """
         ...
 
     def state(self, uid: str) -> tuple[int, int]:
         """! @brief Inspect the dedicated device.
+        @param self Radio instance.
         @param uid Expected UUID.
         @return NetworkManager device state and reason.
         """
@@ -63,12 +69,14 @@ class Radio(Protocol):
 
     def finish(self, uid: str) -> None:
         """! @brief Commit a verified activation.
+        @param self Radio instance.
         @param uid Expected UUID.
         """
         ...
 
     def rollback(self, uid: str, previous: str | None) -> None:
         """! @brief Compensate a failed activation.
+        @param self Radio instance.
         @param uid Attempted UUID.
         @param previous Previously active managed UUID.
         """
@@ -119,6 +127,7 @@ class Wireless(NetworkManagerBackend):
 
     def __init__(self, adapter: UpstreamAdapter, registry: Path, lan_uuid: str) -> None:
         """! @brief Bind root-owned registry and protected connection.
+        @param self Wireless instance.
         @param adapter Authorized permanent addresses.
         @param registry Private directory of issued UUIDs.
         @param lan_uuid Protected AP UUID.
@@ -179,6 +188,7 @@ class Wireless(NetworkManagerBackend):
 
     def saved(self) -> dict[str, str]:
         """! @brief Enumerate authorized profiles.
+        @param self Wireless instance.
         @return UUID to display name mapping.
         """
         return {
@@ -192,6 +202,7 @@ class Wireless(NetworkManagerBackend):
 
     def current(self) -> str | None:
         """! @brief Reject any other owner of the upstream radio.
+        @param self Wireless instance.
         @return Active managed UUID or None.
         """
         self._device()
@@ -207,6 +218,7 @@ class Wireless(NetworkManagerBackend):
 
     def stage(self, join: Join) -> str:
         """! @brief Create an unsaved, non-autoconnecting trial on D-Bus.
+        @param self Wireless instance.
         @param join Validated settings.
         @return New managed UUID.
         """
@@ -253,6 +265,7 @@ class Wireless(NetworkManagerBackend):
 
     def activate(self, uid: str) -> None:
         """! @brief Activate only on the verified device.
+        @param self Wireless instance.
         @param uid Managed UUID.
         """
         self._owned(uid)
@@ -262,6 +275,7 @@ class Wireless(NetworkManagerBackend):
 
     def state(self, uid: str) -> tuple[int, int]:
         """! @brief Query state without logging D-Bus errors.
+        @param self Wireless instance.
         @param uid Expected profile.
         @return Device state and reason.
         """
@@ -275,6 +289,7 @@ class Wireless(NetworkManagerBackend):
 
     def finish(self, uid: str) -> None:
         """! @brief Save only after successful activation.
+        @param self Wireless instance.
         @param uid Activated UUID.
         """
         if self.current() != uid:
@@ -290,6 +305,7 @@ class Wireless(NetworkManagerBackend):
 
     def remove(self, uid: str, forget: bool) -> None:
         """! @brief Disconnect or delete only an authorized connection.
+        @param self Wireless instance.
         @param uid Managed UUID.
         @param forget Delete after deactivation.
         """
@@ -306,6 +322,7 @@ class Wireless(NetworkManagerBackend):
 
     def rollback(self, uid: str, previous: str | None) -> None:
         """! @brief Restore the last authorized connection.
+        @param self Wireless instance.
         @param uid Failed UUID.
         @param previous Prior UUID.
         """
@@ -318,6 +335,7 @@ class Wireless(NetworkManagerBackend):
 
     def connectivity(self, interface: str) -> int:
         """! @brief Read cached NM evidence without forcing a probe.
+        @param self Wireless instance.
         @param interface Operator-configured device.
         @return IPv4 connectivity enum.
         """
@@ -331,6 +349,7 @@ class Wireless(NetworkManagerBackend):
 
     def metric(self, uid: str, value: int) -> None:
         """! @brief Apply a transient metric only to an owned active profile.
+        @param self Wireless instance.
         @param uid Expected upstream UUID.
         @param value Requested metric.
         """
@@ -348,6 +367,7 @@ class Wireless(NetworkManagerBackend):
 
     def associated(self) -> bool:
         """! @brief Observe Wi-Fi independent of IP configuration.
+        @param self Wireless instance.
         @return Whether NetworkManager reports a current access point.
         """
         device = self.bus.get_object(NM, self._device(), introspect=False)

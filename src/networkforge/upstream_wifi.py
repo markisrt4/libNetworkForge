@@ -29,6 +29,7 @@ class UpstreamAdapter:
 
     def verify(self, sysfs: Path = Path("/sys/class/net")) -> None:
         """! @brief Reject missing, changed or shared radio identities.
+        @param self UpstreamAdapter instance.
 
         @param sysfs Linux network interface directory.
         """

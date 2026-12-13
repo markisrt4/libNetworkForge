@@ -37,6 +37,7 @@ class Preference:
 
     def desired(self, wired: int, wireless: int, now: float) -> int:
         """! @brief Prefer wired metric 100 unless it has failed and Wi-Fi is usable.
+        @param self Preference instance.
         @param wired Passive NM IPv4 connectivity enum.
         @param wireless Passive NM IPv4 connectivity enum.
         @param now Monotonic seconds.
