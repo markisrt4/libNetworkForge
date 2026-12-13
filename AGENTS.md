@@ -25,6 +25,11 @@
 
 ## Development workflow
 
+- Prefer delivering code directly on the approved GitHub branch. When the
+  maintainer authorizes publication, commit and push the changes to that branch
+  after checking its workflow triggers. If publishing is blocked, report the
+  specific blocker before asking the maintainer to transfer files.
+
 - Continue on the established branch; obtain explicit approval before creating or switching to a new working branch.
 - Use `ruff check`, `ruff format`, and `python -m pytest`. Preserve strict typing and documentation gates.
 - Prefer GitHub Actions for automated validation; reserve hardware-dependent checks for local devices.
