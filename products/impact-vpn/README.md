@@ -4,6 +4,26 @@ See [Get online](documentation/get-online.md) and the [HTTPS installation, API a
 
 Impact VPN is a portable VPN appliance product built on libNetworkForge. Product branding and customer workflows belong here; reusable networking and VPN mechanisms belong in the library.
 
+## Run the full simulation on Termux
+
+From the repository root, run
+
+```bash
+pkg install python
+bash products/impact-vpn/simulate.sh
+```
+
+Open the printed **http://127.0.0.1** address including its port in Android Chrome.
+The launcher picks a free port. Pass `--port 8081` for a fixed address.
+Keep Termux running. Ctrl+C stops the server and resets all simulated profiles.
+
+1. Choose **Get online**. Use **demo-pass** for both the demo sign-in and secured Wi-Fi. Never type a real password.
+2. Join Garden Studio or Reading Room. Try Cancel or a different password of eight or more characters to exercise rollback. Test hidden, saved, disconnected and forgotten networks.
+3. Try Hotel Lobby and use **Demo controls → Complete hotel sign-in**. Choose No Internet and plug or unplug a virtual cable from the same menu.
+4. Return to the dashboard. Try Impact VPN, My Home and its cameras, My Work and VPN information. Open simulated status to check how connectivity affects the protection display.
+
+The same product pages, job controller, association lifecycle and status policy run against an in-memory device. Demo sign-in is a per-tab timer. The browser sends a sample outcome instead of the password. Only the simulator serves these controls, and its HTTP listener binds exclusively to IPv4 loopback. This exercises no real VPN, Android radio, authentication service or firewall. No root, certificates, Cloudflare, Node or third-party Python packages are required. The ordinary static HTTP preview still has administration disabled.
+
 ## Customer experience
 
 1. Plug in the appliance.

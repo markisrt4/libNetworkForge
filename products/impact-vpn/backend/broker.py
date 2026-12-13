@@ -7,12 +7,14 @@ import secrets
 import socketserver
 import subprocess
 import time
+from abc import ABC, abstractmethod
 from dataclasses import asdict
 from pathlib import Path
 from threading import Event, Lock, Thread
+from typing import Protocol
 
 from networkforge.nm_backend import LifecycleError, run_nmcli
-from networkforge.upstream_control import MODES, Join, Wireless, associate
+from networkforge.upstream_control import MODES, Join, Radio, Wireless, associate
 from networkforge.upstream_status import Preference, Snapshot, observe
 from networkforge.upstream_wifi import NearbyNetwork, UpstreamAdapter, scan_upstream
 
@@ -29,17 +31,18 @@ def radio_errors() -> tuple[type[Exception], ...]:
     )
 
 
-class Controller:
-    """One mutation at a time, with independent cached reads and cancellation."""
+class Device(Radio, Protocol):
+    """Upstream operations required by the shared job controller."""
 
-    def __init__(
-        self, adapter: UpstreamAdapter, lan: str, wired: str, probe: str, vpn: str = ""
-    ) -> None:
-        self.adapter = adapter
-        self.lan = lan
-        self.wired = wired
-        self.probe = probe
-        self.vpn = vpn
+    def current(self) -> str | None: ...
+    def stage(self, join: Join) -> str: ...
+    def remove(self, uid: str, forget: bool) -> None: ...
+
+
+class Jobs(ABC):
+    """Shared single-flight controller for the appliance and the simulator."""
+
+    def __init__(self) -> None:
         self.lock = Lock()
         self.cancel = Event()
         self.phase = "idle"
@@ -47,6 +50,82 @@ class Controller:
         self.networks: dict[str, NearbyNetwork] = {}
         self.expires = 0.0
         self.snapshot: Snapshot = {}
+
+    @abstractmethod
+    def scan(self) -> list[NearbyNetwork]: ...
+
+    @abstractmethod
+    def run(self, action: str, target: Join | str) -> None: ...
+
+    def request(self, action: str, args: dict[str, str]) -> dict[str, object]:
+        with self.lock:
+            if action == "status" and not args:
+                snapshot = self.snapshot
+                fresh = time.monotonic() - snapshot.get("observed", 0) < 10
+                return {
+                    **(snapshot if fresh else {}),
+                    "phase": self.phase,
+                    "error": self.error,
+                    "networks": [
+                        {**asdict(n), "id": key, "security": MODES.get(n.security, "unsupported")}
+                        for key, n in self.networks.items()
+                    ]
+                    if self.expires > time.monotonic()
+                    else [],
+                }
+            if action == "cancel" and not args and self.phase == "connect":
+                self.cancel.set()
+                return {"phase": "cancelling"}
+            if self.phase != "idle":
+                return {"error": "busy"}
+            target: Join | str = ""
+            if action == "connect" and set(args) == {"id", "password"}:
+                network = self.networks[args["id"]]
+                if self.expires <= time.monotonic() or network.security not in MODES:
+                    raise ValueError
+                target = Join(network.name, MODES[network.security], args["password"])
+            elif action == "connect" and set(args) == {"name", "mode", "password"}:
+                target = Join(args["name"], args["mode"], args["password"], True)
+            elif action in ("forget", "connect") and set(args) == {"saved"}:
+                target = args["saved"]
+                if target not in self.snapshot.get("saved", {}):
+                    raise ValueError
+            elif action not in ("scan", "disconnect") or args:
+                raise ValueError
+            self.cancel.clear()
+            self.phase = action
+            self.error = ""
+            Thread(target=self.run, args=(action, target), daemon=True).start()
+            return {"phase": action}
+
+    def execute(self, radio: Device, action: str, target: Join | str) -> None:
+        previous = radio.current()
+        if action == "scan":
+            rows = self.scan()
+            self.networks = {secrets.token_hex(12): row for row in rows[:128]}
+            self.expires = time.monotonic() + 180
+        elif action == "connect":
+            uid = radio.stage(target) if isinstance(target, Join) else target
+            associate(radio, uid, previous, self.cancel)
+        elif action == "forget" and isinstance(target, str):
+            radio.remove(target, True)
+        elif previous:
+            radio.remove(previous, False)
+        radio.current()
+
+
+class Controller(Jobs):
+    """One mutation at a time, with independent cached reads and cancellation."""
+
+    def __init__(
+        self, adapter: UpstreamAdapter, lan: str, wired: str, probe: str, vpn: str = ""
+    ) -> None:
+        super().__init__()
+        self.adapter = adapter
+        self.lan = lan
+        self.wired = wired
+        self.probe = probe
+        self.vpn = vpn
         self.preference = Preference()
 
     def radio(self) -> Wireless:
@@ -98,65 +177,15 @@ class Controller:
             self.snapshot = data
             time.sleep(3)
 
-    def request(self, action: str, args: dict[str, str]) -> dict[str, object]:
-        with self.lock:
-            if action == "status" and not args:
-                snapshot = self.snapshot
-                fresh = time.monotonic() - snapshot.get("observed", 0) < 10
-                return {
-                    **(snapshot if fresh else {}),
-                    "phase": self.phase,
-                    "error": self.error,
-                    "networks": [
-                        {**asdict(n), "id": key, "security": MODES.get(n.security, "unsupported")}
-                        for key, n in self.networks.items()
-                    ]
-                    if self.expires > time.monotonic()
-                    else [],
-                }
-            if action == "cancel" and not args and self.phase == "connect":
-                self.cancel.set()
-                return {"phase": "cancelling"}
-            if self.phase != "idle":
-                return {"error": "busy"}
-            target: Join | str = ""
-            if action == "connect" and set(args) == {"id", "password"}:
-                network = self.networks[args["id"]]
-                if self.expires <= time.monotonic() or network.security not in MODES:
-                    raise ValueError
-                target = Join(network.name, MODES[network.security], args["password"])
-            elif action == "connect" and set(args) == {"name", "mode", "password"}:
-                target = Join(args["name"], args["mode"], args["password"], True)
-            elif action in ("forget", "connect") and set(args) == {"saved"}:
-                target = args["saved"]
-                if target not in self.snapshot.get("saved", {}):
-                    raise ValueError
-            elif action not in ("scan", "disconnect") or args:
-                raise ValueError
-            self.cancel.clear()
-            self.phase = action
-            self.error = ""
-            Thread(target=self.run, args=(action, target), daemon=True).start()
-            return {"phase": action}
+    def scan(self) -> list[NearbyNetwork]:
+        return scan_upstream(self.adapter)
 
     def run(self, action: str, target: Join | str) -> None:
         error = ""
         try:
             radio = self.radio()
             with radio.store.lifecycle_lock():
-                previous = radio.current()
-                if action == "scan":
-                    rows = scan_upstream(self.adapter)
-                    self.networks = {secrets.token_hex(12): row for row in rows[:128]}
-                    self.expires = time.monotonic() + 180
-                elif action == "connect":
-                    uid = radio.stage(target) if isinstance(target, Join) else target
-                    associate(radio, uid, previous, self.cancel)
-                elif action == "forget" and isinstance(target, str):
-                    radio.remove(target, True)
-                elif previous:
-                    radio.remove(previous, False)
-                radio.current()
+                self.execute(radio, action, target)
         except radio_errors() as exc:
             error = "unavailable"
             if isinstance(exc, LifecycleError) and str(exc) in {

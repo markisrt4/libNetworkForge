@@ -23,11 +23,11 @@ function render(state, online) {
     }
 }
 
-async function refreshStatus() {
+async function refreshStatus(request) {
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 3000);
     try {
-        const response = await fetch("/api/v1/status", {
+        const response = await request("/api/v1/status", {
             cache: "no-store",
             credentials: "same-origin",
             redirect: "error",
@@ -52,10 +52,10 @@ async function refreshStatus() {
         render("unknown", null);
     } finally {
         window.clearTimeout(timeout);
-        window.setTimeout(refreshStatus, 4000);
+        window.setTimeout(() => refreshStatus(request), 4000);
     }
 }
 
 if (window.location.protocol === "https:") {
-    refreshStatus();
+    refreshStatus(fetch);
 }

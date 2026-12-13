@@ -1,6 +1,6 @@
 "use strict";
 
-if (window.location.protocol === "https:") {
+function startSession(request) {
     const section = document.getElementById("admin-session");
     const form = document.getElementById("admin-login");
     const password = document.getElementById("admin-password");
@@ -24,7 +24,7 @@ if (window.location.protocol === "https:") {
         event.preventDefault();
         password.disabled = true;
         try {
-            const response = await fetch("/api/v1/session", {
+            const response = await request("/api/v1/session", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ password: password.value }),
@@ -48,7 +48,7 @@ if (window.location.protocol === "https:") {
 
     logout.addEventListener("click", async () => {
         try {
-            const response = await fetch("/api/v1/session", {
+            const response = await request("/api/v1/session", {
                 method: "DELETE",
                 redirect: "error",
                 credentials: "same-origin",
@@ -61,4 +61,8 @@ if (window.location.protocol === "https:") {
             feedback.textContent = "Sign-out could not be confirmed. Try again.";
         }
     });
+}
+
+if (window.location.protocol === "https:") {
+    startSession(fetch);
 }
