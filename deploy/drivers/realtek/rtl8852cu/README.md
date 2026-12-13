@@ -104,3 +104,65 @@ Check cross-channel selection fails safely without moving the management AP.
 Reject any AP interruption, loss of local access, reset loop or kernel warning.
 Reboot the unmodified baseline image for recovery, check CONFIG_IFACE_NUMBER
 has returned to one and recheck both dedicated radios and the local portal.
+
+### Temporary dual-role test on the verified R1 lab setup
+
+Use an isolated test appliance with an independent console. This interrupts
+the original AP, briefly changes the host IPv4 default route and allows
+NetworkManager shared-mode clients to use the upstream. It cannot guarantee
+traffic isolation or VPN protection. Do not use on a protected deployment.
+The lab helper requires wlan0 as the independent SSH management station,
+wlan1 as the original shared AP and wlan2 available for the trial station.
+It assumes both radios can join the same home network. Use a second phone
+or laptop for AP tests. No interface names or role exceptions are added to
+the production library.
+
+Use a trusted build previously validated on this hardware. Place its four
+result files in /var/lib/networkforge/driver-trials/8852cu-scc as root,
+with a private directory and root-only files. Checksums detect corruption
+but do not authenticate a build. The helper needs Debian python3-dbus,
+NetworkManager system-owned WPA-PSK profiles, systemd, iw and iproute2.
+From the repository root on the independent SSH session run
+
+```bash
+driver=deploy/drivers/realtek/rtl8852cu/scc.sh
+sudo bash "$driver" preflight "$SSH_CONNECTION"
+sudo bash "$driver" trial "$SSH_CONNECTION"
+sudo bash "$driver" status
+```
+
+Preflight reads profiles over the system bus and validates the return route,
+module and baseline without changing networking. Trial repeats those checks
+and arms a 15-minute timer before switching drivers. The timer runs a private
+copy in /run/impact-scc independent of the checkout and SSH session. The
+in-memory profiles reuse the AP address, name and credentials and select
+the management station's current BSSID and channel. The trial station has
+a higher subnet metric and no DHCP default or DNS. A device-scoped default
+via the same gateway gets a metric one lower than the management default.
+Existing policy rules, VPN connections and an active Impact broker block
+this test. Route checks predict the selected path. Real traffic, ARP behavior
+on overlapping interfaces and connectivity require separate confirmation.
+
+Run status before and after a client IPv4 download and check wlan2 counters.
+Check local DHCP, DNS, HTTP and the actual AP channel. A dropped trial
+station may return traffic to wlan0, invalidating throughput results.
+The direct home subnet stays on wlan0, so use an off-subnet destination.
+Avoid scanning or changing upstream channels in this first test.
+
+For immediate recovery run
+
+```bash
+sudo bash "$driver" rollback
+sudo grep CONFIG_IFACE_NUMBER /proc/net/rtl8852cu/drv_cfg
+nmcli device status
+ip -4 route
+```
+
+If the checkout is unavailable use `sudo /usr/bin/python3 -I /run/impact-scc/restore.py rollback`.
+Rollback deletes only matching generated UUIDs and names, unloads the
+temporary module, restores the installed module and retries AP activation
+while devices initialize. The temporary route disappears with the device.
+Check the original AP from a client. Use the printed systemd unit name with
+journalctl for timer logs. A kernel hang or failed unload requires console
+recovery and potentially rebooting the original image. Record any warning
+or AP outage. Leave production shared-radio rejection enabled.

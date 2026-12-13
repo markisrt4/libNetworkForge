@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# On-target lab build. Never install, reload, change profiles or write to DKMS.
+# On-target lab build. Live tests require explicit trial and independent SSH.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$here/../../common/external-module.sh"
@@ -87,5 +87,7 @@ case "${1:-plan}" in
     plan) echo 'Inspect startup with inspect or compile a private two-interface trial with build.' ;;
     inspect) inspect_radio ;;
     build) build_trial ;;
-    *) echo "Usage: $0 plan|inspect|build" >&2; exit 2 ;;
+    preflight|trial) [[ $# == 2 ]] || { echo "Supply SSH_CONNECTION as one argument" >&2; exit 2; }; exec /usr/bin/python3 -I "$here/trial.py" "$1" "$2" ;;
+    status|rollback) exec /usr/bin/python3 -I "$here/trial.py" "$1" ;;
+    *) echo "Usage: $0 plan|inspect|build|preflight|trial|status|rollback" >&2; exit 2 ;;
 esac
