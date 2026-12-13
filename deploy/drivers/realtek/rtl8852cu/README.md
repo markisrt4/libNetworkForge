@@ -37,3 +37,70 @@ using the package manager. Do not unload shared cfg80211 while Wi-Fi is in use.
 USB 3.0, initial idle stability and US regulatory acceptance were observed.
 DKMS lifecycle, cold boot, sustained AP traffic and this automated recipe
 remain unverified. Start with 5 GHz channel 36; do not use no-IR channels.
+
+## Single-channel AP and client experiment
+
+The installed DKMS 1.19.22 driver on Foundation R1 reported one interface.
+The source includes concurrent-mode and interface-combination code. This
+does not prove that firmware, NetworkManager or the driver can maintain both
+roles. The Impact production broker continues to reject shared radios.
+
+From the repository root on the Renegade, use Bash to capture the baseline
+and build a separate experiment. Check the source package provenance before
+compiling. Use the existing trusted DKMS source and prepared kernel headers.
+The build requires the native compiler described above and gcc-12 for host
+utilities. Set CC and HOSTCC explicitly for other compatible installed paths.
+
+```bash
+driver=deploy/drivers/realtek/rtl8852cu
+bash "$driver/scc.sh" plan
+(
+    set -o pipefail
+    log=$(mktemp "${TMPDIR:-/tmp}/impact-scc-log.XXXXXXXX") || exit 1
+    (sudo bash "$driver/scc.sh" inspect && bash "$driver/scc.sh" build) 2>&1 | tee "$log"
+    status=${PIPESTATUS[0]}
+    forge-clipboard < "$log" || true
+    echo "Diagnostics saved in $log"
+    exit "$status"
+)
+```
+
+Only inspection uses root for kernel log and proc access. Build runs as the
+regular user in a fresh private directory. It passes CONFIG_CONCURRENT_MODE=y
+and CONFIG_MCC_MODE=n to make. A guard in the copied cfg80211 translation
+unit rejects a missing concurrency macro, any interface count other than two,
+MCC or DBCC. The compiled module must include a networkforge_trial=scc2 tag.
+An ARM64 ELF, release, USB alias and applicable symbol CRC check must pass.
+The result directory contains 8852cu-scc-trial.ko, a manifest, log and checksums.
+Use only a successful run. Never package this trial as a normal release.
+
+### Separate startup issue
+
+Distinguish the initial disk-to-Wi-Fi transition and high-speed to SuperSpeed
+switch from later repeated SuperSpeed resets. The warning at phl_role.c:1975
+means role shutdown failed during cleanup. Capture the first complete stack,
+especially the workqueue and caller of usb_reset_device. Compare reset counts
+and timestamps on repeated cold boots using a known-good supply and direct USB
+connection. Record whether resets continue after initialization. Leave the
+USB mode and power settings unchanged while establishing this baseline.
+
+### Hardware acceptance and recovery
+
+Building requires no rollback. No module is installed, loaded or registered.
+Keep the installed DKMS module, boot entries and dual-radio profiles intact.
+Before any separate live test, resolve recurring reset warnings, arrange a
+serial console and independent recovery, and use an isolated lab image.
+Loading an experimental module interrupts AP service. Do not attempt it over
+the management Wi-Fi. Respect module signature enforcement.
+
+On the lab image use a temporary module load only, with no persistent driver
+or autoconnect changes. Confirm the loaded build via drv_cfg, inspect iw dev
+and iw phy, and verify two interfaces on one physical radio. Use a controlled
+upstream on a legal fixed channel and place the lab AP on that same channel.
+Verify both roles simultaneously, client DHCP, local DNS and continuous HTTPS
+access from a second device. Measure iperf3 in both directions and repeat
+during upstream scans, bad credentials, disconnects and upstream recovery.
+Check cross-channel selection fails safely without moving the management AP.
+Reject any AP interruption, loss of local access, reset loop or kernel warning.
+Reboot the unmodified baseline image for recovery, check CONFIG_IFACE_NUMBER
+has returned to one and recheck both dedicated radios and the local portal.

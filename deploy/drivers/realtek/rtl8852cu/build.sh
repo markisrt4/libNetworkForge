@@ -66,18 +66,7 @@ test -s "$module"
 validate_external_module "$module" "$release" 8852cu \
     'usb:v0BDApC832d*dc*dsc*dp*icFFiscFFipFFin*'
 install -m 0644 "$module" "$output/8852cu.ko"
-if grep -qx 'CONFIG_MODVERSIONS=y' "$tree/include/config/auto.conf"; then
-    modprobe --show-modversions "$module" > "$work/imports"
-    test -s "$work/imports"
-    awk '
-        NR == FNR { versions[$2] = tolower($1); next }
-        versions[$2] != tolower($1) {
-            print "Kernel symbol CRC mismatch or unknown import: " $2 > "/dev/stderr"
-            failed = 1
-        }
-        END { exit failed }
-    ' "$tree/Module.symvers" "$work/imports"
-fi
+bash "$(dirname "${BASH_SOURCE[0]}")/check-symbols.sh" "$tree" "$module"
 {
     printf 'kernel_release=%s\n' "$release"
     printf 'driver_version=%s\n' "$(dpkg-deb -f "$driver" Version)"

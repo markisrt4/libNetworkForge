@@ -95,3 +95,74 @@ mock_installed=2.0 reject rollback_installation test-package 1.0
 mock_installed= rollback_installation test-package 1.0
 [[ -z "$purged" ]]
 echo 'Rollback ownership cases passed'
+
+# Exercise the actual trial preprocessor guard independently of target headers.
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+mkdir -p "$work/linux" "$work/include/config"
+printf '#define MODULE_INFO(tag, value) const char *tag = value\n' > "$work/linux/module.h"
+trial_check() {
+    cc -x c -fsyntax-only -I"$work" "$@" "$here/scc-check.h"
+}
+trial_flags=(-DCONFIG_CONCURRENT_MODE -DCONFIG_IFACE_NUMBER=2)
+trial_check "${trial_flags[@]}"
+reject trial_check -DCONFIG_IFACE_NUMBER=2
+reject trial_check -DCONFIG_CONCURRENT_MODE -DCONFIG_IFACE_NUMBER=1
+reject trial_check "${trial_flags[@]}" -DCONFIG_MCC_MODE
+reject trial_check "${trial_flags[@]}" -DCONFIG_DBCC_SUPPORT
+
+printf 'CONFIG_MODVERSIONS=y\n' > "$work/include/config/auto.conf"
+printf '0xabc sample_symbol\n' > "$work/Module.symvers"
+modprobe() {
+    [[ "$1" == --show-modversions ]] || return 2
+    echo "0xABC ${symbol:-sample_symbol}"
+}
+export -f modprobe
+bash "$here/check-symbols.sh" "$work" mock.ko
+symbol=unknown reject bash "$here/check-symbols.sh" "$work" mock.ko
+printf '0x123 sample_symbol\n' > "$work/Module.symvers"
+reject bash "$here/check-symbols.sh" "$work" mock.ko
+echo "Trial guard and symbol validation cases passed"
+
+# Run the isolated build path with synthetic native tools and a disposable tree.
+fixture="$work/lab"
+mkdir -p "$fixture/src/os_dep/linux" "$fixture/headers/include/config" \
+    "$fixture/headers/scripts/"{basic,mod} "$fixture/bin" "$fixture/tmp"
+printf '%s\n' "$release" > "$fixture/headers/include/config/kernel.release"
+echo CONFIG_USB=y > "$fixture/headers/include/config/auto.conf"
+echo synthetic > "$fixture/headers/Module.symvers"
+touch "$fixture/headers/scripts/basic/fixdep" "$fixture/headers/scripts/mod/modpost"
+chmod +x "$fixture/headers/scripts/basic/fixdep" "$fixture/headers/scripts/mod/modpost"
+touch "$fixture/src/os_dep/linux/ioctl_cfg80211.c"
+cat > "$fixture/src/Makefile" <<'EOF_MAKE'
+all:
+	@test "$(CONFIG_CONCURRENT_MODE)" = y
+	@test "$(CONFIG_MCC_MODE)" = n
+	@grep -q networkforge_trial os_dep/linux/ioctl_cfg80211.c
+	@echo synthetic > 8852cu.ko
+EOF_MAKE
+sed -e "s|^here=.*|here='$here'|" -e "s|^    tree=.*|    tree='$fixture/headers'|" \
+    -e "s|^    src=.*|    src='$fixture/src'|" -e 's/\$EUID != 0/1 != 0/' \
+    "$here/scc.sh" > "$fixture/build.sh"
+(
+    uname() { if [[ $1 == -r ]]; then echo "${reported_vermagic%% *}"; else echo aarch64; fi; }
+    dpkg-query() { echo 1.19.22-103b4; }
+    trial_compiler() { echo aarch64-linux-gnu; }
+    modinfo() {
+        case "${2:-}" in
+            vermagic) echo "$reported_vermagic" ;;
+            name) echo 8852cu ;;
+            alias) echo "$reported_alias" ;;
+            networkforge_trial) echo "$marker" ;;
+            '') echo 'synthetic driver' ;;
+            *) return 2 ;;
+        esac
+    }
+    export -f uname dpkg-query trial_compiler modinfo
+    export TMPDIR="$fixture/tmp" CC=trial_compiler HOSTCC=trial_compiler release
+    export marker=scc2
+    bash "$fixture/build.sh" build
+    test ! -s "$fixture/src/os_dep/linux/ioctl_cfg80211.c"
+    (cd "$fixture"/tmp/impact-scc.*/result && sha256sum -c SHA256SUMS)
+    marker=missing reject bash "$fixture/build.sh" build
+)
+echo 'Isolated trial build fixture passed'
