@@ -50,9 +50,7 @@ def plan_radios(
     @exception LifecycleError If no unique supported assignment exists.
     """
     names = {item.name for item in interfaces}
-    if len(names) != len(interfaces) or any(
-        not item.name or not item.phy for item in interfaces
-    ):
+    if len(names) != len(interfaces) or any(not item.name or not item.phy for item in interfaces):
         raise LifecycleError("Invalid radio inventory")
     dual: list[RadioPlan] = []
     single: list[RadioPlan] = []
