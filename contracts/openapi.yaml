@@ -74,7 +74,11 @@ paths:
               type: object
               additionalProperties: false
       responses:
-        '202': {description: Operation accepted; poll status}
+        '202':
+          description: Operation accepted; poll status
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AcceptedOperation'}
         default: {description: Request rejected}
   /api/v1/internet/connect:
     post:
@@ -93,7 +97,11 @@ paths:
                 - {type: object, required: [saved], additionalProperties: false, properties: {saved: {type: string}}}
                 - {type: object, required: [name, mode, password], additionalProperties: false, properties: {name: {type: string}, mode: {enum: [open, wpa-psk, sae]}, password: {type: string, writeOnly: true}}}
       responses:
-        '202': {description: Operation accepted; poll status}
+        '202':
+          description: Operation accepted; poll status
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AcceptedOperation'}
         default: {description: Request rejected}
   /api/v1/internet/disconnect:
     post:
@@ -110,7 +118,11 @@ paths:
               type: object
               additionalProperties: false
       responses:
-        '202': {description: Operation accepted; poll status}
+        '202':
+          description: Operation accepted; poll status
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AcceptedOperation'}
         default: {description: Request rejected}
   /api/v1/internet/forget:
     post:
@@ -130,7 +142,11 @@ paths:
               properties:
                 saved: {type: string}
       responses:
-        '202': {description: Operation accepted; poll status}
+        '202':
+          description: Operation accepted; poll status
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AcceptedOperation'}
         default: {description: Request rejected}
   /api/v1/internet/cancel:
     post:
@@ -147,7 +163,11 @@ paths:
               type: object
               additionalProperties: false
       responses:
-        '202': {description: Operation accepted; poll status}
+        '202':
+          description: Operation accepted; poll status
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AcceptedOperation'}
         default: {description: Request rejected}
 components:
   securitySchemes:
@@ -170,6 +190,11 @@ components:
     Protection:
       type: string
       enum: [unknown, offline, connecting, blocked, protected, unprotected]
+    AcceptedOperation:
+      type: object
+      required: [phase]
+      properties:
+        phase: {enum: [scan, connect, disconnect, forget, cancelling]}
     InternetSnapshot:
       type: object
       required: [phase, error, networks, protection]

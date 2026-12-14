@@ -20,6 +20,7 @@ async function display(protocol, request) {
         location: { protocol },
         setTimeout() {},
         clearTimeout() {},
+        addEventListener() {},
     };
     await runInNewContext(readFileSync(join(__dirname, "../clients/javascript/networkforge-client.js"), "utf8") + "\n" + script, {
         document: { getElementById: (id) => elements.get(id), dispatchEvent() {} },

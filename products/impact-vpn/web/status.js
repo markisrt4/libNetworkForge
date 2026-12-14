@@ -23,9 +23,21 @@ function render(state, online) {
     }
 }
 
-async function refreshStatus(service) {
+async function refreshStatus(service, polling) {
+    if (!polling) {
+        polling = createRefreshController(
+            () => refreshStatus(service, polling), 4000,
+            window.setTimeout.bind(window), window.clearTimeout.bind(window)
+        );
+        window.addEventListener("pagehide", () => polling.stop());
+        window.addEventListener("pageshow", event => {
+            if (event.persisted) window.location.reload();
+        });
+    }
+    const id = polling.begin();
     try {
         const result = await service.getStatus();
+        if (!polling.current(id)) return;
         if (["success", "unauthenticated"].includes(result.kind)) {
             document.dispatchEvent(new CustomEvent("impact-session-status", {
                 detail: result.kind === "success",
@@ -42,9 +54,9 @@ async function refreshStatus(service) {
         }
         render(data.protection, data.internet);
     } catch {
-        render("unknown", null);
+        if (polling.current(id)) render("unknown", null);
     } finally {
-        window.setTimeout(() => refreshStatus(service), 4000);
+        polling.complete(id);
     }
 }
 
