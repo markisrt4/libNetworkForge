@@ -8,12 +8,14 @@ import socketserver
 import subprocess
 import time
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
 from threading import Event, Lock, Thread
 from typing import Protocol
 
 from networkforge.nm_backend import LifecycleError, run_nmcli
+from networkforge.radio_coordinator import RadioCoordinator, dedicated
 from networkforge.upstream_control import MODES, Join, Radio, Wireless, associate
 from networkforge.upstream_status import Preference, Snapshot, observe
 from networkforge.upstream_wifi import NearbyNetwork, UpstreamAdapter, scan_upstream
@@ -42,7 +44,8 @@ class Device(Radio, Protocol):
 class Jobs(ABC):
     """Shared single-flight controller for the appliance and the simulator."""
 
-    def __init__(self) -> None:
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+        self.clock = clock
         self.lock = Lock()
         self.cancel = Event()
         self.phase = "idle"
@@ -61,7 +64,7 @@ class Jobs(ABC):
         with self.lock:
             if action == "status" and not args:
                 snapshot = self.snapshot
-                fresh = time.monotonic() - snapshot.get("observed", 0) < 10
+                fresh = 0 <= self.clock() - snapshot.get("observed", -10) < 10
                 return {
                     **(snapshot if fresh else {}),
                     "phase": self.phase,
@@ -70,7 +73,7 @@ class Jobs(ABC):
                         {**asdict(n), "id": key, "security": MODES.get(n.security, "unsupported")}
                         for key, n in self.networks.items()
                     ]
-                    if self.expires > time.monotonic()
+                    if self.expires > self.clock()
                     else [],
                 }
             if action == "cancel" and not args and self.phase == "connect":
@@ -80,8 +83,10 @@ class Jobs(ABC):
                 return {"error": "busy"}
             target: Join | str = ""
             if action == "connect" and set(args) == {"id", "password"}:
+                if args["id"] not in self.networks:
+                    raise ValueError
                 network = self.networks[args["id"]]
-                if self.expires <= time.monotonic() or network.security not in MODES:
+                if self.expires <= self.clock() or network.security not in MODES:
                     raise ValueError
                 target = Join(network.name, MODES[network.security], args["password"])
             elif action == "connect" and set(args) == {"name", "mode", "password"}:
@@ -92,6 +97,9 @@ class Jobs(ABC):
                     raise ValueError
             elif action not in ("scan", "disconnect") or args:
                 raise ValueError
+            if action == "scan":
+                self.networks = {}
+                self.expires = 0
             self.cancel.clear()
             self.phase = action
             self.error = ""
@@ -103,7 +111,7 @@ class Jobs(ABC):
         if action == "scan":
             rows = self.scan()
             self.networks = {secrets.token_hex(12): row for row in rows[:128]}
-            self.expires = time.monotonic() + 180
+            self.expires = self.clock() + 180
         elif action == "connect":
             uid = radio.stage(target) if isinstance(target, Join) else target
             associate(radio, uid, previous, self.cancel)
@@ -124,10 +132,12 @@ class Controller(Jobs):
         wired: str,
         probe: str,
         vpn: str = "",
-        state_directory: Path = Path("/var/lib/impact-radio"),
+        state_directory: Path = Path("/var/lib/networkforge-radio"),
     ) -> None:
         super().__init__()
         self.adapter = adapter
+        self.coordinator = RadioCoordinator()
+        self.reconciled = False
         self.lan = lan
         self.wired = wired
         self.probe = probe
@@ -136,34 +146,60 @@ class Controller(Jobs):
         self.state_directory = state_directory
 
     def radio(self) -> Wireless:
-        return Wireless(self.adapter, self.state_directory, self.lan)
+        plan = dedicated(self.adapter.mac, self.adapter.lan_mac, probe=True)
+        if not plan.upstream:
+            raise LifecycleError("unavailable")
+        bound = UpstreamAdapter(
+            plan.upstream.name, self.adapter.mac, plan.lan.name, self.adapter.lan_mac
+        )
+        if self.wired in {bound.interface, bound.lan_interface}:
+            raise LifecycleError("Conflicting wired assignment")
+        return Wireless(bound, self.state_directory, self.lan)
+
+    def reconcile(self, radio: Wireless) -> None:
+        """Revalidate the AP and clean interrupted trials before accepting writes."""
+        if self.coordinator.quarantined:
+            self.coordinator.recover(radio.adapter.plan, radio.reconcile)
+            self.reconciled = True
+        elif not self.reconciled:
+            with self.coordinator.acquire(radio.adapter.plan, radio.released):
+                if not radio.reconcile():
+                    raise LifecycleError("unavailable")
+                self.reconciled = True
 
     def monitor(self) -> None:
         last = None
         while True:
             data: Snapshot = {}
             try:
-                radio = self.radio()
+                try:
+                    radio = self.radio()
+                except radio_errors():
+                    data = observe(self.wired, "", self.adapter.lan_interface, self.probe)
+                    raise
                 data = observe(
-                    self.wired, self.adapter.interface, self.adapter.lan_interface, self.probe
+                    self.wired, radio.adapter.interface, radio.adapter.lan_interface, self.probe
                 )
                 if self.vpn:
                     data["vpn"] = (
                         self.vpn
                         in run_nmcli(["-g", "UUID", "connection", "show", "--active"]).splitlines()
                     )
+                if not self.reconciled or self.coordinator.quarantined:
+                    with radio.store.lifecycle_lock():
+                        self.reconcile(radio)
                 data["saved"] = radio.saved()
                 uid = radio.current()
                 data["local"] = True
                 data["associated"] = radio.associated()
                 data["address"] = bool(
                     run_nmcli(
-                        ["-g", "IP4.ADDRESS", "device", "show", self.adapter.interface]
+                        ["-g", "IP4.ADDRESS", "device", "show", radio.adapter.interface]
                     ).strip()
                 )
                 if uid and uid in data["saved"]:
                     data["active"] = uid
-                    wifi = radio.connectivity(self.adapter.interface)
+                    wifi = radio.connectivity(radio.adapter.interface)
                     if wifi:
                         data["portal"] = wifi == 2
                     wired = radio.connectivity(self.wired)
@@ -172,7 +208,10 @@ class Controller(Jobs):
                     last = uid
                     metric = self.preference.desired(wired, wifi, time.monotonic())
                     if metric != self.preference.metric:
-                        with radio.store.lifecycle_lock():
+                        with (
+                            radio.store.lifecycle_lock(),
+                            self.coordinator.acquire(radio.adapter.plan, radio.released),
+                        ):
                             radio.metric(uid, metric)
                             self.preference.metric = metric
                 else:
@@ -185,14 +224,17 @@ class Controller(Jobs):
             time.sleep(3)
 
     def scan(self) -> list[NearbyNetwork]:
-        return scan_upstream(self.adapter)
+        return scan_upstream(self._scanning)
 
     def run(self, action: str, target: Join | str) -> None:
         error = ""
         try:
             radio = self.radio()
             with radio.store.lifecycle_lock():
-                self.execute(radio, action, target)
+                self.reconcile(radio)
+                with self.coordinator.acquire(radio.adapter.plan, radio.released):
+                    self._scanning = radio.adapter
+                    self.execute(radio, action, target)
         except radio_errors() as exc:
             error = "unavailable"
             if isinstance(exc, LifecycleError) and str(exc) in {
@@ -230,7 +272,9 @@ class Handler(socketserver.StreamRequestHandler):
 
 if __name__ == "__main__":
     config = json.loads(
-        Path(os.environ.get("NETWORKFORGE_RADIO_CONFIG", "/etc/impact/radio.json")).read_text()
+        Path(
+            os.environ.get("NETWORKFORGE_RADIO_CONFIG", "/etc/networkforge/radio.json")
+        ).read_text()
     )
     Handler.controller = Controller(
         UpstreamAdapter(**config["adapter"]),
@@ -238,10 +282,11 @@ if __name__ == "__main__":
         config["wired"],
         config.get("probe", ""),
         config.get("vpn_uuid", ""),
-        Path(os.environ.get("NETWORKFORGE_RADIO_STATE", "/var/lib/impact-radio")),
+        Path(os.environ.get("NETWORKFORGE_RADIO_STATE", "/var/lib/networkforge-radio")),
     )
-    Handler.controller.radio()  # Fail startup if system bus access is unavailable.
-    path = Path(os.environ.get("NETWORKFORGE_RADIO_SOCKET", "/run/impact-radio/control"))
+    # Keep independent cable observations available during wireless hotplug.
+    importlib.import_module("dbus").SystemBus(private=True).close()
+    path = Path(os.environ.get("NETWORKFORGE_RADIO_SOCKET", "/run/networkforge-radio/control"))
     path.unlink(missing_ok=True)
     with socketserver.UnixStreamServer(str(path), Handler) as server:
         os.chmod(path, 0o660)

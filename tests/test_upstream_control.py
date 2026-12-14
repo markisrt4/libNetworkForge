@@ -94,6 +94,15 @@ def test_trial_commit_and_forget(tmp_path, mode):
         ):
             associate(radio, uid, None, Event())
             assert profile.Update.call_args.args[0]["connection"]["autoconnect"]
+            assert "interface-name" not in config["connection"]
+            radio.adapter = UpstreamAdapter(
+                "renamed", ADAPTER.mac, ADAPTER.lan_interface, ADAPTER.lan_mac
+            )
+            assert radio._owned(uid)[1] == join.name
+            config["connection"]["interface-name"] = "foreign"
+            with pytest.raises(LifecycleError):
+                radio._owned(uid)
+            del config["connection"]["interface-name"]
             config[WIFI]["mode"] = "ap"
             with pytest.raises(LifecycleError):
                 radio.remove(uid, True)
@@ -217,3 +226,30 @@ def test_bridge():
             )
         assert api.dispatch({**env, "wsgi.input": io.BytesIO(b"{}")}, origin)[0] == 202
         exchange.assert_called_once_with({"action": "scan"})
+
+
+def test_reconcile_interrupted_trial(tmp_path):
+    radio = fake(tmp_path)
+    trial, saved, other = (str(uuid4()) for _ in range(3))
+    for uid in (trial, saved):
+        (tmp_path / uid).write_text("{}")
+    with (
+        patch.object(radio, "current", return_value=saved),
+        patch.object(radio, "_uuids", return_value={trial, saved, other, radio.lan}),
+        patch.object(radio, "_persisted", side_effect=lambda uid: uid == saved),
+        patch.object(radio, "_owned") as owned,
+        patch.object(radio, "remove") as remove,
+    ):
+        profile = Mock()
+        profile.GetSettings.return_value = {"connection": {"autoconnect": False}}
+        owned.return_value = profile, "synthetic"
+        radio.db.Interface.return_value.Get.return_value = ""
+        assert radio.reconcile()
+        owned.assert_called_once_with(trial)
+        remove.assert_called_once_with(trial, True)
+        radio.db.Interface.return_value.Get.return_value = "/existing"
+        with pytest.raises(LifecycleError):
+            radio.reconcile()
+        remove.assert_called_once()
+        radio.pending = trial
+        assert not radio.released()

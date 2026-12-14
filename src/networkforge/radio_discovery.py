@@ -32,7 +32,7 @@ def discover_radios(sysfs: Path = Path("/sys/class/net")) -> tuple[RadioIdentity
             physical = phy.resolve(strict=True)
             device = (physical / "device").resolve(strict=True)
             result.append(RadioIdentity(interface.name, str(physical), str(device)))
-    except OSError:
+    except (OSError, RuntimeError):
         raise LifecycleError("Wireless inventory unavailable") from None
     return tuple(result)
 

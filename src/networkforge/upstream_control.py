@@ -143,6 +143,42 @@ class Wireless(NetworkManagerBackend):
         self.pending = ""
         self.store = KeyfileStore()
 
+    def released(self) -> bool:
+        """! @brief Check for unresolved trial state before releasing operation ownership.
+        @param self Current transaction.
+        @return Whether no unsaved trial remains.
+        """
+        if self.pending:
+            return False
+        self.current()
+        return True
+
+    def reconcile(self) -> bool:
+        """! @brief Clean interrupted managed trials under exclusive lifecycle ownership.
+        @param self Reconnected device with fresh runtime identity.
+        @return Whether the current profile is absent or verified and persistent.
+        """
+        self.current()
+        for uid in self._uuids():
+            if uid == self.lan or str(UUID(uid)) != uid:
+                continue
+            marker = self.registry / uid
+            if not marker.is_file() or marker.is_symlink() or self._persisted(uid):
+                continue
+            profile, _ = self._owned(uid)
+            # Unsaved also covers externally modified persistent connections.
+            path = self.settings.GetConnectionByUuid(uid, timeout=3)
+            props = self.db.Interface(
+                self.bus.get_object(NM, path, introspect=False), "org.freedesktop.DBus.Properties"
+            )
+            if props.Get(
+                NM + ".Settings.Connection", "Filename", timeout=3
+            ) != "" or profile.GetSettings(timeout=3)["connection"].get("autoconnect", True):
+                raise LifecycleError("Ambiguous trial ownership")
+            self.remove(uid, True)
+        active = self.current()
+        return active is None or self._persisted(active)
+
     def _interface(self, path: str, suffix: str) -> Any:
         return self.db.Interface(self.bus.get_object(NM, path, introspect=False), NM + suffix)
 
@@ -154,7 +190,12 @@ class Wireless(NetworkManagerBackend):
         return str(self.manager.GetDeviceByIpIface(self.adapter.interface, timeout=3))
 
     def _profile(self, uid: str) -> Any:
-        if str(UUID(uid)) != uid or uid == self.lan or not (self.registry / uid).is_file():
+        if (
+            str(UUID(uid)) != uid
+            or uid == self.lan
+            or (self.registry / uid).is_symlink()
+            or not (self.registry / uid).is_file()
+        ):
             raise LifecycleError("unmanaged")
         path = self.settings.GetConnectionByUuid(uid, timeout=3)
         return self._interface(path, ".Settings.Connection")
@@ -170,7 +211,8 @@ class Wireless(NetworkManagerBackend):
             conn["uuid"] != uid
             or conn["id"] != "NetworkForge-" + uid
             or conn["type"] != WIFI
-            or conn["interface-name"] != self.adapter.interface
+            or conn.get("interface-name")
+            != (None if record.get("binding") == "permanent" else self.adapter.interface)
             or wifi["mode"] != "infrastructure"
             or bytes(wifi["mac-address"]).hex(":") != self.adapter.mac.lower()
             or bytes(wifi["ssid"]).decode() != record["name"]
@@ -230,7 +272,6 @@ class Wireless(NetworkManagerBackend):
                 "uuid": uid,
                 "id": "NetworkForge-" + uid,
                 "type": WIFI,
-                "interface-name": self.adapter.interface,
                 "autoconnect": False,
             },
             WIFI: {
@@ -252,15 +293,20 @@ class Wireless(NetworkManagerBackend):
                 config[SEC]["pmf"] = d.Int32(3)
         write_private_no_replace(
             self.registry / uid,
-            json.dumps({"name": join.name, "mode": join.mode}),
+            json.dumps({"name": join.name, "mode": join.mode, "binding": "permanent"}),
             prefix=".trial-",
         )
+        self.pending = uid
         try:
             self.settings.AddConnectionUnsaved(d.Dictionary(config, signature="sa{sv}"), timeout=5)
         except self.db.DBusException:
-            (self.registry / uid).unlink()
+            # A lost reply does not establish whether the daemon created the trial.
+            if uid in self._uuids():
+                self.remove(uid, True)
+            else:
+                (self.registry / uid).unlink()
+                self.pending = ""
             raise LifecycleError("unable_to_connect") from None
-        self.pending = uid
         return uid
 
     def activate(self, uid: str) -> None:
@@ -318,6 +364,8 @@ class Wireless(NetworkManagerBackend):
                 raise LifecycleError("busy")
             profile.Delete(timeout=5)
             (self.registry / uid).unlink()
+            if self.pending == uid:
+                self.pending = ""
         self._device()
 
     def rollback(self, uid: str, previous: str | None) -> None:

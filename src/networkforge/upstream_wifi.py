@@ -1,12 +1,12 @@
 """! @brief Read-only discovery for a dedicated upstream Wi-Fi adapter."""
 
-import re
-import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 from .nm_backend import LifecycleError, run_nmcli
+from .radio_coordinator import dedicated
+from .radio_topology import RadioPlan
 
 
 @dataclass(frozen=True)
@@ -33,40 +33,21 @@ class UpstreamAdapter:
 
         @param sysfs Linux network interface directory.
         """
-        for name in (self.interface, self.lan_interface):
-            if not re.fullmatch(r"[A-Za-z0-9_.-]{1,15}", name) or name in {".", ".."}:
-                raise LifecycleError("Invalid adapter identity")
-        if self.interface == self.lan_interface or self.mac.lower() == self.lan_mac.lower():
-            raise LifecycleError("Upstream and local adapters must differ")
-        for name, mac in ((self.interface, self.mac), (self.lan_interface, self.lan_mac)):
-            if not re.fullmatch(r"(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}", mac):
-                raise LifecycleError("Invalid adapter address")
-            try:
-                if sysfs == Path("/sys/class/net"):
-                    # The live address can change during a randomized scan.
-                    result = subprocess.run(
-                        ["ethtool", "-P", name],
-                        check=False,
-                        capture_output=True,
-                        timeout=3,
-                        text=True,
-                    )
-                    actual = result.stdout.partition(": ")[2].strip()
-                    if result.returncode or actual == "00:00:00:00:00:00":
-                        raise LifecycleError("Permanent address unavailable")
-                else:
-                    actual = (sysfs / name / "address").read_text(encoding="utf-8").strip()
-            except OSError:
-                raise LifecycleError("Adapter unavailable") from None
-            if actual.lower() != mac.lower():
-                raise LifecycleError("Adapter identity changed")
-        try:
-            upstream = (sysfs / self.interface / "phy80211").resolve(strict=True)
-            local = (sysfs / self.lan_interface / "phy80211").resolve(strict=True)
-        except OSError:
-            raise LifecycleError("Wireless radio identity unavailable") from None
-        if upstream == local:
-            raise LifecycleError("Upstream and local radios must differ")
+        self.plan(sysfs)
+
+    def plan(self, sysfs: Path = Path("/sys/class/net")) -> RadioPlan:
+        """! @brief Revalidate pinned names before every privileged operation.
+        @param self Explicit deployment assignments.
+        @param sysfs Network class directory.
+        @return Verified dedicated topology.
+        """
+        plan = dedicated(self.mac, self.lan_mac, sysfs)
+        if not plan.upstream or (plan.upstream.name, plan.lan.name) != (
+            self.interface,
+            self.lan_interface,
+        ):
+            raise LifecycleError("Adapter identity changed")
+        return plan
 
 
 def _fields(line: str) -> list[str]:
