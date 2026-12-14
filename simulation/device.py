@@ -87,6 +87,27 @@ class Simulation(Jobs):
                 self.error = error
                 self.phase = "idle"
 
+    def observe(self) -> Evidence:
+        """Provide explicitly synthetic evidence to the application service."""
+        with self.device_lock:
+            name = self.saved.get(self.active or "")
+            portal = name == "Hotel Lobby" and not self.authorized
+            online = self.cable or bool(name and name != "No Internet" and not portal)
+            return Evidence(
+                time.monotonic(),
+                internet=online,
+                tunnel_verified=self.vpn == "on",
+                firewall_verified=True,
+                traffic_blocked=False,
+                connecting=self.vpn == "connecting",
+                bypass_authorized=self.vpn == "off",
+            )
+
+    def transport(self, data: dict[str, str]) -> dict[str, object]:
+        """Adapt the synthetic device to the shared radio transport."""
+        args = data.copy()
+        return self.request(args.pop("action"), args)
+
     def request(self, action: str, args: dict[str, str]) -> dict[str, object]:
         with self.device_lock:
             if action == "scenario":

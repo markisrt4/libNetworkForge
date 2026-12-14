@@ -5,6 +5,7 @@ import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from backend.internet_service import InternetService
 from simulation.device import Simulation
 
 ROOT = Path(__file__).resolve().parent / "simulation"
@@ -24,6 +25,7 @@ BANNER = """<aside style="padding:12px;text-align:center;background:#153e38;colo
 class Handler(BaseHTTPRequestHandler):
     server: ThreadingHTTPServer
     device = Simulation()
+    service = InternetService(device.transport, device)
     timeout = 5
 
     def log_message(self, format: str, *args: object) -> None:
@@ -95,11 +97,20 @@ class Handler(BaseHTTPRequestHandler):
                 args["password"] = {"open": "", "correct": "demo-pass", "wrong": "incorrect"}[
                     args.pop("sample")
                 ]
-            data = self.device.request(action, args)
+            if action == "scenario":
+                data = self.device.request(action, args)
+                code = 200
+            else:
+                result = self.service.execute(action, args)
+                data = result.body
+                code = {
+                    "success": 200, "accepted": 202, "invalid": 400,
+                    "busy": 409, "limited": 429, "unavailable": 503,
+                }[result.kind]
         except (ValueError, KeyError, RecursionError):
             self.send(b'{"error":"invalid_request"}', code=400)
             return
-        self.send(json.dumps(data).encode(), code=409 if data.get("error") == "busy" else 200)
+        self.send(json.dumps(data).encode(), code=code)
 
 
 if __name__ == "__main__":
