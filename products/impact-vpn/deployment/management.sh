@@ -42,7 +42,7 @@ if [[ $1 == install ]]; then
     openssl verify -verify_hostname "$2" -untrusted "$3" "$3"
     [[ $(stat -c '%u:%a' /etc/impact) == 0:700 && ! -L /etc/impact && ! -L /etc/impact/radio.json ]]
     cd "$product"
-    PYTHONPATH=../../src /usr/bin/python3 -B - <<'PY'
+    PYTHONPATH=../..:../../src /usr/bin/python3 -B - <<'PY'
 import json, re, dbus, gunicorn
 from pathlib import Path
 from backend.credentials import Credential
@@ -92,9 +92,9 @@ if [[ $existing == yes ]]; then
 fi
 if [[ $1 == install ]]; then
     install -d -m 0755 "$app" "$app/backend" "$app/web"
-    install -m 0644 backend/*.py "$app/backend/"
+    install -m 0644 ../../backend/*.py "$app/backend/"
     install -m 0644 web/* "$app/web/"
-    [[ -z $(find ../../src/networkforge web backend -type l -print -quit) ]]
+    [[ -z $(find ../../src/networkforge web ../../backend -type l -print -quit) ]]
     cp -R ../../src/networkforge "$app/"
     find "$app" -name '*.pyc' -delete
     for source in web/*; do cmp "$source" "$app/$source"; done

@@ -106,7 +106,7 @@ nmcli -g ipv4.route-metric connection show "$(nmcli -g GENERAL.CON-UUID device s
 sudo ethtool -P wlan0
 sudo ethtool -P wlan1
 sudo install -d -m 0700 /etc/impact
-sudo test -f /etc/impact/admin || sudo python3 -m backend.credentials /etc/impact/admin
+sudo test -f /etc/impact/admin || sudo env PYTHONPATH=../.. python3 -m backend.credentials /etc/impact/admin
 sudo python3 - <<'PY'
 import json, subprocess
 def get(*args):

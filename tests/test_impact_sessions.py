@@ -11,7 +11,7 @@ from sys import path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-path.insert(0, str(Path(__file__).resolve().parents[1] / "products" / "impact-vpn"))
+path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from backend.application import create_application
 from backend.credentials import Credential, initialize

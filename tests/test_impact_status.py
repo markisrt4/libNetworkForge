@@ -8,7 +8,7 @@ from pathlib import Path
 from sys import path
 from typing import cast
 
-path.insert(0, str(Path(__file__).resolve().parents[1] / "products" / "impact-vpn"))
+path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from backend.api import get_status
 from backend.http import StatusApplication

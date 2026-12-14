@@ -118,7 +118,8 @@ class Controller(Jobs):
     """One mutation at a time, with independent cached reads and cancellation."""
 
     def __init__(
-        self, adapter: UpstreamAdapter, lan: str, wired: str, probe: str, vpn: str = ""
+        self, adapter: UpstreamAdapter, lan: str, wired: str, probe: str, vpn: str = "",
+        state_directory: Path = Path("/var/lib/impact-radio"),
     ) -> None:
         super().__init__()
         self.adapter = adapter
@@ -127,9 +128,10 @@ class Controller(Jobs):
         self.probe = probe
         self.vpn = vpn
         self.preference = Preference()
+        self.state_directory = state_directory
 
     def radio(self) -> Wireless:
-        return Wireless(self.adapter, Path("/var/lib/impact-radio"), self.lan)
+        return Wireless(self.adapter, self.state_directory, self.lan)
 
     def monitor(self) -> None:
         last = None
@@ -222,16 +224,17 @@ class Handler(socketserver.StreamRequestHandler):
 
 
 if __name__ == "__main__":
-    config = json.loads(Path("/etc/impact/radio.json").read_text())
+    config = json.loads(Path(os.environ.get("NETWORKFORGE_RADIO_CONFIG", "/etc/impact/radio.json")).read_text())
     Handler.controller = Controller(
         UpstreamAdapter(**config["adapter"]),
         config["lan_uuid"],
         config["wired"],
         config.get("probe", ""),
         config.get("vpn_uuid", ""),
+        Path(os.environ.get("NETWORKFORGE_RADIO_STATE", "/var/lib/impact-radio")),
     )
     Handler.controller.radio()  # Fail startup if system bus access is unavailable.
-    path = Path("/run/impact-radio/control")
+    path = Path(os.environ.get("NETWORKFORGE_RADIO_SOCKET", "/run/impact-radio/control"))
     path.unlink(missing_ok=True)
     with socketserver.UnixStreamServer(str(path), Handler) as server:
         os.chmod(path, 0o660)

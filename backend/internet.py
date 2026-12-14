@@ -3,7 +3,7 @@
 import json
 import socket
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from http import HTTPStatus
 from threading import Lock
 from typing import BinaryIO, cast
@@ -15,10 +15,10 @@ from .status import Evidence, protection_status
 PREFIX = "/api/v1/internet/"
 
 
-def exchange(data: dict[str, str]) -> dict[str, object]:
+def exchange(data: dict[str, str], path: str = "/run/impact-radio/control") -> dict[str, object]:
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
         client.settimeout(2)
-        client.connect("/run/impact-radio/control")
+        client.connect(path)
         client.sendall(json.dumps(data, ensure_ascii=False).encode() + b"\n")
         with client.makefile("rb") as stream:
             result = json.loads(stream.readline(262144))
@@ -30,13 +30,17 @@ def exchange(data: dict[str, str]) -> dict[str, object]:
 class Internet:
     """One snapshot includes progress, nearby choices and saved networks."""
 
-    def __init__(self, source: StatusSource | None = None) -> None:
+    def __init__(
+        self, source: StatusSource | None = None,
+        transport: Callable[[dict[str, str]], dict[str, object]] | None = None,
+    ) -> None:
         self.source = source
+        self.transport = transport
         self.calls: list[float] = []
         self.lock = Lock()
 
     def observe(self) -> Evidence | None:
-        data = exchange({"action": "status"})
+        data = (self.transport or exchange)({"action": "status"})
         return self._evidence(data)
 
     @staticmethod
@@ -91,7 +95,7 @@ class Internet:
                 return 429, {"error": "slow_down"}
             self.calls.append(now)
         try:
-            body = exchange({"action": action, **data})
+            body = (self.transport or exchange)({"action": action, **data})
         except (OSError, ValueError, TypeError):
             return 503, {"error": "unavailable"}
         if read:

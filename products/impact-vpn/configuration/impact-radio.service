@@ -4,6 +4,9 @@ After=NetworkManager.service
 Wants=NetworkManager.service
 
 [Service]
+Environment=NETWORKFORGE_RADIO_SOCKET=/run/impact-radio/control
+Environment=NETWORKFORGE_RADIO_CONFIG=/etc/impact/radio.json
+Environment=NETWORKFORGE_RADIO_STATE=/var/lib/impact-radio
 WorkingDirectory=/opt/impact-management
 Group=impact-web
 RuntimeDirectory=impact-radio

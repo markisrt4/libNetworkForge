@@ -4,6 +4,7 @@ After=impact-radio.service
 Wants=impact-radio.service
 
 [Service]
+Environment=NETWORKFORGE_RADIO_SOCKET=/run/impact-radio/control
 User=impact-web
 Group=www-data
 SupplementaryGroups=impact-web

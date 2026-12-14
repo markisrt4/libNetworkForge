@@ -15,7 +15,7 @@ As that service account, initialize the credential using a unique password
 entered at the terminal. The initializer preserves existing credentials.
 
 ```sh
-python3 -m backend.credentials /var/lib/impact-vpn/admin.credential
+PYTHONPATH=../.. python3 -m backend.credentials /var/lib/impact-vpn/admin.credential
 ```
 
 Configure these service environment variables:
@@ -34,7 +34,7 @@ listener can be started with an installed Gunicorn and a trusted certificate:
 
 ```sh
 # Use https://impact.home.arpa:8443 for IMPACT_ORIGIN in this example.
-gunicorn --workers 1 --threads 4 --bind 192.168.50.1:8443 \
+PYTHONPATH=../.. gunicorn --workers 1 --threads 4 --bind 192.168.50.1:8443 \
     --certfile "$tls_certificate" --keyfile "$tls_private_key" \
     'backend.application:create_application()'
 ```
