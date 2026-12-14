@@ -58,7 +58,7 @@ function startInternet(internet) {
     function render(data) {
         const active = data.saved?.[data.active];
         const name = data.cable ? "Internet cable" : data.cable === false ? active : "";
-        feedback.textContent = data.portal && data.cable === false
+        feedback.textContent = data.portal && data.cable !== true && data.internet !== true
             ? "You're connected to Wi-Fi. Sign in to get internet access."
             : data.internet === true ? "Internet connected" + (name ? " · " + name : "")
             : data.internet === false ? "No internet connection" : "Internet connection not verified";
@@ -114,6 +114,10 @@ function startInternet(internet) {
                 if (settings) {
                     reset();
                     settings.hidden = true;
+                    scanned = false;
+                    previous = "";
+                    el("nearby").replaceChildren();
+                    el("saved").replaceChildren();
                 }
                 feedback.textContent = "Sign in to check your internet connection.";
                 return;

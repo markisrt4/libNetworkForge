@@ -34,7 +34,7 @@ else
     if [[ $1 == remove ]]; then exit 0; fi
 fi
 if [[ $1 == install ]]; then
-    for cmd in gunicorn nmcli ip ethtool openssl useradd; do command -v "$cmd" >/dev/null; done
+    for cmd in gunicorn nmcli ip iw ethtool openssl useradd; do command -v "$cmd" >/dev/null; done
     [[ $# == 4 && $2 =~ ^([a-z0-9][a-z0-9-]*\.)+[a-z]{2,63}$ ]]
     for path in "$3" "$4"; do [[ $path =~ ^/[A-Za-z0-9_./-]+$ && -f $path ]]; done
     [[ $(stat -Lc '%u:%a' "$4") =~ ^0:(400|600)$ ]]
@@ -42,6 +42,14 @@ if [[ $1 == install ]]; then
     openssl verify -verify_hostname "$2" -untrusted "$3" "$3"
     [[ $(stat -c '%u:%a' /etc/impact) == 0:700 && ! -L /etc/impact && ! -L /etc/impact/radio.json ]]
     cd "$product"
+    sources=(../../src/networkforge web ../../backend configuration ../../clients/javascript)
+    for source in "${sources[@]}"; do
+        [[ -d $source && ! -L $source ]]
+        links=$(find "$source" -type l -print -quit)
+        [[ -z $links ]]
+    done
+    cmp ../../clients/javascript/networkforge-client.js web/networkforge-client.js
+    cmp -n "$(stat -c %s ../../clients/javascript/internet-api.js)" ../../clients/javascript/internet-api.js web/internet-api.js
     PYTHONPATH=../..:../../src /usr/bin/python3 -B - <<'PY'
 import json, re, dbus, gunicorn
 from pathlib import Path
@@ -94,7 +102,6 @@ if [[ $1 == install ]]; then
     install -d -m 0755 "$app" "$app/backend" "$app/web"
     install -m 0644 ../../backend/*.py "$app/backend/"
     install -m 0644 web/* "$app/web/"
-    [[ -z $(find ../../src/networkforge web ../../backend -type l -print -quit) ]]
     cp -R ../../src/networkforge "$app/"
     find "$app" -name '*.pyc' -delete
     for source in web/*; do cmp "$source" "$app/$source"; done

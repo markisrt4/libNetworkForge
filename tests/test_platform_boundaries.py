@@ -49,3 +49,51 @@ def test_application_services_do_not_import_http() -> None:
                 assert node.module not in {"http", "sessions", "internet", "wsgi"}
             elif isinstance(node, ast.Import):
                 assert all(alias.name.split(".")[0] != "http" for alias in node.names)
+
+
+def test_layer_imports():
+    """Inspect nested imports, including aliases, in each package."""
+    for folder, forbidden in {
+        "src/networkforge": {
+            "products",
+            "backend",
+            "simulation",
+            "flask",
+            "fastapi",
+            "django",
+            "starlette",
+        },
+        "backend": {"products", "simulation"},
+        "simulation": {"products", "dbus", "subprocess", "socket", "ctypes", "os"},
+    }.items():
+        for path in (ROOT / folder).rglob("*.py"):
+            for node in ast.walk(ast.parse(path.read_text())):
+                if isinstance(node, ast.Import):
+                    assert not forbidden.intersection(
+                        alias.name.split(".")[0] for alias in node.names
+                    ), path
+                if isinstance(node, ast.ImportFrom):
+                    assert node.level or (node.module or "").split(".")[0] not in forbidden, path
+                    if folder == "simulation":
+                        assert not {
+                            "Wireless",
+                            "Controller",
+                            "scan_upstream",
+                            "run_nmcli",
+                        }.intersection(a.name for a in node.names)
+
+
+def test_live_socket_rejects_simulation():
+    from unittest.mock import patch
+
+    import pytest
+
+    from backend.internet import exchange
+
+    with patch("backend.internet.socket.socket") as factory:
+        client = factory.return_value.__enter__.return_value
+        client.makefile.return_value.__enter__.return_value.readline.return_value = (
+            b'{"simulation":true,"protection":"protected"}'
+        )
+        with pytest.raises(ValueError):
+            exchange({"action": "status"})

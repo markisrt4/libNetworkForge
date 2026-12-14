@@ -27,6 +27,7 @@ class Evidence:
     traffic_blocked: bool | None = None
     connecting: bool = False
     bypass_authorized: bool = False
+    simulation: bool = False
 
 
 def _valid_clock(value: float) -> bool:

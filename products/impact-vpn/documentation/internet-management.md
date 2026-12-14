@@ -27,7 +27,7 @@ Nginx serves a separate HTTPS origin on the prototype LAN address. Its fixed hea
 
 The local root broker uses Debian python3-dbus and the system bus. The web process cannot open NetworkManager profiles. The broker runs with a read-only system except its private runtime, state, scratch and lifecycle lock directory. Protect the checkout and deployment inputs from other writers. Approval of this service is approval of the small privileged broker and its imported Python code. Use normal logging levels, no request-body logging, D-Bus tracing or core dumps.
 
-The library checks ethtool permanent addresses independently of randomized scan addresses, distinct sysfs PHY paths, the configured AP UUID on its expected interface and the current upstream owner. Use stable interface naming across USB replug. Drivers without permanent addresses or independent PHY information fail closed. Do not alias radios or share the upstream interface with another manager. Unknown active profiles block operations. Management AP configuration, firewall, DHCP and DNS services are outside the mutation API.
+The library checks ethtool permanent addresses independently of randomized scan addresses, distinct sysfs PHY paths, the configured AP UUID on its expected interface and the current upstream owner. The [radio management guide](../../../docs/radio-management.md) describes rebinding and interrupted trial recovery. Legacy profiles require stable interface naming. Drivers without permanent addresses or independent PHY information fail closed. Do not alias radios or share the upstream interface with another manager. Unknown active profiles block operations. Management AP configuration, firewall, DHCP and DNS services are outside the mutation API.
 
 The browser presentation in `internet.js` accepts an injected internet adapter.
 `internet-api.js` owns HTTP routes, headers and serialization; the simulator
@@ -57,7 +57,7 @@ Networks contain id, name, signal (0–100) and security. Saved maps UUID to nam
 
 ## Activation, persistence and connectivity
 
-The Radio protocol separates activate, state, finish and rollback. Each mutation holds the KeyfileStore lifecycle lock. A trial uses AddConnectionUnsaved with a generated UUID, permanent MAC, infrastructure mode, interface binding and autoconnect off. Credentials travel in the HTTPS body, private socket and system bus. They are absent from argv, the ownership registry and responses. Python cannot guarantee immediate memory erasure. NetworkManager stores successful system secrets on disk. Protect the appliance and backups accordingly.
+The Radio protocol separates activate, state, finish and rollback. Each mutation holds the KeyfileStore lifecycle lock. A trial uses AddConnectionUnsaved with a generated UUID, permanent MAC, infrastructure mode, explicit activation device and autoconnect off. Credentials travel in the HTTPS body, private socket and system bus. They are absent from argv, the ownership registry and responses. Python cannot guarantee immediate memory erasure. NetworkManager stores successful system secrets on disk. Protect the appliance and backups accordingly.
 
 Activation polls device state for up to 45 seconds plus bounded backend calls and cleanup. Successful activation commits with autoconnect enabled. Cancel, timeout or failure attempts to delete the trial and reactivate the previous authorized UUID. Restoration is asynchronous. Removal of hardware, service interruption or lost bus replies can prevent cleanup. Inspect inactive trials before retrying. The root-only registry in /var/lib/impact-radio binds the UUID to name and security. Preserve it across upgrades. Multiple successful new joins can create separate saved profiles. Forget each unwanted entry. A disconnect permits another authorized network to autoconnect.
 
@@ -100,7 +100,7 @@ From the repository root on the appliance, after the branch and merge checks abo
 ```bash
 cd products/impact-vpn
 bash deployment/management.sh plan
-sudo apt-get install python3-dbus gunicorn network-manager ethtool iproute2 nginx curl openssl dnsutils
+sudo apt-get install python3-dbus gunicorn network-manager ethtool iw iproute2 nginx curl openssl dnsutils
 nmcli -f DEVICE,TYPE,STATE device
 nmcli -g ipv4.route-metric connection show "$(nmcli -g GENERAL.CON-UUID device show eth0)"
 sudo ethtool -P wlan0
@@ -174,3 +174,30 @@ sudo systemctl status impact-radio impact-web --no-pager
 5. Disconnect, reconnect from saved, power cycle and verify reconnection. Remove and reinsert only the upstream USB radio. Verify refusal during absence, local continuity and recovery with stable names. Forget the test network and verify absence after reboot.
 6. Inspect process arguments, service logs and browser storage locally for credential leakage without copying sensitive output. Confirm no passwords accepted on HTTP. Check all demo destinations, camera and VPN information. Verify VPN loss cannot yield protected status or leak probes through the kill switch.
 7. Repeat install, exercise removal and rollback, then recheck the HTTP demo, AP profile, DNS and DHCP. Record any interruption as a failure. Keep MAR-117 open pending maintainer sign-off.
+
+## Additional Renegade checks
+
+At the local console, from the repository root, record counts and qualified
+modes before and after cold boot and USB reinsertion. Keep raw identifiers private.
+
+```bash
+sudo env PYTHONPATH=src python3 - <<'PY'
+from networkforge.radio_inventory import capabilities, inventory
+for index, item in enumerate(inventory()):
+    report = capabilities(item.radio)
+    print(index, bool(item.permanent), bool(item.serial), item.driver,
+          sorted(report.modes), sorted(report.bands), report.limits)
+PY
+```
+
+Use a spare upstream adapter with a new managed test profile. During a
+maintenance window change only its predictable interface name using the lab's
+normal provisioning method. Check rediscovery, saved activation and AP
+continuity. Restore the name before repeating install preflight. An unsupported
+driver, duplicate identity or unverified AP must block changes. Record the
+result separately from software checks.
+
+For a hardware-free run use `bash products/impact-vpn/simulate.sh` and open
+the printed loopback URL. Use only the displayed sample. Exercise the demo
+controls for DNS failure, address failure during join, timeout, adapter removal
+and recovery. Confirm the simulated status disclaimer remains visible.

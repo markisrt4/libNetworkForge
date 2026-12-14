@@ -21,6 +21,30 @@ class InternetResult:
     body: dict[str, object]
 
 
+def connection_state(data: Mapping[str, object]) -> str:
+    """Summarize a fresh sample independently of VPN protection and job outcome."""
+    phase = data.get("phase")
+    if phase == "scan":
+        return "scanning"
+    if phase == "connect":
+        if data.get("associated") and data.get("address") is False:
+            return "configuring"
+        return "connecting"
+    if data.get("internet") is True:
+        return "online"
+    if data.get("portal") and not data.get("cable"):
+        return "sign_in"
+    if data.get("error") and data.get("error") != "cancelled":
+        return "failed"
+    if data.get("associated") and not data.get("address"):
+        return "associated"
+    if data.get("upstream") or data.get("address"):
+        return "unverified"
+    if data.get("upstream") is False:
+        return "disconnected"
+    return "unknown"
+
+
 class InternetService:
     """Execute bounded operations through an injected radio transport.
 
@@ -76,10 +100,16 @@ class InternetService:
             body = dict(self.transport({"action": action, **args}))
             if action == "status":
                 evidence = self.source.observe() if self.source else self.evidence(body)
+                body["connectionState"] = connection_state(body)
                 body["protection"] = protection_status(evidence, self.clock()).value
                 return InternetResult("success", body)
         except (OSError, ValueError, TypeError, RuntimeError):
             return InternetResult("unavailable", {"error": "unavailable"})
+        if body.get("error") == "busy":
+            return InternetResult("busy", {"error": "busy"})
         if body.get("error"):
-            return InternetResult("busy" if body["error"] == "busy" else "invalid", body)
-        return InternetResult("accepted", body)
+            return InternetResult("invalid", {"error": "invalid_request"})
+        phase = body.get("phase")
+        if phase not in ("scan", "connect", "cancel", "cancelling", "forget", "disconnect"):
+            return InternetResult("unavailable", {"error": "unavailable"})
+        return InternetResult("accepted", {"phase": "cancelling" if phase == "cancel" else phase})

@@ -26,6 +26,8 @@ def create_application(
     source: StatusSource | None = None,
 ) -> SessionApplication:
     """Build the administration app from local deployment configuration."""
+    if getattr(source, "simulation", False):
+        raise ValueError("Synthetic status source refused")
     settings = os.environ if config is None else config
     lan = IPv4Network(
         settings.get("NETWORKFORGE_LAN", settings.get("IMPACT_LAN", "192.168.50.0/24"))

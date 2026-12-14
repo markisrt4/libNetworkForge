@@ -68,7 +68,14 @@ def test_transaction(appliance, tmp_path, failure):
     site = tmp_path / "etc/nginx/conf.d/impact-management.conf"
     assert appliance() == 0
     assert appliance() == 0
-    for asset in ("status.js", "session.js", "internet.js", "internet.html"):
+    for asset in (
+        "status.js",
+        "session.js",
+        "internet.js",
+        "internet.html",
+        "networkforge-client.js",
+        "internet-api.js",
+    ):
         assert (tmp_path / "opt/impact-management/web" / asset).read_bytes() == (
             PRODUCT / "web" / asset
         ).read_bytes()

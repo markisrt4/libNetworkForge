@@ -1,7 +1,7 @@
 """Read-only appliance API for authenticated HTTPS integration."""
 
 from collections.abc import Callable
-from typing import Protocol, TypedDict
+from typing import NotRequired, Protocol, TypedDict
 
 from .status import Evidence, fresh, protection_status
 
@@ -17,6 +17,7 @@ class StatusSource(Protocol):
 class StatusBody(TypedDict):
     """Customer-facing response without identifiers or credentials."""
 
+    simulation: NotRequired[bool]
     protection: str
     internet: bool | None
 
@@ -50,4 +51,6 @@ def get_status(
     except (OSError, RuntimeError, ValueError):
         return 503, {"error": "status_unavailable"}
     internet = evidence.internet if evidence and fresh(evidence, now) else None
+    if evidence and evidence.simulation:
+        return 200, {"simulation": True, "protection": state.value, "internet": internet}
     return 200, {"protection": state.value, "internet": internet}

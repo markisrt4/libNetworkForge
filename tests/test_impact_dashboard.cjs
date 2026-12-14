@@ -111,3 +111,26 @@ test("refresh controller invalidates old timers and stops on disposal", () => {
     callbacks[1]();
     assert.equal(refreshed, 1);
 });
+
+test("synthetic protection cannot render as verified", async () => {
+    const heading = await display("https:", async () => ({
+        status:200, ok:true,
+        json:async () => ({protection:"protected", internet:true, simulation:true}),
+    }));
+    assert.equal(heading, "Simulation · No traffic is protected");
+});
+
+test("reject external credentials and sanitize transport failures", async () => {
+    const context = {AbortSignal};
+    runInNewContext(readFileSync(join(__dirname, "../clients/javascript/networkforge-client.js"), "utf8"), context);
+    const request = async (_path, options) => {
+        assert.equal(options.mode, "same-origin");
+        throw new Error(options.body);
+    };
+    assert.throws(() => context.createNetworkForgeClient(request, "//example.org/"));
+    const client = context.createNetworkForgeClient(request);
+    const result = await client.internet.connect({password:"synthetic"});
+    assert.equal(result.error, "unavailable");
+    assert.equal(JSON.stringify(result).includes("synthetic"), false);
+    assert.equal((await client.internet.getStatus(AbortSignal.abort())).error, "cancelled");
+});

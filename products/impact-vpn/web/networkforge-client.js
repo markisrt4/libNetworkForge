@@ -2,13 +2,21 @@
 
 // Semantic services. Only this adapter knows HTTP and wire paths.
 function createNetworkForgeClient(request, prefix = "/api/v1/") {
-    async function call(path, method = "GET", payload) {
-        const response = await request(prefix + path, {
-            method, cache: "no-store", redirect: "error", credentials: "same-origin",
-            headers: {"X-Impact-Request":"1", "Content-Type":"application/json"},
-            body: payload === undefined ? undefined : JSON.stringify(payload),
-            signal: AbortSignal.timeout(6000)
-        });
+    if (!/^\/(?:[a-zA-Z0-9_-]+\/)+$/.test(prefix)) throw new TypeError("Invalid API prefix");
+    async function call(path, method = "GET", payload, signal) {
+        const timeout = AbortSignal.timeout(6000);
+        try {
+            return await receive(await request(prefix + path, {
+                method, cache: "no-store", redirect: "error", mode: "same-origin", credentials: "same-origin",
+                headers: {"X-Impact-Request":"1", "Content-Type":"application/json"},
+                body: payload === undefined ? undefined : JSON.stringify(payload),
+                signal: signal ? AbortSignal.any([timeout, signal]) : timeout
+            }));
+        } catch {
+            return {kind:"failure", error: signal?.aborted ? "cancelled" : timeout.aborted ? "timeout" : "unavailable"};
+        }
+    }
+    async function receive(response) {
         if (response.status === 401) return {kind:"unauthenticated"};
         if (response.status === 429) return {kind:"rate_limited"};
         if (response.status === 204) return {kind:"success"};
@@ -22,11 +30,11 @@ function createNetworkForgeClient(request, prefix = "/api/v1/") {
     }
     return {
         internet: {
-            getStatus: () => call("internet/status"),
+            getStatus: signal => call("internet/status", "GET", undefined, signal),
             scan: () => call("internet/scan", "POST", {}),
-            connect: target => call("internet/connect", "POST", target),
+            connect: (target, signal) => call("internet/connect", "POST", target, signal),
             disconnect: () => call("internet/disconnect", "POST", {}),
-            forget: target => call("internet/forget", "POST", target),
+            forget: (target, signal) => call("internet/forget", "POST", target, signal),
             cancel: () => call("internet/cancel", "POST", {})
         },
         session: {

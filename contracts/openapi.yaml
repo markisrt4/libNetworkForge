@@ -43,6 +43,7 @@ paths:
                 type: object
                 required: [protection, internet]
                 properties:
+                  simulation: {type: boolean}
                   protection: {$ref: '#/components/schemas/Protection'}
                   internet: {type: [boolean, 'null']}
         default: {description: Request rejected}
@@ -58,6 +59,13 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/InternetSnapshot'}
+        '400': {$ref: '#/components/responses/Rejected'}
+        '401': {description: Missing or expired session}
+        '403': {description: Untrusted request or invalid origin}
+        '409': {$ref: '#/components/responses/Rejected'}
+        '413': {description: Request size rejected}
+        '429': {$ref: '#/components/responses/Rejected'}
+        '503': {$ref: '#/components/responses/Rejected'}
         default: {description: Request rejected}
   /api/v1/internet/scan:
     post:
@@ -79,6 +87,13 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/AcceptedOperation'}
+        '400': {$ref: '#/components/responses/Rejected'}
+        '401': {description: Missing or expired session}
+        '403': {description: Untrusted request or invalid origin}
+        '409': {$ref: '#/components/responses/Rejected'}
+        '413': {description: Request size rejected}
+        '429': {$ref: '#/components/responses/Rejected'}
+        '503': {$ref: '#/components/responses/Rejected'}
         default: {description: Request rejected}
   /api/v1/internet/connect:
     post:
@@ -102,6 +117,13 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/AcceptedOperation'}
+        '400': {$ref: '#/components/responses/Rejected'}
+        '401': {description: Missing or expired session}
+        '403': {description: Untrusted request or invalid origin}
+        '409': {$ref: '#/components/responses/Rejected'}
+        '413': {description: Request size rejected}
+        '429': {$ref: '#/components/responses/Rejected'}
+        '503': {$ref: '#/components/responses/Rejected'}
         default: {description: Request rejected}
   /api/v1/internet/disconnect:
     post:
@@ -123,6 +145,13 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/AcceptedOperation'}
+        '400': {$ref: '#/components/responses/Rejected'}
+        '401': {description: Missing or expired session}
+        '403': {description: Untrusted request or invalid origin}
+        '409': {$ref: '#/components/responses/Rejected'}
+        '413': {description: Request size rejected}
+        '429': {$ref: '#/components/responses/Rejected'}
+        '503': {$ref: '#/components/responses/Rejected'}
         default: {description: Request rejected}
   /api/v1/internet/forget:
     post:
@@ -147,6 +176,13 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/AcceptedOperation'}
+        '400': {$ref: '#/components/responses/Rejected'}
+        '401': {description: Missing or expired session}
+        '403': {description: Untrusted request or invalid origin}
+        '409': {$ref: '#/components/responses/Rejected'}
+        '413': {description: Request size rejected}
+        '429': {$ref: '#/components/responses/Rejected'}
+        '503': {$ref: '#/components/responses/Rejected'}
         default: {description: Request rejected}
   /api/v1/internet/cancel:
     post:
@@ -168,8 +204,25 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/AcceptedOperation'}
+        '400': {$ref: '#/components/responses/Rejected'}
+        '401': {description: Missing or expired session}
+        '403': {description: Untrusted request or invalid origin}
+        '409': {$ref: '#/components/responses/Rejected'}
+        '413': {description: Request size rejected}
+        '429': {$ref: '#/components/responses/Rejected'}
+        '503': {$ref: '#/components/responses/Rejected'}
         default: {description: Request rejected}
 components:
+  responses:
+    Rejected:
+      description: Invalid request, operation conflict, rate limit or service outage
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error: {enum: [invalid_request, busy, slow_down, unavailable]}
   securitySchemes:
     session:
       type: apiKey
@@ -199,8 +252,18 @@ components:
       type: object
       required: [phase, error, networks, protection]
       properties:
+        connectionState: {enum: [unknown, disconnected, scanning, connecting, associated, configuring, unverified, online, sign_in, failed]}
+        simulation: {type: boolean, description: True for synthetic evidence only}
+        observed: {type: number, description: Monotonic sample time on the appliance}
+        local: {type: boolean}
+        upstream: {type: boolean}
+        associated: {type: boolean}
+        address: {type: boolean}
+        route: {type: boolean}
+        dns: {type: boolean}
+        vpn: {type: boolean, description: Tunnel activation alone does not establish protection}
         phase: {enum: [idle, scan, connect, disconnect, forget]}
-        error: {type: string}
+        error: {enum: ['', cancelled, timeout, credentials_needed, not_found, address_failed, unable_to_connect, unavailable]}
         protection: {$ref: '#/components/schemas/Protection'}
         internet: {type: boolean}
         cable: {type: boolean}

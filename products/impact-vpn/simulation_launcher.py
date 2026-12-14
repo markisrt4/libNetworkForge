@@ -17,6 +17,11 @@ BANNER = """<aside style="padding:12px;text-align:center;background:#153e38;colo
 <button data-scenario="wired">Plug in cable</button>
 <button data-scenario="wireless">Unplug cable</button>
 <button data-scenario="authorize">Complete hotel sign-in</button>
+<button data-scenario="dns">DNS failure</button>
+<button data-scenario="dhcp">Address failure</button>
+<button data-scenario="timeout">Connection timeout</button>
+<button data-scenario="removed">Remove adapter</button>
+<button data-scenario="recover">Restore service</button>
 <button data-scenario="off">Disconnect simulated VPN</button>
 <a href="/demo.html">Dashboard</a> · <a href="/index.html">Simulated status</a>
 </details></aside>"""

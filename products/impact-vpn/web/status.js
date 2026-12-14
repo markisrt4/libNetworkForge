@@ -45,6 +45,12 @@ async function refreshStatus(service, polling) {
         }
         if (result.kind !== "success") throw new Error("Status unavailable");
         const data = result.data;
+        if (data?.simulation === true) {
+            title.textContent = "Simulation · No traffic is protected";
+            detail.textContent = "This demonstration does not change your connection.";
+            internet.textContent = data.internet ? "Simulated internet connected" : "Simulated internet unavailable";
+            return;
+        }
         if (!data || !messages.has(data.protection)
             || (data.internet !== null && typeof data.internet !== "boolean")
             || (["protected", "connecting", "unprotected"].includes(data.protection)

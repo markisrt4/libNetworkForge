@@ -14,7 +14,9 @@ from .status import Evidence
 PREFIX = "/api/v1/internet/"
 
 
-def exchange(data: dict[str, str], path: str = "/run/impact-radio/control") -> dict[str, object]:
+def exchange(
+    data: dict[str, str], path: str = "/run/networkforge-radio/control"
+) -> dict[str, object]:
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
         client.settimeout(2)
         client.connect(path)
@@ -23,6 +25,8 @@ def exchange(data: dict[str, str], path: str = "/run/impact-radio/control") -> d
             result = json.loads(stream.readline(262144))
             if not isinstance(result, dict):
                 raise TypeError
+            if result.get("simulation", False) is not False:
+                raise ValueError("Unexpected device source")
             return result
 
 

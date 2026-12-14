@@ -2,6 +2,7 @@
 
 import secrets
 import time
+from collections.abc import Callable
 from threading import Lock
 
 from backend.broker import Jobs
@@ -23,8 +24,17 @@ NETWORKS = [
 class Simulation(Jobs):
     """One virtual appliance, with no bus, subprocess, filesystem or radio access."""
 
-    def __init__(self) -> None:
-        super().__init__()
+    simulation = True
+
+    def __init__(
+        self,
+        clock: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
+        super().__init__(clock)
+        self.sleep = sleep
+        self.fault = ""
+        self.reconnect: str | None = None
         self.device_lock = Lock()
         self.saved: dict[str, str] = {}
         self.active: str | None = None
@@ -35,7 +45,9 @@ class Simulation(Jobs):
         self.authorized = False
 
     def scan(self) -> list[NearbyNetwork]:
-        time.sleep(0.5)
+        self.sleep(0.5)
+        if self.fault == "removed":
+            raise LifecycleError("unavailable")
         return list(NETWORKS)
 
     def current(self) -> str | None:
@@ -47,11 +59,15 @@ class Simulation(Jobs):
         return uid
 
     def activate(self, uid: str) -> None:
-        self.ready = time.monotonic() + 3
+        self.ready = self.clock() + 3
 
     def state(self, uid: str) -> tuple[int, int]:
-        if time.monotonic() < self.ready:
+        if self.fault in ("timeout", "removed"):
+            raise LifecycleError("timeout" if self.fault == "timeout" else "unavailable")
+        if self.clock() < self.ready:
             return 40, 0
+        if self.fault == "dhcp":
+            return 120, 5
         if self.trial and not self.trial[2]:
             return 120, 7
         return 100, 0
@@ -66,7 +82,7 @@ class Simulation(Jobs):
 
     def rollback(self, uid: str, previous: str | None) -> None:
         self.trial = None
-        self.active = previous
+        self.active = previous if self.fault != "removed" else None
 
     def remove(self, uid: str, forget: bool) -> None:
         with self.device_lock:
@@ -89,18 +105,31 @@ class Simulation(Jobs):
     def observe(self) -> Evidence:
         """Provide explicitly synthetic evidence to the application service."""
         with self.device_lock:
-            name = self.saved.get(self.active or "")
-            portal = name == "Hotel Lobby" and not self.authorized
-            online = self.cable or bool(name and name != "No Internet" and not portal)
-            return Evidence(
-                time.monotonic(),
+            return self._sample()[2]
+
+    def _sample(self) -> tuple[str | None, bool, Evidence]:
+        name = self.saved.get(self.active or "")
+        portal = name == "Hotel Lobby" and not self.authorized
+        online = self.cable or bool(
+            name
+            and name != "No Internet"
+            and not portal
+            and self.fault not in ("dns", "offline", "removed")
+        )
+        return (
+            name,
+            portal,
+            Evidence(
+                simulation=True,
+                observed_at=self.clock(),
                 internet=online,
                 tunnel_verified=self.vpn == "on",
                 firewall_verified=True,
                 traffic_blocked=False,
                 connecting=self.vpn == "connecting",
                 bypass_authorized=self.vpn == "off",
-            )
+            ),
+        )
 
     def transport(self, data: dict[str, str]) -> dict[str, object]:
         """Adapt the synthetic device to the shared radio transport."""
@@ -113,20 +142,29 @@ class Simulation(Jobs):
                 value = args.get("value")
                 if value in ("wired", "wireless"):
                     self.cable = value == "wired"
+                elif value in ("dns", "dhcp", "timeout", "offline", "removed", "recover"):
+                    if value == "removed" and self.active:
+                        self.reconnect, self.active = self.active, None
+                    if value == "recover" and self.reconnect in self.saved:
+                        self.active, self.reconnect = self.reconnect, None
+                    self.fault = "" if value == "recover" else value
                 elif value == "authorize":
                     self.authorized = True
                 elif value in ("on", "off", "connecting"):
                     self.vpn = value
                 else:
                     raise ValueError
-            name = self.saved.get(self.active or "")
-            portal = name == "Hotel Lobby" and not self.authorized
-            online = self.cable or bool(name and name != "No Internet" and not portal)
-            now = time.monotonic()
+            name, portal, evidence = self._sample()
+            now = evidence.observed_at
+            online = evidence.internet is True
             self.snapshot = {
                 "observed": now,
                 "local": True,
                 "associated": bool(name),
+                "address": bool(name),
+                "route": bool(name or self.cable),
+                "dns": bool(online),
+                "upstream": bool(name or self.cable),
                 "saved": self.saved.copy(),
                 "portal": portal,
                 "internet": online,
@@ -134,19 +172,11 @@ class Simulation(Jobs):
             }
             if self.active:
                 self.snapshot["active"] = self.active
-            evidence = Evidence(
-                now,
-                internet=online,
-                tunnel_verified=self.vpn == "on",
-                firewall_verified=True,
-                traffic_blocked=False,
-                connecting=self.vpn == "connecting",
-                bypass_authorized=self.vpn == "off",
-            )
             result = (
                 super().request("status", {})
                 if action == "scenario"
                 else super().request(action, args)
             )
+            result["simulation"] = True
             result["protection"] = protection_status(evidence, now).value
             return result
