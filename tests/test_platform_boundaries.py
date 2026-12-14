@@ -29,3 +29,12 @@ def test_semantic_client_distribution() -> None:
     shared = ROOT / "clients/javascript/networkforge-client.js"
     portal = ROOT / "products/impact-vpn/web/networkforge-client.js"
     assert shared.read_bytes() == portal.read_bytes()
+
+
+def test_views_do_not_use_http_transport() -> None:
+    """Keep HTTP handling out of the three administration views."""
+    for name in ("internet.js", "session.js", "status.js"):
+        source = (ROOT / "products/impact-vpn/web" / name).read_text()
+        assert "/api/v1/" not in source
+        assert "response.status" not in source
+        assert "response.json(" not in source

@@ -44,7 +44,7 @@ async function refreshStatus(service) {
     } catch {
         render("unknown", null);
     } finally {
-        window.setTimeout(() => refreshStatus(request), 4000);
+        window.setTimeout(() => refreshStatus(service), 4000);
     }
 }
 

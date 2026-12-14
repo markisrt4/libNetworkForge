@@ -12,8 +12,12 @@ function createNetworkForgeClient(request, prefix = "/api/v1/") {
         if (response.status === 401) return {kind:"unauthenticated"};
         if (response.status === 429) return {kind:"rate_limited"};
         if (response.status === 204) return {kind:"success"};
+        if (!response.ok) {
+            let error;
+            try { error = (await response.json()).error; } catch { /* Empty rejection body. */ }
+            return {kind:"failure", error};
+        }
         const data = await response.json();
-        if (!response.ok) return {kind:"failure", error:data.error};
         return {kind:"success", data};
     }
     return {
