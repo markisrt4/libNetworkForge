@@ -5,9 +5,9 @@ import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from .device import Simulation
+from simulation.device import Simulation
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent / "simulation"
 WEB = ROOT.parent / "web"
 BANNER = """<aside style="padding:12px;text-align:center;background:#153e38;color:#eefffa">
 <strong>SIMULATION · No traffic is protected</strong>

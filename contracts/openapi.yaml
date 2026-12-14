@@ -1,0 +1,181 @@
+openapi: 3.1.0
+info:
+  title: NetworkForge appliance API
+  version: 1.0.0
+  description: Local HTTPS administration. Session cookies and exact origin checks are enforced by the appliance.
+paths:
+  /api/v1/session:
+    post:
+      operationId: signIn
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              additionalProperties: false
+              properties:
+                password: {type: string, format: password, writeOnly: true}
+      responses:
+        '204': {description: Session established}
+        default: {description: Request rejected}
+    delete:
+      operationId: signOut
+      responses:
+        '204': {description: Session ended}
+        default: {description: Request rejected}
+  /api/v1/status:
+    get:
+      operationId: getStatus
+      security: [{session: []}]
+      responses:
+        '200':
+          description: Verified appliance status
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [protection, internet]
+                properties:
+                  protection: {$ref: '#/components/schemas/Protection'}
+                  internet: {type: [boolean, 'null']}
+        default: {description: Request rejected}
+  /api/v1/internet/status:
+    get:
+      operationId: getInternetStatus
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/RequestHeader'
+      responses:
+        '200':
+          description: Internet snapshot
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InternetSnapshot'}
+        default: {description: Request rejected}
+  /api/v1/internet/scan:
+    post:
+      operationId: scanInternet
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/RequestHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        '202': {description: Operation accepted; poll status}
+        default: {description: Request rejected}
+  /api/v1/internet/connect:
+    post:
+      operationId: connectInternet
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/RequestHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - {type: object, required: [id, password], additionalProperties: false, properties: {id: {type: string}, password: {type: string, writeOnly: true}}}
+                - {type: object, required: [saved], additionalProperties: false, properties: {saved: {type: string}}}
+                - {type: object, required: [name, mode, password], additionalProperties: false, properties: {name: {type: string}, mode: {enum: [open, wpa-psk, sae]}, password: {type: string, writeOnly: true}}}
+      responses:
+        '202': {description: Operation accepted; poll status}
+        default: {description: Request rejected}
+  /api/v1/internet/disconnect:
+    post:
+      operationId: disconnectInternet
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/RequestHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        '202': {description: Operation accepted; poll status}
+        default: {description: Request rejected}
+  /api/v1/internet/forget:
+    post:
+      operationId: forgetInternet
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/RequestHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [saved]
+              additionalProperties: false
+              properties:
+                saved: {type: string}
+      responses:
+        '202': {description: Operation accepted; poll status}
+        default: {description: Request rejected}
+  /api/v1/internet/cancel:
+    post:
+      operationId: cancelInternet
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/RequestHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        '202': {description: Operation accepted; poll status}
+        default: {description: Request rejected}
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: __Host-impact_session
+  parameters:
+    RequestHeader:
+      name: X-Impact-Request
+      in: header
+      required: true
+      schema: {type: string, const: '1'}
+  schemas:
+    Protection:
+      type: string
+      enum: [unknown, offline, connecting, blocked, protected, unprotected]
+    InternetSnapshot:
+      type: object
+      required: [phase, error, networks, protection]
+      properties:
+        phase: {enum: [idle, scan, connect, disconnect, forget]}
+        error: {type: string}
+        protection: {$ref: '#/components/schemas/Protection'}
+        internet: {type: boolean}
+        cable: {type: boolean}
+        portal: {type: boolean}
+        active: {type: string}
+        saved:
+          type: object
+          additionalProperties: {type: string}
+        networks:
+          type: array
+          items:
+            type: object
+            required: [id, name, signal, security]
+            properties:
+              id: {type: string}
+              name: {type: string}
+              signal: {type: integer, minimum: 0, maximum: 100}
+              security: {enum: [open, wpa-psk, sae, unsupported]}
