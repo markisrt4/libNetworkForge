@@ -1,8 +1,8 @@
 """Compose the Impact VPN administration application."""
 
 import os
-from functools import partial
 from collections.abc import Mapping
+from functools import partial
 from ipaddress import IPv4Network
 from pathlib import Path
 from time import monotonic
@@ -27,14 +27,20 @@ def create_application(
 ) -> SessionApplication:
     """Build the administration app from local deployment configuration."""
     settings = os.environ if config is None else config
-    lan = IPv4Network(settings.get("IMPACT_LAN", "192.168.50.0/24"))
-    credential = Credential.load(Path(settings["IMPACT_CREDENTIAL_FILE"]))
-    internet = (
-        Internet(source, partial(exchange, path=settings["NETWORKFORGE_RADIO_SOCKET"]))
-        if settings.get("IMPACT_MANAGEMENT") == "yes" and "NETWORKFORGE_RADIO_SOCKET" in settings
-        else Internet(source) if settings.get("IMPACT_MANAGEMENT") == "yes" else None
+    lan = IPv4Network(
+        settings.get("NETWORKFORGE_LAN", settings.get("IMPACT_LAN", "192.168.50.0/24"))
     )
+    credential_path = (
+        settings.get("NETWORKFORGE_CREDENTIAL_FILE") or settings["IMPACT_CREDENTIAL_FILE"]
+    )
+    origin = settings.get("NETWORKFORGE_ORIGIN") or settings["IMPACT_ORIGIN"]
+    credential = Credential.load(Path(credential_path))
+    internet = None
+    if settings.get("NETWORKFORGE_MANAGEMENT", settings.get("IMPACT_MANAGEMENT")) == "yes":
+        socket_path = settings.get("NETWORKFORGE_RADIO_SOCKET")
+        transport = partial(exchange, path=socket_path) if socket_path else None
+        internet = Internet(source, transport)
     if source is None and internet:
         source = internet
     status = StatusApplication(UnavailableStatus() if source is None else source, monotonic, lan)
-    return SessionApplication(status, credential, settings["IMPACT_ORIGIN"], monotonic, internet)
+    return SessionApplication(status, credential, origin, monotonic, internet)
