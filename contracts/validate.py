@@ -19,12 +19,10 @@ def main() -> None:
     service = InternetService(device.transport, device)
 
     def check(path: str, method: str, code: str, body: object) -> None:
-        schema = spec["paths"][path][method]["responses"][code]["content"][
-            "application/json"
-        ]["schema"]
-        Draft202012Validator(
-            {"components": spec["components"], **schema}
-        ).validate(body)
+        schema = spec["paths"][path][method]["responses"][code]["content"]["application/json"][
+            "schema"
+        ]
+        Draft202012Validator({"components": spec["components"], **schema}).validate(body)
 
     check("/api/v1/internet/status", "get", "200", service.execute("status", {}).body)
     status, body = get_status(device, service.clock, authenticated=True, secure_transport=True)

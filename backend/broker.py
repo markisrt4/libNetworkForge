@@ -118,7 +118,12 @@ class Controller(Jobs):
     """One mutation at a time, with independent cached reads and cancellation."""
 
     def __init__(
-        self, adapter: UpstreamAdapter, lan: str, wired: str, probe: str, vpn: str = "",
+        self,
+        adapter: UpstreamAdapter,
+        lan: str,
+        wired: str,
+        probe: str,
+        vpn: str = "",
         state_directory: Path = Path("/var/lib/impact-radio"),
     ) -> None:
         super().__init__()
@@ -224,7 +229,9 @@ class Handler(socketserver.StreamRequestHandler):
 
 
 if __name__ == "__main__":
-    config = json.loads(Path(os.environ.get("NETWORKFORGE_RADIO_CONFIG", "/etc/impact/radio.json")).read_text())
+    config = json.loads(
+        Path(os.environ.get("NETWORKFORGE_RADIO_CONFIG", "/etc/impact/radio.json")).read_text()
+    )
     Handler.controller = Controller(
         UpstreamAdapter(**config["adapter"]),
         config["lan_uuid"],

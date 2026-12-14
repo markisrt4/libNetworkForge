@@ -104,8 +104,12 @@ class Handler(BaseHTTPRequestHandler):
                 result = self.service.execute(action, args)
                 data = result.body
                 code = {
-                    "success": 200, "accepted": 202, "invalid": 400,
-                    "busy": 409, "limited": 429, "unavailable": 503,
+                    "success": 200,
+                    "accepted": 202,
+                    "invalid": 400,
+                    "busy": 409,
+                    "limited": 429,
+                    "unavailable": 503,
                 }[result.kind]
         except (ValueError, KeyError, RecursionError):
             self.send(b'{"error":"invalid_request"}', code=400)

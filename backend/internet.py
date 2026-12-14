@@ -8,8 +8,8 @@ from typing import BinaryIO, cast
 
 from .api import StatusSource
 from .http import StartResponse
-from .status import Evidence
 from .internet_service import ACTIONS, InternetService
+from .status import Evidence
 
 PREFIX = "/api/v1/internet/"
 
@@ -30,7 +30,8 @@ class Internet:
     """One snapshot includes progress, nearby choices and saved networks."""
 
     def __init__(
-        self, source: StatusSource | None = None,
+        self,
+        source: StatusSource | None = None,
         transport: Callable[[dict[str, str]], dict[str, object]] | None = None,
     ) -> None:
         self.service = InternetService(
@@ -79,8 +80,12 @@ class Internet:
                 return 400, {"error": "invalid_request"}
         result = self.service.execute(action, data)
         codes = {
-            "success": 200, "accepted": 202, "invalid": 400,
-            "busy": 409, "limited": 429, "unavailable": 503,
+            "success": 200,
+            "accepted": 202,
+            "invalid": 400,
+            "busy": 409,
+            "limited": 429,
+            "unavailable": 503,
         }
         return codes[result.kind], result.body
 

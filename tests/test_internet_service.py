@@ -20,9 +20,7 @@ def test_injected_transport_and_validation() -> None:
 
 def test_status_never_infers_protection_from_connectivity() -> None:
     """Internet access alone is not verified VPN protection."""
-    service = InternetService(
-        lambda _: {"internet": True, "observed": 10.0}, clock=lambda: 10.0
-    )
+    service = InternetService(lambda _: {"internet": True, "observed": 10.0}, clock=lambda: 10.0)
     assert service.execute("status", {}).body["protection"] == "unknown"
 
 

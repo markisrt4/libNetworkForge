@@ -6,7 +6,6 @@ from threading import Lock
 
 from backend.broker import Jobs
 from backend.status import Evidence, protection_status
-
 from networkforge.nm_backend import LifecycleError
 from networkforge.upstream_control import Join
 from networkforge.upstream_wifi import NearbyNetwork

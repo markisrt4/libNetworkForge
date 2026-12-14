@@ -57,8 +57,10 @@ class InternetService:
         """Validate operation shape, rate-limit and execute."""
         keys = set(args)
         valid = (
-            action in ("status", "scan", "disconnect", "cancel") and not keys
-            or action == "forget" and keys == {"saved"}
+            action in ("status", "scan", "disconnect", "cancel")
+            and not keys
+            or action == "forget"
+            and keys == {"saved"}
             or action == "connect"
             and keys in ({"id", "password"}, {"saved"}, {"name", "mode", "password"})
         )
