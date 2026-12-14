@@ -2,15 +2,14 @@
 
 import json
 import socket
-import time
 from collections.abc import Callable, Mapping
 from http import HTTPStatus
-from threading import Lock
 from typing import BinaryIO, cast
 
 from .api import StatusSource
 from .http import StartResponse
-from .status import Evidence, protection_status
+from .status import Evidence
+from .internet_service import ACTIONS, InternetService
 
 PREFIX = "/api/v1/internet/"
 
@@ -34,27 +33,17 @@ class Internet:
         self, source: StatusSource | None = None,
         transport: Callable[[dict[str, str]], dict[str, object]] | None = None,
     ) -> None:
-        self.source = source
-        self.transport = transport
-        self.calls: list[float] = []
-        self.lock = Lock()
-
-    def observe(self) -> Evidence | None:
-        data = (self.transport or exchange)({"action": "status"})
-        return self._evidence(data)
-
-    @staticmethod
-    def _evidence(data: dict[str, object]) -> Evidence:
-        online = data.get("internet")
-        stamp = data.get("observed")
-        return Evidence(
-            stamp if isinstance(stamp, float) else -1,
-            internet=online if isinstance(online, bool) else None,
+        self.service = InternetService(
+            transport if transport is not None else lambda data: exchange(data), source
         )
+
+    def observe(self) -> Evidence:
+        """Expose the radio observation to the status adapter."""
+        return self.service.observe()
 
     def dispatch(self, env: Mapping[str, object], origin: str) -> tuple[int, dict[str, object]]:
         action = str(env["PATH_INFO"])[len(PREFIX) :]
-        if action not in ("status", "scan", "connect", "disconnect", "forget", "cancel"):
+        if action not in ACTIONS:
             return 404, {"error": "not_found"}
         read = action == "status"
         if env.get("REQUEST_METHOD") != ("GET" if read else "POST"):
@@ -88,22 +77,12 @@ class Internet:
                     raise ValueError
             except (KeyError, ValueError, RecursionError):
                 return 400, {"error": "invalid_request"}
-        with self.lock:
-            now = time.monotonic()
-            self.calls = [t for t in self.calls if now - t < 60]
-            if len(self.calls) >= 120:
-                return 429, {"error": "slow_down"}
-            self.calls.append(now)
-        try:
-            body = (self.transport or exchange)({"action": action, **data})
-        except (OSError, ValueError, TypeError):
-            return 503, {"error": "unavailable"}
-        if read:
-            body["protection"] = protection_status(
-                self.source.observe() if self.source else self._evidence(body), time.monotonic()
-            ).value
-            return 200, body
-        return (409 if body.get("error") == "busy" else 400 if body.get("error") else 202), body
+        result = self.service.execute(action, data)
+        codes = {
+            "success": 200, "accepted": 202, "invalid": 400,
+            "busy": 409, "limited": 429, "unavailable": 503,
+        }
+        return codes[result.kind], result.body
 
     def respond(self, env: Mapping[str, object], origin: str, start: StartResponse) -> list[bytes]:
         code, body = self.dispatch(env, origin)
