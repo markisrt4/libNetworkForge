@@ -1,23 +1,18 @@
 """Bounded HTTPS sessions for local appliance administration."""
 
 import json
-import secrets
 from collections.abc import Callable, Iterable, Mapping
 from http.cookies import CookieError, SimpleCookie
-from threading import Lock
 from typing import Protocol, cast
 from urllib.parse import urlsplit
 
 from .credentials import Credential
 from .http import StartResponse, StatusApplication, is_secure_lan_request
 from .internet import PREFIX, Internet
+from .session_service import SessionService
 
 _COOKIE = "__Host-impact_session"
 _LOGIN = "/api/v1/session"
-_TTL = 900
-_WINDOW = 60
-_MAX_ATTEMPTS = 5
-_MAX_SESSIONS = 32
 
 
 class RequestBody(Protocol):
@@ -49,12 +44,8 @@ class SessionApplication:
             raise ValueError("Configure the exact HTTPS management origin")
         self.internet = internet
         self.status = status
-        self.credential = credential
         self.origin = origin
-        self.clock = clock
-        self.sessions: dict[str, float] = {}
-        self.attempts: list[float] = []
-        self.lock = Lock()
+        self.service = SessionService(credential, clock)
 
     def __call__(
         self, environ: Mapping[str, object], start_response: StartResponse
@@ -62,11 +53,9 @@ class SessionApplication:
         if not is_secure_lan_request(environ, self.status.lan):
             return self._respond(start_response, "403 Forbidden")
         token = self._cookie(environ.get("HTTP_COOKIE"))
-        now = self.clock()
         if environ.get("PATH_INFO") == _LOGIN:
-            return self._session_request(environ, start_response, token, now)
-        with self.lock:
-            authenticated = self.sessions.get(token, 0) > now
+            return self._session_request(environ, start_response, token)
+        authenticated = self.service.authenticated(token)
         if self.internet and str(environ.get("PATH_INFO", "")).startswith(PREFIX):
             if not authenticated:
                 return self._respond(start_response, "401 Unauthorized")
@@ -79,7 +68,6 @@ class SessionApplication:
         environ: Mapping[str, object],
         respond: StartResponse,
         token: str,
-        now: float,
     ) -> Iterable[bytes]:
         method = environ.get("REQUEST_METHOD")
         if method not in ("POST", "DELETE"):
@@ -87,30 +75,19 @@ class SessionApplication:
         if environ.get("HTTP_ORIGIN") != self.origin:
             return self._respond(respond, "403 Forbidden")
         if method == "DELETE":
-            with self.lock:
-                self.sessions.pop(token, None)
+            self.service.logout(token)
             return self._respond(respond, "204 No Content", token="", max_age=0)
-        with self.lock:
-            self.attempts = [attempt for attempt in self.attempts if now - attempt < _WINDOW]
-            if len(self.attempts) >= _MAX_ATTEMPTS:
-                return self._respond(respond, "429 Too Many Requests")
-            self.attempts.append(now)
-        password = self._password(environ)
-        if password is None:
-            return self._respond(respond, "400 Bad Request")
-        if not self.credential.verify(password):
-            return self._respond(respond, "401 Unauthorized")
-        new_token = secrets.token_urlsafe(32)
-        with self.lock:
-            self.sessions = {
-                key: deadline
-                for key, deadline in self.sessions.items()
-                if deadline > now and key != token
-            }
-            if len(self.sessions) >= _MAX_SESSIONS:
-                del self.sessions[min(self.sessions, key=self.sessions.__getitem__)]
-            self.sessions[new_token] = now + _TTL
-        return self._respond(respond, "204 No Content", token=new_token, max_age=_TTL)
+        result = self.service.login(self._password(environ), token)
+        if result.kind == "accepted":
+            return self._respond(
+                respond, "204 No Content", token=result.token, max_age=self.service.ttl
+            )
+        statuses = {
+            "limited": "429 Too Many Requests",
+            "invalid": "400 Bad Request",
+            "denied": "401 Unauthorized",
+        }
+        return self._respond(respond, statuses[result.kind])
 
     @staticmethod
     def _password(environ: Mapping[str, object]) -> str | None:
