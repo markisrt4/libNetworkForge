@@ -89,3 +89,24 @@ test("semantic services translate authentication and hide HTTP responses", async
     assert.equal((await api.internet.getStatus()).kind, "unauthenticated");
     assert.equal((await api.session.signIn("test")).kind, "unauthenticated");
 });
+
+test("refresh controller invalidates old timers and stops on disposal", () => {
+    const context = {AbortSignal};
+    runInNewContext(readFileSync(join(__dirname, "../clients/javascript/networkforge-client.js"), "utf8"), context);
+    const callbacks = [];
+    let refreshed = 0;
+    const controller = context.createRefreshController(
+        () => refreshed++, 100, callback => callbacks.push(callback), () => {}
+    );
+    const first = controller.begin();
+    controller.complete(first);
+    const second = controller.begin();
+    callbacks[0]();
+    assert.equal(refreshed, 0);
+    controller.complete(second);
+    callbacks[1]();
+    assert.equal(refreshed, 1);
+    controller.stop();
+    callbacks[1]();
+    assert.equal(refreshed, 1);
+});

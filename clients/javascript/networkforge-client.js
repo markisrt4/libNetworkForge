@@ -36,3 +36,27 @@ function createNetworkForgeClient(request, prefix = "/api/v1/") {
         status: {getStatus: () => call("status")}
     };
 }
+
+// Single scheduled refresh, invalidated whenever an explicit operation begins.
+function createRefreshController(refresh, interval, schedule = setTimeout, cancel = clearTimeout) {
+    let generation = 0, timer, stopped = false;
+    return {
+        begin() {
+            cancel(timer);
+            return ++generation;
+        },
+        current(id) { return !stopped && id === generation; },
+        complete(id) {
+            if (!this.current(id)) return;
+            cancel(timer);
+            timer = schedule(() => {
+                if (this.current(id)) refresh();
+            }, interval);
+        },
+        stop() {
+            stopped = true;
+            ++generation;
+            cancel(timer);
+        }
+    };
+}

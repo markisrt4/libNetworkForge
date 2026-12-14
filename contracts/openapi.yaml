@@ -7,6 +7,8 @@ paths:
   /api/v1/session:
     post:
       operationId: signIn
+      parameters:
+        - $ref: '#/components/parameters/OriginHeader'
       requestBody:
         required: true
         content:
@@ -22,6 +24,9 @@ paths:
         default: {description: Request rejected}
     delete:
       operationId: signOut
+      security: [{session: []}, {}]
+      parameters:
+        - $ref: '#/components/parameters/OriginHeader'
       responses:
         '204': {description: Session ended}
         default: {description: Request rejected}
@@ -59,6 +64,7 @@ paths:
       operationId: scanInternet
       security: [{session: []}]
       parameters:
+        - $ref: '#/components/parameters/OriginHeader'
         - $ref: '#/components/parameters/RequestHeader'
       requestBody:
         required: true
@@ -75,6 +81,7 @@ paths:
       operationId: connectInternet
       security: [{session: []}]
       parameters:
+        - $ref: '#/components/parameters/OriginHeader'
         - $ref: '#/components/parameters/RequestHeader'
       requestBody:
         required: true
@@ -93,6 +100,7 @@ paths:
       operationId: disconnectInternet
       security: [{session: []}]
       parameters:
+        - $ref: '#/components/parameters/OriginHeader'
         - $ref: '#/components/parameters/RequestHeader'
       requestBody:
         required: true
@@ -109,6 +117,7 @@ paths:
       operationId: forgetInternet
       security: [{session: []}]
       parameters:
+        - $ref: '#/components/parameters/OriginHeader'
         - $ref: '#/components/parameters/RequestHeader'
       requestBody:
         required: true
@@ -128,6 +137,7 @@ paths:
       operationId: cancelInternet
       security: [{session: []}]
       parameters:
+        - $ref: '#/components/parameters/OriginHeader'
         - $ref: '#/components/parameters/RequestHeader'
       requestBody:
         required: true
@@ -146,6 +156,11 @@ components:
       in: cookie
       name: __Host-impact_session
   parameters:
+    OriginHeader:
+      name: Origin
+      in: header
+      required: true
+      schema: {type: string, format: uri}
     RequestHeader:
       name: X-Impact-Request
       in: header

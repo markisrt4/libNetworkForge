@@ -5,7 +5,8 @@ function startInternet(internet) {
     const settings = el("settings");
     const feedback = el("internet-feedback");
     const key = el("key");
-    let selection, scanned = false, previous = "", generation = 0;
+    let selection, scanned = false, previous = "", mutating = false;
+    const polling = createRefreshController(() => send("status"), settings ? 2500 : 5000);
     const errors = {
         cancelled: "Cancelled.",
         timeout: "This took too long. Move closer and try again.",
@@ -96,14 +97,16 @@ function startInternet(internet) {
 
     async function send(action, args = {}) {
         const read = action === "status";
-        const id = ++generation;
+        if (mutating) return;
+        const id = polling.begin();
+        mutating = !read;
         if (!read) {
             reset();
             el("progress").textContent = action === "connect" ? "Connecting…" : "Please wait…";
         }
         try {
             const result = await (read ? internet.getStatus() : internet[action](args));
-            if (id !== generation) return;
+            if (!polling.current(id)) return;
             if (settings && ["success", "unauthenticated"].includes(result.kind)) {
                 document.dispatchEvent(new CustomEvent("impact-session-status", {detail:result.kind === "success"}));
             }
@@ -117,20 +120,24 @@ function startInternet(internet) {
             }
             if (result.kind !== "success") throw new Error(result.error || result.kind);
             const data = result.data;
-            if (!read) return send("status");
+            if (!read) {
+                mutating = false;
+                return send("status");
+            }
             render(data);
             if (settings && !scanned && data.phase === "idle") {
                 scanned = true;
                 return send("scan");
             }
         } catch (error) {
-            if (id !== generation) return;
+            if (!polling.current(id)) return;
             feedback.textContent = errors[error.message] || "Could not reach your device. Please try again.";
             if (settings) reset();
         } finally {
-            if (id === generation) setTimeout(() => {
-                if (id === generation) send("status");
-            }, settings ? 2500 : 5000);
+            if (polling.current(id)) {
+                mutating = false;
+                polling.complete(id);
+            }
         }
     }
 
@@ -152,6 +159,8 @@ function startInternet(internet) {
         };
         addEventListener("pagehide", reset);
     }
+    addEventListener("pagehide", () => polling.stop());
+    addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
     send("status");
 }
 
