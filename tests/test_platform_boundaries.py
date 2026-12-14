@@ -38,3 +38,14 @@ def test_views_do_not_use_http_transport() -> None:
         assert "/api/v1/" not in source
         assert "response.status" not in source
         assert "response.json(" not in source
+
+
+def test_application_services_do_not_import_http() -> None:
+    """Prevent application services from depending on HTTP adapters."""
+    for name in ("internet_service.py", "session_service.py"):
+        tree = ast.parse((ROOT / "backend" / name).read_text())
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom):
+                assert node.module not in {"http", "sessions", "internet", "wsgi"}
+            elif isinstance(node, ast.Import):
+                assert all(alias.name.split(".")[0] != "http" for alias in node.names)

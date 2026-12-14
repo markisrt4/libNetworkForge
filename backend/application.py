@@ -1,4 +1,4 @@
-"""Compose the Impact VPN administration application."""
+"""Compose the NetworkForge administration application."""
 
 import os
 from collections.abc import Mapping

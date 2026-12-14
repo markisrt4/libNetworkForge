@@ -1,1 +1,1 @@
-"""Local Impact administration backend."""
+"""Reusable NetworkForge administration backend."""
