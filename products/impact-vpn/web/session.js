@@ -1,6 +1,6 @@
 "use strict";
 
-function startSession(request) {
+function startSession(session) {
     const section = document.getElementById("admin-session");
     const form = document.getElementById("admin-login");
     const password = document.getElementById("admin-password");
@@ -15,8 +15,8 @@ function startSession(request) {
     }
 
     document.addEventListener("impact-session-status", (event) => {
-        if (event.detail === 200 || event.detail === 401) {
-            showSession(event.detail === 200);
+        if (typeof event.detail === "boolean") {
+            showSession(event.detail);
         }
     });
 
@@ -24,16 +24,10 @@ function startSession(request) {
         event.preventDefault();
         password.disabled = true;
         try {
-            const response = await request("/api/v1/session", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ password: password.value }),
-                redirect: "error",
-                credentials: "same-origin",
-            });
-            if (response.status === 204) {
+            const result = await session.signIn(password.value);
+            if (result.kind === "success") {
                 window.location.reload();
-            } else if (response.status === 429) {
+            } else if (result.kind === "rate_limited") {
                 feedback.textContent = "Too many attempts. Wait one minute and try again.";
             } else {
                 feedback.textContent = "Sign-in failed. Check your password and try again.";
@@ -48,12 +42,8 @@ function startSession(request) {
 
     logout.addEventListener("click", async () => {
         try {
-            const response = await request("/api/v1/session", {
-                method: "DELETE",
-                redirect: "error",
-                credentials: "same-origin",
-            });
-            if (response.status !== 204) {
+            const result = await session.signOut();
+            if (result.kind !== "success") {
                 throw new Error("Sign-out failed");
             }
             window.location.reload();
@@ -64,5 +54,5 @@ function startSession(request) {
 }
 
 if (window.location.protocol === "https:") {
-    startSession(fetch);
+    startSession(createNetworkForgeClient(fetch).session);
 }

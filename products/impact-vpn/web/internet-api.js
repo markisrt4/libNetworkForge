@@ -16,5 +16,5 @@ function createInternetApi(request, prefix = "/api/v1/internet/") {
 }
 
 if (location.protocol === "https:") {
-    startInternet(createInternetApi(fetch));
+    startInternet(createNetworkForgeClient(fetch).internet);
 }

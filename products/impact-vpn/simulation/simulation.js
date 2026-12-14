@@ -45,10 +45,10 @@
             hint.textContent = "Simulation only. Use demo-pass for sign-in and secured Wi-Fi. Never use real passwords.";
             document.getElementById("admin-session").prepend(hint);
             document.getElementById("admin-password").autocomplete = "off";
-            startSession(request);
+            startSession(createNetworkForgeClient(request).session);
         }
-        if (typeof startInternet === "function") startInternet(createInternetApi(request));
-        if (typeof refreshStatus === "function") refreshStatus(request);
+        if (typeof startInternet === "function") startInternet(createNetworkForgeClient(request).internet);
+        if (typeof refreshStatus === "function") refreshStatus(createNetworkForgeClient(request).status);
         const hero = document.querySelector("#global-hero, #hero");
         if (hero) {
             new MutationObserver(() => scenario(hero.dataset.state)).observe(hero, {

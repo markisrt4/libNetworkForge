@@ -23,23 +23,16 @@ function render(state, online) {
     }
 }
 
-async function refreshStatus(request) {
-    const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 3000);
+async function refreshStatus(service) {
     try {
-        const response = await request("/api/v1/status", {
-            cache: "no-store",
-            credentials: "same-origin",
-            redirect: "error",
-            signal: controller.signal,
-        });
-        document.dispatchEvent(new CustomEvent("impact-session-status", {
-            detail: response.status,
-        }));
-        if (!response.ok) {
-            throw new Error("Status unavailable");
+        const result = await service.getStatus();
+        if (["success", "unauthenticated"].includes(result.kind)) {
+            document.dispatchEvent(new CustomEvent("impact-session-status", {
+                detail: result.kind === "success",
+            }));
         }
-        const data = await response.json();
+        if (result.kind !== "success") throw new Error("Status unavailable");
+        const data = result.data;
         if (!data || !messages.has(data.protection)
             || (data.internet !== null && typeof data.internet !== "boolean")
             || (["protected", "connecting", "unprotected"].includes(data.protection)
@@ -51,11 +44,10 @@ async function refreshStatus(request) {
     } catch {
         render("unknown", null);
     } finally {
-        window.clearTimeout(timeout);
         window.setTimeout(() => refreshStatus(request), 4000);
     }
 }
 
 if (window.location.protocol === "https:") {
-    refreshStatus(fetch);
+    refreshStatus(createNetworkForgeClient(fetch).status);
 }

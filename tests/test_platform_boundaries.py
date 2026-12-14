@@ -22,3 +22,10 @@ def test_shared_internet_adapter_matches_portal() -> None:
     shared = (ROOT / "clients/javascript/internet-api.js").read_text().strip()
     portal = (ROOT / "products/impact-vpn/web/internet-api.js").read_text()
     assert portal.split("\nif (location.protocol")[0].strip() == shared
+
+
+def test_semantic_client_distribution() -> None:
+    """Check the deployed client matches its shared source."""
+    shared = ROOT / "clients/javascript/networkforge-client.js"
+    portal = ROOT / "products/impact-vpn/web/networkforge-client.js"
+    assert shared.read_bytes() == portal.read_bytes()

@@ -102,10 +102,12 @@ function startInternet(internet) {
             el("progress").textContent = action === "connect" ? "Connecting…" : "Please wait…";
         }
         try {
-            const response = await internet.execute(action, args);
+            const result = await (read ? internet.getStatus() : internet[action](args));
             if (id !== generation) return;
-            if (settings) document.dispatchEvent(new CustomEvent("impact-session-status", {detail:response.status}));
-            if (response.status === 401) {
+            if (settings && ["success", "unauthenticated"].includes(result.kind)) {
+                document.dispatchEvent(new CustomEvent("impact-session-status", {detail:result.kind === "success"}));
+            }
+            if (result.kind === "unauthenticated") {
                 if (settings) {
                     reset();
                     settings.hidden = true;
@@ -113,8 +115,8 @@ function startInternet(internet) {
                 feedback.textContent = "Sign in to check your internet connection.";
                 return;
             }
-            const data = await response.json();
-            if (!response.ok) throw new Error(data.error);
+            if (result.kind !== "success") throw new Error(result.error || result.kind);
+            const data = result.data;
             if (!read) return send("status");
             render(data);
             if (settings && !scanned && data.phase === "idle") {

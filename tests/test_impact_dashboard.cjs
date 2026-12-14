@@ -21,12 +21,12 @@ async function display(protocol, request) {
         setTimeout() {},
         clearTimeout() {},
     };
-    await runInNewContext(script, {
+    await runInNewContext(readFileSync(join(__dirname, "../clients/javascript/networkforge-client.js"), "utf8") + "\n" + script, {
         document: { getElementById: (id) => elements.get(id), dispatchEvent() {} },
         CustomEvent: class {},
         window,
         fetch: request,
-        AbortController,
+        AbortController, AbortSignal,
     });
     return elements.get("status-title").textContent;
 }
@@ -80,4 +80,12 @@ test("internet adapter supports injected transport and API prefix", async () => 
     assert.equal(calls[1].options.credentials, "same-origin");
     assert.equal(calls[1].options.headers["X-Impact-Request"], "1");
     assert.equal(JSON.parse(calls[1].options.body).id, "sample");
+});
+
+test("semantic services translate authentication and hide HTTP responses", async () => {
+    const context = {AbortSignal};
+    runInNewContext(readFileSync(join(__dirname, "../clients/javascript/networkforge-client.js"), "utf8"), context);
+    const api = context.createNetworkForgeClient(async () => ({status:401}));
+    assert.equal((await api.internet.getStatus()).kind, "unauthenticated");
+    assert.equal((await api.session.signIn("test")).kind, "unauthenticated");
 });
