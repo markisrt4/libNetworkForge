@@ -573,3 +573,55 @@ def test_activation_history_retains_failure(lab, wired, capsys):
     output = capsys.readouterr().out
     assert '"reason": "ssid-not-found"' in output
     assert "private" not in output and "wlan2" not in output
+
+
+def test_control_keeps_standard_module(lab, wired, monkeypatch):
+    from uuid import uuid4
+
+    lab.update(wired.parse(["control", "primary", str(uuid4())]), management="eth0")
+    monkeypatch.setattr(trial, "lab_helper", lambda: wired)
+    monkeypatch.setattr(wired, "validate", Mock())
+    monkeypatch.setattr(wired, "execute", Mock())
+    monkeypatch.setattr(trial, "controlled_down", Mock())
+    trial.active.return_value = "old"
+    trial.start(lab, [])
+    wired.execute.assert_called_once_with(lab)
+    trial.controlled_down.assert_called_once_with(lab, ("wlan1",))
+    assert not any(c.args[0] in ("modprobe", "insmod") for c in trial.run.call_args_list)
+
+
+def test_control_rejects_secondary(wired):
+    from uuid import uuid4
+
+    with pytest.raises(RuntimeError, match="primary"):
+        wired.parse(["control", "secondary", str(uuid4())])
+
+
+def test_control_restores_active_station(lab, monkeypatch):
+    lab.update(management="eth0", stage="control")
+    (trial.NET / trial.STA).rename(trial.RUN / "gone")
+    trial.STATE.write_text("{}")
+    monkeypatch.setattr(trial, "roles", lambda n: n == 1)
+    monkeypatch.setattr(trial, "route", lambda ip: {"dev": "eth0"})
+    owners = {trial.AP: lab["sta"]}
+    trial.active.side_effect = owners.__getitem__
+    monkeypatch.setattr(
+        trial, "controlled_down", Mock(side_effect=lambda s, d: owners.update({trial.AP: ""}))
+    )
+    monkeypatch.setattr(trial, "up", lambda uid, dev: owners.update({dev: uid}))
+    monkeypatch.setattr(
+        trial,
+        "field",
+        lambda dev, key: (
+            ("100" if owners[dev] == "old" else "30")
+            if key == "GENERAL.STATE"
+            else lab["address"]
+        ),
+    )
+    trial.run.side_effect = None
+    trial.run.return_value = ""
+    trial.restore(lab)
+    trial.controlled_down.assert_called_once_with(lab, ("wlan1",))
+    assert owners[trial.AP] == "old"
+    assert not trial.STATE.exists()
+    assert not any(c.args[0] in ("modprobe", "insmod") for c in trial.run.call_args_list)
