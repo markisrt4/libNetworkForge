@@ -349,3 +349,39 @@ remains available. Recovery can operate without the diagnostic helper.
 Run the targeted SCC tests and full Forge CI validation before hardware
 qualification. Do not rebuild or deploy the driver solely to validate these
 software changes.
+
+
+### Station discovery and standard-driver control
+
+Before association, the helper requests a scan and waits for NetworkManager's
+LastScan timestamp to advance. It reads cached rows only after that completion
+signal. Station discovery allows three attempts, each with a 25-second polling
+window and a three-second retry delay. A completed scan is not proof that
+every cached access point is current. A missing target stops association.
+
+First compare the installed single-interface driver with the experimental
+driver using the same inactive station profile and fixed legal upstream
+channel. From the Ethernet SSH session, with independent console recovery:
+
+```bash
+sudo bash "$driver" wired-preflight "$SSH_CONNECTION" control primary "$profile"
+scc_measure control primary "$profile"
+```
+
+Control interrupts the AP but does not replace the installed module or
+require the experimental artifact. On success it remains active until
+manual rollback or the recovery timer. Run status, rollback and baseline
+inspection before any further trial. Then compare station primary and
+station secondary separately. Do not proceed to dual testing until an
+experimental station assignment passes.
+
+The regulatory event reports counts of DFS and NO-IR rules, not a complete
+per-channel regulatory assessment. Dual trials conservatively restrict
+discovery and the actual associated channel to 1–11 or 36/40/44/48.
+Local regulatory requirements still apply.
+
+Failed association emits selected NetworkManager state transitions and
+reason tokens from the current boot journal, bounded by the activation
+interval. The transient GENERAL.REASON value can already have reset to
+zero. Journal availability and timing limit diagnostic completeness.
+No raw journal lines or network names are emitted by these events.
