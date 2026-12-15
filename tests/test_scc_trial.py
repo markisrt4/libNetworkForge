@@ -245,6 +245,7 @@ def test_wired_roles(lab, wired, monkeypatch, side, sta, ap, stage):
     stats.mkdir()
     for key in ("rx_bytes", "tx_bytes"):
         (stats / key).write_text("123")
+    monkeypatch.setattr(wired, "scan", Mock(return_value=[36]))
     wired.execute(lab)
     assert owners[sta] == lab["sta"]
     routes = [c.args for c in trial.run.call_args_list if c.args[0] == "ip"]
@@ -276,6 +277,7 @@ def test_wired_scan_sanitized(lab, wired, monkeypatch, capsys):
     lab.update(wired.parse(["scan", "secondary"]), management="eth0")
     rollback = Mock()
     monkeypatch.setattr(trial, "restore", rollback)
+    monkeypatch.setattr(wired, "fresh_scan", Mock(return_value=True))
     trial.run.side_effect = lambda *a, **kw: (
         "6:private:name" if "--rescan" in a else "active" if a[0] == "systemctl" else "30"
     )
@@ -299,6 +301,8 @@ def test_wired_guard_timer_and_identity(lab, wired):
 
 def test_wired_failed_association_restores(lab, wired, monkeypatch):
     monkeypatch.setattr(wired, "validate", Mock())
+    monkeypatch.setattr(wired, "scan", Mock(return_value=[36]))
+    monkeypatch.setattr(trial, "lab_helper", lambda: wired)
     monkeypatch.setattr(trial, "controlled_down", Mock())
     from uuid import uuid4
 
@@ -532,3 +536,40 @@ def test_kernel_interval_preserves_operation_failure(lab, wired, capsys):
     output = capsys.readouterr().out
     assert '"available": false' in output
     assert "private journal error" not in output
+
+
+def test_fresh_scan_waits_for_timestamp(lab, wired, monkeypatch):
+    monkeypatch.setattr(wired, "last_scan", Mock(side_effect=[10, 10, 11]))
+    assert wired.fresh_scan(lab, "wlan1")
+    assert wired.last_scan.call_count == 3
+
+
+def test_stale_scan_never_reads_cached_rows(lab, wired, monkeypatch, capsys):
+    monkeypatch.setattr(wired, "last_scan", Mock(return_value=10))
+    assert wired.scan(lab, "wlan1") == []
+    assert '"completed": false' in capsys.readouterr().out
+    assert not any("list" in call.args for call in trial.run.call_args_list)
+
+
+def test_discovery_failure_blocks_activation(lab, wired, monkeypatch):
+    lab.update(stage="station", sta_dev="wlan1")
+    monkeypatch.setattr(wired, "ready", Mock())
+    monkeypatch.setattr(wired, "scan", Mock(return_value=[]))
+    monkeypatch.setattr(wired, "activate", Mock())
+    with pytest.raises(RuntimeError, match="Target network not visible"):
+        wired.execute(lab)
+    assert wired.scan.call_count == 3
+    wired.activate.assert_not_called()
+
+
+def test_activation_history_retains_failure(lab, wired, capsys):
+    trial.run.side_effect = None
+    trial.run.return_value = (
+        "device (wlan1): state change: config -> failed (reason 'ssid-not-found', private)\n"
+        "device (wlan1): state change: failed -> disconnected (reason 'none', private)\n"
+        "device (wlan2): state change: config -> failed (reason 'other', private)"
+    )
+    wired.activation_history("wlan1", 1.0)
+    output = capsys.readouterr().out
+    assert '"reason": "ssid-not-found"' in output
+    assert "private" not in output and "wlan2" not in output
