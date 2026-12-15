@@ -530,9 +530,11 @@ def test_kernel_interval_sanitized(lab, wired, capsys):
 
 def test_kernel_interval_preserves_operation_failure(lab, wired, capsys):
     trial.run.side_effect = RuntimeError("private journal error")
-    with pytest.raises(RuntimeError, match="operation failed"):
-        with wired.kernel_stage("baseline_removal"):
-            raise RuntimeError("operation failed")
+    with (
+        pytest.raises(RuntimeError, match="operation failed"),
+        wired.kernel_stage("baseline_removal"),
+    ):
+        raise RuntimeError("operation failed")
     output = capsys.readouterr().out
     assert '"available": false' in output
     assert "private journal error" not in output
@@ -613,9 +615,7 @@ def test_control_restores_active_station(lab, monkeypatch):
         trial,
         "field",
         lambda dev, key: (
-            ("100" if owners[dev] == "old" else "30")
-            if key == "GENERAL.STATE"
-            else lab["address"]
+            ("100" if owners[dev] == "old" else "30") if key == "GENERAL.STATE" else lab["address"]
         ),
     )
     trial.run.side_effect = None
