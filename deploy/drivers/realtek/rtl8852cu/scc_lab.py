@@ -22,19 +22,20 @@ def event(stage: str, **values: object) -> None:
 def parse(args: list[str]) -> State:
     lab.require(
         len(args) in (2, 3, 4),
-        "Expected scan|station|dual primary|secondary [profile UUID] [test IPv4]",
+        "Expected scan|station|dual|control primary|secondary [profile UUID] [test IPv4]",
     )
     stage, side, *rest = args
     lab.require(
-        stage in ("scan", "station", "dual") and side in ("primary", "secondary"),
+        stage in ("scan", "station", "dual", "control") and side in ("primary", "secondary"),
         "Invalid test or assignment",
     )
     lab.require(
         (stage == "scan" and len(rest) <= 1)
-        or (stage == "station" and len(rest) == 1)
+        or (stage in ("station", "control") and len(rest) == 1)
         or (stage == "dual" and len(rest) == 2),
         "Specify a profile for station and a profile plus off-subnet IPv4 for dual",
     )
+    lab.require(stage != "control" or side == "primary", "Control requires primary")
     uid = str(UUID(rest[0])) if rest else ""
     sta, ap = (lab.AP, lab.STA) if side == "primary" else (lab.STA, lab.AP)
     state = {"stage": stage, "sta_dev": sta, "ap_dev": ap, "original_sta": uid}
@@ -97,6 +98,10 @@ def guard(s: State) -> None:
     lab.require(
         lab.run("systemctl", "is-active", s["unit"] + ".timer") == "active", "Rollback timer lost"
     )
+    if s.get("stage") == "control":
+        lab.require(lab.roles(1), "Expected standard driver")
+        lab.owned_interfaces(s, (lab.AP,))
+        return
     lab.require(lab.roles(2), "Expected two-interface trial driver")
     phys = set()
     for dev in (lab.AP, lab.STA):
@@ -109,11 +114,13 @@ def guard(s: State) -> None:
 
 
 def ready(s: State) -> None:
+    devices = (lab.AP,) if s.get("stage") == "control" else (lab.AP, lab.STA)
+    count = len(devices)
     deadline = time.monotonic() + 45
     while time.monotonic() < deadline:
         time.sleep(1)
-        if not lab.roles(2) or not all(
-            (lab.NET / d / "phy80211").exists() for d in (lab.AP, lab.STA)
+        if not lab.roles(count) or not all(
+            (lab.NET / d / "phy80211").exists() for d in devices
         ):
             continue
         guard(s)
@@ -124,7 +131,7 @@ def ready(s: State) -> None:
             lab.run("nmcli", "-g", "GENERAL.STATE", "dev", "show", dev, optional=True).startswith(
                 "30"
             )
-            for dev in (lab.AP, lab.STA)
+            for dev in devices
         ):
             return
     raise RuntimeError("Timed out waiting for both NetworkManager devices")
@@ -181,7 +188,10 @@ def scan(s: State, dev: str) -> list[int]:
     lab.require(all(sep and ch.isdecimal() for ch, sep, _ in rows), "Malformed scan result")
     guard(s)
     lab.require(
-        all(lab.active(d) in ("", "--") for d in (lab.AP, lab.STA)),
+        all(
+            lab.active(d) in ("", "--")
+            for d in ((lab.AP,) if s.get("stage") == "control" else (lab.AP, lab.STA))
+        ),
         "Unexpected activation during scan",
     )
     channels: list[int] = []
@@ -303,9 +313,25 @@ def status(s: State) -> None:
         event("dual", ap=ap, station=sta, channel=ch, host_route=True, **counters)
 
 
+def regulatory_summary() -> None:
+    """Emit regulatory flags without raw radio identifiers."""
+    try:
+        output = lab.run("iw", "reg", "get")
+    except (RuntimeError, OSError, subprocess.SubprocessError):
+        event("regulatory", available=False)
+        return
+    event(
+        "regulatory",
+        available=True,
+        dfs_rules=sum("DFS" in line and "(" in line for line in output.splitlines()),
+        no_ir_rules=sum("NO-IR" in line for line in output.splitlines()),
+    )
+
+
 def execute(s: State) -> None:
     ready(s)
     sta = s["sta_dev"]
+    regulatory_summary()
     if s["stage"] == "scan":
         scan(s, sta)
         lab.restore(s)
