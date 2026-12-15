@@ -323,3 +323,29 @@ Check the original AP from a client. Use the printed systemd unit name with
 journalctl for timer logs. A kernel hang or failed unload requires console
 recovery and potentially rebooting the original image. Record any warning
 or AP outage. Leave production shared-radio rejection enabled.
+
+
+### Wired trial recovery and stage diagnostics
+
+Keep the Ethernet management session connected throughout qualification.
+The recovery timer is armed before changing the radio. Recovery checks the
+module-bound interface set, USB identity, active profiles and administrative
+link flags before unloading a partially initialized module. Zero, one or two
+owned interfaces may be present. Unexpected ownership stops recovery and
+retains the recovery state for console inspection.
+
+The original AP device autoconnect setting is captured before shutdown and
+restored after verifying the original profile, address and management routes.
+A successful simulated recovery is not proof of hardware recovery.
+
+Wired trials emit sanitized JSON kernel counters for baseline_shutdown,
+baseline_removal, trial_insertion, station_association, ap_activation and
+baseline_restoration. Each interval uses the current boot journal and wall-clock
+bounds; delayed messages or clock changes can affect attribution. An
+available=false event indicates collection failure, not absence of errors.
+Raw kernel messages are not included in these events. The aggregate report
+remains available. Recovery can operate without the diagnostic helper.
+
+Run the targeted SCC tests and full Forge CI validation before hardware
+qualification. Do not rebuild or deploy the driver solely to validate these
+software changes.
