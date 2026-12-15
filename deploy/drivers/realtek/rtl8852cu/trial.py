@@ -45,6 +45,19 @@ def field(dev: str, key: str) -> str:
     return run("nmcli", "-e", "no", "-g", key, "device", "show", dev)
 
 
+def ap_autoconnect() -> str:
+    """Read the device property rather than an unsupported nmcli field."""
+    db = importlib.import_module("dbus")
+    try:
+        bus = db.SystemBus()
+        manager = db.Interface(bus.get_object(NM, "/org/freedesktop/NetworkManager"), NM)
+        device = bus.get_object(NM, manager.GetDeviceByIpIface(AP, timeout=4))
+        props = db.Interface(device, "org.freedesktop.DBus.Properties")
+        return "yes" if props.Get(NM + ".Device", "Autoconnect", timeout=4) else "no"
+    except db.DBusException:
+        raise RuntimeError("Cannot read AP autoconnect setting") from None
+
+
 def active(dev: str) -> str:
     return field(dev, "GENERAL.CON-UUID")
 
@@ -287,7 +300,7 @@ def controlled_down(s: dict[str, str], expected: tuple[str, ...]) -> None:
         run("nmcli", "device", "set", dev, "managed", "no")
     for dev in expected:
         for _ in range(15):
-            if active(dev) in ("", "--") and field(dev, "GENERAL.STATE").split()[0] == "10":
+            if active(dev) in ("", "--") and field(dev, "GENERAL.STATE").split()[:1] == ["10"]:
                 break
             time.sleep(1)
         else:
@@ -306,6 +319,8 @@ def restore(s: dict[str, str]) -> None:
     if "management" in s and not roles(1) and Path("/sys/module/8852cu").exists():
         require(roles(2), "Unknown loaded driver configuration")
         controlled_down(s, bound_interfaces())
+    if "management" in s and roles(1) and (NET / AP).exists():
+        owned_interfaces(s, (AP,))
     # Removing the trial device also removes its device-scoped default route.
     for role in ("ap", "sta"):
         uid = s[role]
@@ -325,19 +340,22 @@ def restore(s: dict[str, str]) -> None:
                     )
             run("modprobe", "-r", "8852cu")
         run("modprobe", "8852cu")
+    configured = False
     deadline = time.monotonic() + 120
     while time.monotonic() < deadline:
         time.sleep(2)
         if not roles(1) or not (NET / AP).exists():
             continue
+        if "management" in s:
+            owned_interfaces(s, (AP,))
         try:
             require(
                 str((NET / AP / "device").resolve(strict=True)) == s["usb"], "AP hardware changed"
             )
-            if "management" in s:
-                owned_interfaces(s, (AP,))
+            if "management" in s and not configured:
+                run("nmcli", "device", "set", AP, "autoconnect", "no")
                 run("nmcli", "device", "set", AP, "managed", "yes")
-                run("nmcli", "device", "set", AP, "autoconnect", s.get("ap_autoconnect", "yes"))
+                configured = True
             owner = active(AP)
             if owner != s["original_ap"]:
                 if owner not in ("", "--"):
@@ -363,6 +381,8 @@ def restore(s: dict[str, str]) -> None:
                             route(s["test_ip"]).get("dev") == s["management"],
                             "Trial host route remains",
                         )
+                if "management" in s:
+                    run("nmcli", "device", "set", AP, "autoconnect", s.get("ap_autoconnect", "yes"))
                 STATE.unlink()
                 run("systemctl", "stop", s["unit"] + ".timer", optional=True)
                 print("Original AP UUID and address restored")
@@ -396,7 +416,7 @@ def check(s: dict[str, str]) -> None:
 
 def start(s: dict[str, str], options: list[str]) -> None:
     if "management" in s:
-        s["ap_autoconnect"] = field(AP, "GENERAL.AUTOCONNECT")
+        s["ap_autoconnect"] = ap_autoconnect()
         require(s["ap_autoconnect"] in ("yes", "no"), "Unknown AP autoconnect setting")
     script = RUN / "restore.py"
     script.write_bytes(Path(__file__).read_bytes())
