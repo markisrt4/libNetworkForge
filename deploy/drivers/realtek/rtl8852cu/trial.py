@@ -459,6 +459,10 @@ def start(s: dict[str, str], options: list[str]) -> None:
         if "management" in s:
             with lab_helper().kernel_stage("baseline_shutdown"):
                 controlled_down(s, (AP,))
+            if s.get("stage") == "control":
+                run("nmcli", "device", "set", AP, "managed", "yes")
+                lab_helper().execute(s)
+                return
             with lab_helper().kernel_stage("baseline_removal"):
                 run("modprobe", "-r", "8852cu")
             with lab_helper().kernel_stage("trial_insertion"):
