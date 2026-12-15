@@ -130,7 +130,7 @@ def ready(s: State) -> None:
     raise RuntimeError("Timed out waiting for both NetworkManager devices")
 
 
-def scan(s: State, dev: str) -> None:
+def scan(s: State, dev: str) -> list[int]:
     guard(s)
     lab.require(lab.active(dev) in ("", "--"), "Scan device already in use")
     output = lab.run(
@@ -155,6 +155,7 @@ def scan(s: State, dev: str) -> None:
         all(lab.active(d) in ("", "--") for d in (lab.AP, lab.STA)),
         "Unexpected activation during scan",
     )
+    channels: list[int] = []
     result: dict[str, object] = {"device": dev, "networks": len(rows)}
     if s["original_sta"]:
         db = importlib.import_module("dbus")
@@ -162,10 +163,12 @@ def scan(s: State, dev: str) -> None:
             ssid = bytes(lab.profile(s["original_sta"]).GetSettings(timeout=4)[lab.WIFI]["ssid"])
         except db.DBusException:
             raise RuntimeError("Cannot inspect station profile") from None
-        result["matching_channels"] = sorted(
+        channels = sorted(
             {int(ch) for ch, _, name in rows if name.encode() == ssid}
         )
+        result["matching_channels"] = channels
     event("scan", **result)
+    return channels
 
 
 def activate(s: State, role: str) -> None:
@@ -174,15 +177,42 @@ def activate(s: State, role: str) -> None:
     lab.require(lab.active(dev) in ("", "--"), "Unexpected active profile")
     lab.temporary(s, role, True)
     event("activating", role=role, device=dev)
+    started = time.time()
     try:
         lab.up(s[role], dev)
     except RuntimeError:
         reason = lab.run("nmcli", "-g", "GENERAL.REASON", "device", "show", dev, optional=True)
         code = re.match(r"[0-9]+", reason)
         event("activation_failed", device=dev, reason_code=code[0] if code else "unknown")
+        activation_history(dev, started)
         raise
     guard(s)
     lab.require(lab.active(dev) == s[role], "Unexpected profile after activation")
+
+
+def activation_history(dev: str, started: float) -> None:
+    """Report only structured NetworkManager state transitions."""
+    try:
+        output = lab.run(
+            "journalctl", "-u", "NetworkManager", "-b", "--no-pager", "-o", "cat",
+            "--since", f"@{started:.6f}",
+        )
+    except (RuntimeError, OSError, subprocess.SubprocessError):
+        event("activation_history", device=dev, available=False)
+        return
+    pattern = re.compile(
+        r"device \(" + re.escape(dev) + r"\): "
+        r"(state change|supplicant interface state): ([a-z-]+) -> ([a-z-]+)"
+        r"(?: \(reason '([a-z-]+)')?"
+    )
+    for line in output.splitlines():
+        match = pattern.search(line)
+        if match:
+            kind, previous, current, reason = match.groups()
+            event(
+                "activation_transition", device=dev, kind=kind,
+                previous=previous, current=current, reason=reason,
+            )
 
 
 def verify_role(dev: str, mode: str) -> None:
@@ -240,6 +270,20 @@ def execute(s: State) -> None:
         scan(s, sta)
         lab.restore(s)
         return
+    with kernel_stage("station_discovery"):
+        for attempt in range(1, 4):
+            channels = scan(s, sta)
+            event("discovery", attempt=attempt, visible=bool(channels))
+            if channels:
+                break
+            time.sleep(3)
+        else:
+            raise RuntimeError("Target network not visible after three scans")
+        if s["stage"] == "dual":
+            lab.require(
+                any(ch in (*range(1, 12), 36, 40, 44, 48) for ch in channels),
+                "No supported non-DFS channel for concurrent trial",
+            )
     with kernel_stage("station_association"):
         activate(s, "sta")
     band, ch = lab.channel(sta)
