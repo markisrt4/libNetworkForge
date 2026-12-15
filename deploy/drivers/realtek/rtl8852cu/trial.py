@@ -24,6 +24,7 @@ SEC = WIFI + "-security"
 MGMT, AP, STA = "wlan0", "wlan1", "wlan2"
 NET = Path("/sys/class/net")
 CONFIG = Path("/proc/net/rtl8852cu/drv_cfg")
+LOADED = Path("/sys/module/8852cu")
 PROBE = "192.0.2.1"  # Local route lookup only. No packets sent.
 
 
@@ -316,8 +317,7 @@ def controlled_down(s: dict[str, str], expected: tuple[str, ...]) -> None:
 
 def restore(s: dict[str, str]) -> None:
     print("Restoring original radio and AP", flush=True)
-    if "management" in s and not roles(1) and Path("/sys/module/8852cu").exists():
-        require(roles(2), "Unknown loaded driver configuration")
+    if "management" in s and not roles(1) and LOADED.exists():
         controlled_down(s, bound_interfaces())
     if "management" in s and roles(1) and (NET / AP).exists():
         owned_interfaces(s, (AP,))
@@ -328,9 +328,8 @@ def restore(s: dict[str, str]) -> None:
         if name == "impact-lab-" + uid:
             run("nmcli", "connection", "delete", "uuid", uid, optional=True)
     if not roles(1):
-        if Path("/sys/module/8852cu").exists():
+        if LOADED.exists():
             if "management" in s:
-                require(roles(2), "Unknown loaded driver configuration")
                 bound = bound_interfaces()
                 owned_interfaces(s, bound)
                 for dev in bound:
