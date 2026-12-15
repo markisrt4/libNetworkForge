@@ -502,3 +502,25 @@ def test_partial_module_rejects_foreign_interface(lab, monkeypatch):
         trial.restore(lab)
     trial.run.assert_not_called()
     assert trial.STATE.exists()
+
+
+def test_kernel_interval_sanitized(lab, wired, capsys):
+    trial.run.side_effect = None
+    trial.run.return_value = "reset SuperSpeed private-host private-ssid"
+    with wired.kernel_stage("trial_insertion"):
+        pass
+    output = capsys.readouterr().out
+    assert '"interval": "trial_insertion"' in output
+    assert '"superspeed_resets": 1' in output
+    assert "private-host" not in output
+    assert "private-ssid" not in output
+
+
+def test_kernel_interval_preserves_operation_failure(lab, wired, capsys):
+    trial.run.side_effect = RuntimeError("private journal error")
+    with pytest.raises(RuntimeError, match="operation failed"):
+        with wired.kernel_stage("baseline_removal"):
+            raise RuntimeError("operation failed")
+    output = capsys.readouterr().out
+    assert '"available": false' in output
+    assert "private journal error" not in output
