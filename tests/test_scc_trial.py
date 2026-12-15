@@ -364,7 +364,7 @@ def test_wired_transient_profile(lab, monkeypatch, role):
 def test_wired_restore_waits_for_readiness(lab, monkeypatch):
     lab.update(management="eth0", test_ip="93.184.216.34")
     trial.STATE.write_text("{}")
-    (trial.NET / trial.STA).rename(trial.NET / "gone")
+    (trial.NET / trial.STA).rename(trial.RUN / "gone")
     monkeypatch.setattr(trial, "roles", lambda n: n == 1)
     monkeypatch.setattr(trial, "up", Mock())
     monkeypatch.setattr(trial, "route", lambda ip: {"dev": "eth0"})
@@ -415,7 +415,7 @@ def test_standalone_wired_recovery_copy(lab, monkeypatch):
     restore = copy["restore"]
     # Replace every external dependency before calling the snapshot.
     lab.update(management="eth0")
-    (trial.NET / trial.STA).rename(trial.NET / "gone")
+    (trial.NET / trial.STA).rename(trial.RUN / "gone")
     trial.STATE.write_text("{}")
     trial.active.return_value = "old"
     trial.run.side_effect = None
@@ -443,7 +443,7 @@ def test_ssh_fallback_rejected_before_mutation(lab, wired, monkeypatch):
 
 def test_recovery_retains_state_on_foreign_profile(lab):
     lab.update(management="eth0")
-    (trial.NET / trial.STA).rename(trial.NET / "gone")
+    (trial.NET / trial.STA).rename(trial.RUN / "gone")
     trial.STATE.write_text("{}")
     trial.active.return_value = "foreign"
     with pytest.raises(RuntimeError, match="Unexpected active profile"):
