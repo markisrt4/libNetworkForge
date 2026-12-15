@@ -5,4 +5,8 @@ include deploy/renegade/install.sh deploy/renegade/networkforge-router.service
 include deploy/common/verified-artifact.sh deploy/common/kernel-headers.sh deploy/common/regulatory.sh
 include deploy/drivers/realtek/rtl8852cu/install.sh
 include scripts/install_forge_ci.sh
-recursive-include products/impact-vpn/backend *.py
+include backend/*.py backend/py.typed
+include deploy/drivers/common/external-module.sh
+include deploy/drivers/realtek/rtl8852cu/scc.sh deploy/drivers/realtek/rtl8852cu/scc-check.h
+include deploy/drivers/realtek/rtl8852cu/scc_lab.py deploy/drivers/realtek/rtl8852cu/trial.py
+include deploy/drivers/realtek/rtl8852cu/check-symbols.sh deploy/drivers/realtek/rtl8852cu/README.md

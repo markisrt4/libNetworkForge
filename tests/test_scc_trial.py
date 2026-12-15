@@ -128,3 +128,313 @@ def test_transient_profile_settings(monkeypatch, lab, role):
     if role == "sta":
         assert data["ipv4"]["never-default"] and data["ipv4"]["route-metric"] == 700
     original.Update.assert_not_called()
+
+
+@pytest.fixture
+def wired():
+    return trial.lab_helper()
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["station", "primary"],
+        ["scan", "wrong"],
+        ["station", "primary", "not-a-profile"],
+        ["dual", "secondary", "00000000-0000-0000-0000-000000000001", "127.0.0.1"],
+        ["dual", "primary", "00000000-0000-0000-0000-000000000001", "224.0.0.1"],
+    ],
+)
+def test_wired_rejects_invalid_input(wired, args):
+    with pytest.raises((ValueError, RuntimeError)):
+        wired.parse(args)
+
+
+def test_wired_preflight_without_edimax(wired, tmp_path, monkeypatch):
+    import json
+    from uuid import uuid4
+
+    net = tmp_path / "net"
+    (net / "eth0").mkdir(parents=True)
+    (net / "eth0/carrier").write_text("1")
+    (net / "wlan1/device/driver").mkdir(parents=True)
+    (net / "wlan1/device/driver/module").symlink_to(tmp_path / "8852cu")
+    monkeypatch.setattr(trial, "NET", net)
+    ids = {"eth0": str(uuid4()), "wlan1": str(uuid4())}
+
+    def run(*args, **kwargs):
+        if args[0] == "ip":
+            if "rule" in args:
+                return json.dumps(
+                    [
+                        {"priority": n, "table": t}
+                        for n, t in ((0, "local"), (32766, "main"), (32767, "default"))
+                    ]
+                )
+            return '[{"dev":"eth0","gateway":"192.0.2.1","metric":100}]'
+        if args[0] == "nmcli":
+            return "ethernet\nwifi" if "TYPE" in args else "\n".join(ids.values())
+        assert args[0] == "systemctl"
+        return ""
+
+    monkeypatch.setattr(trial, "run", run)
+    monkeypatch.setattr(trial, "roles", lambda n: n == 1)
+    monkeypatch.setattr(trial, "active", ids.__getitem__)
+    monkeypatch.setattr(
+        trial,
+        "field",
+        lambda d, k: {
+            "GENERAL.TYPE": "ethernet",
+            "IP4.GATEWAY": "192.0.2.1",
+            "IP4.ADDRESS": "198.51.100.1/24",
+        }[k],
+    )
+    monkeypatch.setattr(trial, "temporary", Mock())
+    path = {"dev": "eth0", "prefsrc": "192.0.2.2"}
+    monkeypatch.setattr(trial, "route", lambda peer: path)
+    args = ("192.0.2.3 4000 192.0.2.2 22", wired.parse(["scan", "primary"]))
+    state = trial.preflight(*args)
+    assert state["management"] == "eth0"
+    trial.temporary.assert_called_once_with(state, "ap", False)
+    path["dev"] = "wlan1"
+    with pytest.raises(RuntimeError, match="SSH"):
+        trial.preflight(*args)
+    path["dev"] = "eth0"
+    (net / "eth0/carrier").write_text("0")
+    with pytest.raises(RuntimeError, match="carrier"):
+        trial.preflight(*args)
+
+
+@pytest.mark.parametrize(
+    "side,sta,ap", [("primary", "wlan1", "wlan2"), ("secondary", "wlan2", "wlan1")]
+)
+@pytest.mark.parametrize("stage", ["station", "dual"])
+def test_wired_roles(lab, wired, monkeypatch, side, sta, ap, stage):
+    from uuid import uuid4
+
+    args = [stage, side, str(uuid4())]
+    if stage == "dual":
+        args.append("93.184.216.34")
+    lab.update(wired.parse(args), management="eth0", address="198.51.100.1/24")
+    owners = {}
+    trial.active.side_effect = lambda dev: owners.get(dev, "")
+    monkeypatch.setattr(trial, "up", lambda uid, dev: owners.update({dev: uid}))
+    monkeypatch.setattr(trial, "channel", lambda dev: ("a", 36))
+    monkeypatch.setattr(
+        trial, "field", lambda dev, key: lab["address"] if dev == ap else "192.0.2.5/24"
+    )
+    monkeypatch.setattr(
+        trial, "route", lambda ip, *a: {"dev": "eth0" if ip == trial.PROBE else sta}
+    )
+
+    def run(*args, **kwargs):
+        if args[0] == "iw":
+            if args[-1] == "link":
+                return "Connected to synthetic"
+            return "type managed" if args[2] == sta else "type AP"
+        return "active" if args[0] == "systemctl" else "30"
+
+    trial.run.side_effect = run
+    stats = trial.NET / sta / "statistics"
+    stats.mkdir()
+    for key in ("rx_bytes", "tx_bytes"):
+        (stats / key).write_text("123")
+    wired.execute(lab)
+    assert owners[sta] == lab["sta"]
+    routes = [c.args for c in trial.run.call_args_list if c.args[0] == "ip"]
+    if stage == "dual":
+        assert owners[ap] == lab["ap"]
+        assert routes == [
+            (
+                "ip",
+                "-4",
+                "route",
+                "add",
+                args[-1] + "/32",
+                "via",
+                lab["gateway"],
+                "dev",
+                sta,
+                "src",
+                "192.0.2.5",
+            )
+        ]
+        monkeypatch.setattr(trial, "channel", lambda dev: ("a", 36 if dev == sta else 40))
+        with pytest.raises(RuntimeError, match="channel"):
+            wired.status(lab)
+    else:
+        assert ap not in owners and not routes
+
+
+def test_wired_scan_sanitized(lab, wired, monkeypatch, capsys):
+    lab.update(wired.parse(["scan", "secondary"]), management="eth0")
+    rollback = Mock()
+    monkeypatch.setattr(trial, "restore", rollback)
+    trial.run.side_effect = lambda *a, **kw: (
+        "6:private:name" if "--rescan" in a else "active" if a[0] == "systemctl" else "30"
+    )
+    wired.execute(lab)
+    out = capsys.readouterr().out
+    assert "private" not in out and '"networks": 1' in out
+    rollback.assert_called_once_with(lab)
+    trial.temporary.assert_not_called()
+
+
+def test_wired_guard_timer_and_identity(lab, wired):
+    trial.run.side_effect = None
+    trial.run.return_value = "inactive"
+    with pytest.raises(RuntimeError, match="timer"):
+        wired.guard(lab)
+    trial.run.return_value = "active"
+    lab["usb"] = "unexpected"
+    with pytest.raises(RuntimeError, match="USB"):
+        wired.guard(lab)
+
+
+def test_wired_failed_association_restores(lab, wired, monkeypatch):
+    monkeypatch.setattr(wired, "validate", Mock())
+    from uuid import uuid4
+
+    lab.update(wired.parse(["dual", "primary", str(uuid4()), "93.184.216.34"]), management="eth0")
+    trial.active.side_effect = ["old", "", "", ""]
+    monkeypatch.setattr(trial, "field", lambda d, k: "30")
+    monkeypatch.setattr(trial, "restore", Mock())
+    monkeypatch.setattr(trial, "up", Mock(side_effect=RuntimeError("failed")))
+    trial.STATE.write_text("{}")
+    with pytest.raises(RuntimeError, match="failed"):
+        trial.start(lab, [])
+    trial.restore.assert_called_once_with(lab)
+    trial.temporary.assert_called_once_with(lab, "sta", True)
+
+
+@pytest.mark.parametrize("role", ["ap", "sta"])
+def test_wired_transient_profile(lab, monkeypatch, role):
+    db = Mock()
+    db.UInt32 = db.Int64 = int
+    db.Boolean = bool
+    db.Dictionary.side_effect = lambda v, signature: v
+    original = Mock()
+    original.GetSecrets.return_value = {trial.SEC: {"psk": "test-only"}}
+    lab.update(
+        management="eth0",
+        ap_dev="wlan2",
+        sta_dev="wlan1",
+        original_sta="source",
+        band="a",
+        channel="36",
+    )
+    original.GetSettings.return_value = {
+        "connection": {
+            "uuid": lab["original_" + role],
+            "type": trial.WIFI,
+            "autoconnect": role == "ap",
+        },
+        trial.WIFI: {
+            "mode": "ap" if role == "ap" else "infrastructure",
+            "bssid": b"unused",
+            "band": "bg",
+            "channel": 1,
+            "mac-address": b"unused",
+        },
+        trial.SEC: {"key-mgmt": "wpa-psk"},
+        "ipv4": {"method": "shared" if role == "ap" else "auto"},
+    }
+    monkeypatch.setattr(trial, "profile", lambda uid: original)
+    monkeypatch.setattr(trial.importlib, "import_module", lambda _: db)
+    trial._temporary(lab, role, True)
+    data = db.Interface.return_value.AddConnectionUnsaved.call_args.args[0]
+    assert data["connection"]["interface-name"] == lab[role + "_dev"]
+    assert "test-only" not in str(lab)
+    assert "bssid" not in data[trial.WIFI] and "mac-address" not in data[trial.WIFI]
+    if role == "ap":
+        assert data[trial.WIFI]["channel"] == 36
+    else:
+        assert "channel" not in data[trial.WIFI] and "band" not in data[trial.WIFI]
+        assert data["ipv4"]["never-default"] and data["ipv4"]["ignore-auto-dns"]
+    original.Update.assert_not_called()
+
+
+def test_wired_restore_waits_for_readiness(lab, monkeypatch):
+    lab.update(management="eth0", test_ip="93.184.216.34")
+    trial.STATE.write_text("{}")
+    (trial.NET / trial.STA).rename(trial.NET / "gone")
+    monkeypatch.setattr(trial, "roles", lambda n: n == 1)
+    monkeypatch.setattr(trial, "up", Mock())
+    monkeypatch.setattr(trial, "route", lambda ip: {"dev": "eth0"})
+    states = iter(["20 (unavailable)", "30 (disconnected)", "100 (connected)"])
+    monkeypatch.setattr(
+        trial, "field", lambda dev, k: next(states) if k == "GENERAL.STATE" else lab["address"]
+    )
+    trial.active.side_effect = ["", "", "old"]
+    trial.run.side_effect = ["", "", "", ""]
+    trial.restore(lab)
+    trial.up.assert_called_once_with("old", "wlan1")
+    assert not trial.STATE.exists()
+
+
+def test_warning_counts_exclude_sensitive_output(wired, capsys):
+    import json
+
+    wired.summarize(
+        [
+            "WARNING: CPU: 1 /tmp/impact-scc.private/source/phl/phl_role.c:1975",
+            "WARNING: CPU: 2 /var/lib/dkms/rtl8852cu/private/phl/phl_role.c:1975",
+            "private reset SuperSpeed",
+            "private halrf_write_fwofld_trigger return fail",
+        ]
+    )
+    out = capsys.readouterr().out
+    assert "private" not in out
+    info = json.loads(out)
+    assert (
+        info["trial_role_stop"]
+        == info["standard_role_stop"]
+        == info["superspeed_resets"]
+        == info["rf_errors"]
+        == 1
+    )
+
+
+def test_standalone_wired_recovery_copy(lab, monkeypatch):
+    import runpy
+
+    script = trial.RUN / "restore.py"
+    script.write_bytes(Path(trial.__file__).read_bytes())
+    assert not script.with_name("scc_lab.py").exists()
+    copy = runpy.run_path(str(script))
+    restore = copy["restore"]
+    # Replace every external dependency before calling the snapshot.
+    lab.update(management="eth0")
+    (trial.NET / trial.STA).rename(trial.NET / "gone")
+    trial.STATE.write_text("{}")
+    trial.active.return_value = "old"
+    trial.run.side_effect = ["", "", "", ""]
+    for name in ("NET", "STATE", "active", "management", "run"):
+        monkeypatch.setitem(restore.__globals__, name, getattr(trial, name))
+    monkeypatch.setitem(restore.__globals__, "route", lambda ip: {"dev": "eth0"})
+    monkeypatch.setitem(restore.__globals__, "roles", lambda count: count == 1)
+    monkeypatch.setitem(
+        restore.__globals__,
+        "field",
+        lambda dev, key: "100" if key == "GENERAL.STATE" else lab["address"],
+    )
+    restore(lab)
+    assert not trial.STATE.exists()
+
+
+def test_ssh_fallback_rejected_before_mutation(lab, wired, monkeypatch):
+    lab.update(management="eth0")
+    monkeypatch.setattr(trial, "management", Mock(side_effect=RuntimeError("SSH lost")))
+    with pytest.raises(RuntimeError, match="SSH lost"):
+        wired.quiesce(lab)
+    trial.run.assert_not_called()
+
+
+def test_recovery_retains_state_on_foreign_profile(lab):
+    lab.update(management="eth0")
+    trial.STATE.write_text("{}")
+    trial.active.return_value = "foreign"
+    with pytest.raises(RuntimeError, match="Unexpected active profile"):
+        trial.restore(lab)
+    assert trial.STATE.exists()
+    assert not any(c.args[0] == "modprobe" or "delete" in c.args for c in trial.run.call_args_list)

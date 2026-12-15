@@ -105,7 +105,164 @@ Reject any AP interruption, loss of local access, reset loop or kernel warning.
 Reboot the unmodified baseline image for recovery, check CONFIG_IFACE_NUMBER
 has returned to one and recheck both dedicated radios and the local portal.
 
-### Temporary dual-role test on the verified R1 lab setup
+### Ethernet-managed qualification on the Renegade
+
+Use this path for a direct IPv4 SSH session over eth0. Leave the Edimax
+adapter disconnected from Wi-Fi. It can remain plugged in so interface
+numbering stays stable. The installed Realtek AP must start as wlan1 and
+wlan2 must be unused. The experiment checks the USB path and shared PHY
+after loading the test module. Primary and secondary below refer to Linux
+names wlan1 and wlan2. They do not prove the vendor's internal role indices.
+
+**Every live stage interrupts the management AP.** Use a dedicated lab
+image, a trusted checkout and module, local console recovery, and disposable
+test credentials. Disconnect other clients. Keep production management and
+VPN services off the lab image. Shared-mode NAT can forward traffic over
+Ethernet. This is an unprotected lab test. Do not test protected workloads.
+Keep the installed module and boot configuration intact. Check the baseline
+for USB resets and driver warnings first. Do not continue after recurring
+warnings, failed restoration or an unexpected role or route.
+
+#### Read-only preflight
+
+From the repository root in the Ethernet SSH session, run
+
+```bash
+driver=deploy/drivers/realtek/rtl8852cu/scc.sh
+ip -4 route get "${SSH_CONNECTION%% *}"
+sudo bash "$driver" inspect
+sudo bash "$driver" wired-preflight "$SSH_CONNECTION" scan primary
+```
+
+Preflight uses a private lock directory under /run. It makes no network
+changes. It checks the saved artifacts, baseline module, AP profile and
+system-owned key, active profiles, IPv4 rules, Ethernet carrier, sole default
+route and directly connected SSH return path. The original AP and Ethernet
+must be the only active profiles apart from loopback. Existing custom routing
+rules are unsupported. The original Wi-Fi-managed commands remain available
+in the next section.
+
+#### Compare scans and associations
+
+Run one stage at a time. The following Bash helper keeps a temporary log,
+copies it only after commands finish and preserves the trial exit code.
+It does not automatically run another experiment. If disconnected, use
+the independent console and check the recovery timer before doing anything else.
+
+```bash
+scc_measure() (
+    set -o pipefail
+    log=$(mktemp "${TMPDIR:-/tmp}/scc-log.XXXXXXXX") || exit 1
+    started=$(date +%s)
+    sudo bash "$driver" wired-trial "$SSH_CONNECTION" "$@" 2>&1 | tee "$log"
+    result=${PIPESTATUS[0]}
+    sudo bash "$driver" report "$started" 2>&1 | tee -a "$log"
+    if command -v forge-clipboard >/dev/null; then
+        forge-clipboard < "$log" || true
+    elif command -v termux-clipboard-set >/dev/null; then
+        termux-clipboard-set < "$log" || true
+    fi
+    echo "Local log $log"
+    exit "$result"
+)
+```
+
+Start with `scc_measure scan primary`. Check that the original AP has
+returned and inspect the journal summary. Repeat with `scc_measure scan secondary`
+only after a clean restoration. The scan stage requests a rescan on one
+interface, reports row count without Wi-Fi names, then restores automatically.
+An empty list is a diagnostic result. It does not qualify scanning.
+
+For station and dual tests select an **inactive** NetworkManager infrastructure
+profile with autoconnect disabled, DHCP, visible unique test SSID and a
+system-owned WPA2 Personal key. Use `sudo nmtui` to create a dedicated
+lab profile if necessary. Disable automatic connection before saving, omit
+device and BSSID restrictions and never put the password on the command line.
+Use a fixed legal channel in 1–11 or 36/40/44/48. For dual tests use the same
+router and IPv4 gateway as Ethernet. Keep the AP subnet separate.
+
+```bash
+nmcli -f NAME,UUID,TYPE,DEVICE connection show
+read -r -p "Lab station profile UUID: " profile
+sudo bash "$driver" wired-preflight "$SSH_CONNECTION" station primary "$profile"
+```
+
+Optionally repeat each scan with the UUID appended to report matching
+channel numbers for the selected network. Use `scc_measure station primary "$profile"`
+to test association and DHCP alone. The temporary station has no pinned
+BSSID, channel or band. It ignores upstream DNS and automatic routes and
+does not acquire a default route. Original profiles are never edited.
+Verify station status and restore promptly using the commands below.
+Repeat separately with `secondary`. An association timeout before AP
+activation is a station test failure. It cannot establish AP concurrency.
+
+#### Test simultaneous roles and forwarding
+
+Only proceed with a station assignment that passed in isolation. Choose a
+public IPv4 address on a dedicated HTTPS test server you control. During the
+test a temporary /32 route affects all IPv4 traffic to that address on this
+lab appliance. No other traffic should use that server. Avoid shared CDN
+addresses. The helper rejects an existing host route.
+
+```bash
+read -r -p "Test server IPv4: " target
+sudo bash "$driver" wired-preflight "$SSH_CONNECTION" dual primary "$profile" "$target"
+```
+
+Run `scc_measure dual primary "$profile" "$target"` to start a station on
+wlan1 and an AP on wlan2. For the reverse assignment use `secondary` after
+restoring the baseline. The AP follows the observed station channel. A
+channel mismatch, unexpected owner, lost management path or missing timer
+during activation stops the trial and requests restoration. The operator
+must monitor after startup. Status checks are snapshots.
+
+On a second device connected to the temporary AP, verify DHCP, local DNS,
+portal reachability and a download using a trusted HTTPS endpoint. Set
+`host` and `target` on that client to the test server name and IPv4.
+
+```bash
+curl -4 --noproxy '*' --max-time 10 -fsS http://impact.vpn/ -o /dev/null
+curl -4 --noproxy '*' --max-time 20 --resolve "$host:443:$target" \
+    -fsS "https://$host/" -o /dev/null
+```
+
+Run status from SSH immediately before and after the download. Verify both
+route lookups use the selected station and that its counters increase.
+For stronger evidence confirm the transfer at the upstream wireless AP.
+Other destinations still use eth0. If the station drops, the test route
+may disappear and Ethernet can mask failure. Discard that result. Neither
+routing evidence nor a transfer alone proves VPN protection.
+
+#### Restore and investigate warnings
+
+```bash
+sudo bash "$driver" status
+sudo bash "$driver" rollback
+sudo bash "$driver" inspect
+nmcli -f DEVICE,TYPE,STATE device status
+ip -4 route show default
+```
+
+A successful station or dual stage stays active until manual rollback or
+the independent 15-minute systemd timer. The private recovery script works
+without the checkout using `sudo /usr/bin/python3 -I /run/impact-scc/restore.py rollback`.
+Verify the original AP from a client. If the kernel hangs, use console
+recovery and reboot the baseline image. A timer cannot repair a kernel hang.
+
+For a summary covering restoration, record `since=$(date +%s)` before the
+trial and run `sudo bash "$driver" report "$since"` after rollback.
+The report counts current-boot journal entries, including resets across
+all USB devices. Zero kernel lines means no evidence. The vendor code at
+phl_role.c line 1975 warns when phl_wifi_role_stop fails. The baseline
+and experimental builds both exhibited it during teardown. Directory
+names in the warning identify the likely build. The helper waits for
+NetworkManager deactivation before module removal and readiness before
+AP restoration. That does not establish the cause of the firmware or
+role-stop failure. Retain the first full trace locally for driver review.
+Do not qualify a run with warnings, unstable USB, failed recovery or
+management loss. Leave production shared-radio rejection enabled.
+
+### Legacy Wi-Fi-managed dual-role test on the R1 lab setup
 
 Use an isolated test appliance with an independent console. This interrupts
 the original AP, briefly changes the host IPv4 default route and allows

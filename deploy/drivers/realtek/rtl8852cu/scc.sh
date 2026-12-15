@@ -84,10 +84,16 @@ build_trial() {
 }
 
 case "${1:-plan}" in
-    plan) echo 'Inspect startup with inspect or compile a private two-interface trial with build.' ;;
+    plan) echo 'Inspect startup with inspect or compile a private two-interface trial with build. For SSH on eth0 use wired-preflight before wired-trial.' ;;
     inspect) inspect_radio ;;
+    report)
+        [[ $# == 2 && $2 =~ ^[0-9]{10}$ ]] || { echo "Supply start time as Unix seconds" >&2; exit 2; }
+        journalctl -k -b --since="@$2" --no-pager -o cat |
+            /usr/bin/python3 -I "$here/scc_lab.py"
+        ;;
     build) build_trial ;;
+    wired-preflight|wired-trial) exec /usr/bin/python3 -I "$here/trial.py" "$@" ;;
     preflight|trial) [[ $# == 2 ]] || { echo "Supply SSH_CONNECTION as one argument" >&2; exit 2; }; exec /usr/bin/python3 -I "$here/trial.py" "$1" "$2" ;;
     status|rollback) exec /usr/bin/python3 -I "$here/trial.py" "$1" ;;
-    *) echo "Usage: $0 plan|inspect|build|preflight|trial|status|rollback" >&2; exit 2 ;;
+    *) echo "Usage: $0 plan|inspect|report|build|preflight|trial|wired-preflight|wired-trial|status|rollback" >&2; exit 2 ;;
 esac

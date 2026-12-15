@@ -8,11 +8,11 @@ import re
 import subprocess
 import sys
 import time
+from functools import cache
 from hashlib import sha256
 from ipaddress import IPv4Address, IPv4Interface
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
 
 RUN = Path("/run/impact-scc")
 STATE = RUN / "state.json"
@@ -56,12 +56,13 @@ def route(peer: str, *extra: str) -> dict[str, Any]:
 
 
 def management(s: dict[str, str]) -> None:
+    dev = s.get("management", MGMT)
     path = route(s["peer"])
     require(
-        path.get("dev") == MGMT
+        path.get("dev") == dev
         and path.get("prefsrc") == s["local"]
         and not path.get("gateway")
-        and active(MGMT) == s["original_sta"],
+        and active(dev) == (s["management_uuid"] if "management" in s else s["original_sta"]),
         "SSH path changed",
     )
 
@@ -151,6 +152,21 @@ def _temporary(s: dict[str, str], role: str, create: bool) -> None:
         not data["connection"].get("master") and not data["connection"].get("secondaries"),
         "Unsupported profile dependencies",
     )
+    if "management" in s:
+        require(
+            data["connection"]["uuid"] == s["original_" + role]
+            and data["connection"]["type"] == WIFI,
+            "Unexpected source profile",
+        )
+        require(
+            not data["ipv4"].get("routing-rules") and not data["ipv4"].get("route-data"),
+            "Profile contains custom routes",
+        )
+    if "management" in s and not ap:
+        require(
+            not data["connection"].get("autoconnect", True) and not wifi.get("hidden", False),
+            "Use a visible non-autoconnect station profile",
+        )
     secret = original.GetSecrets(SEC, timeout=4)[SEC]["psk"]
     require(secret, "System-owned PSK required")
     if not create:
@@ -161,18 +177,32 @@ def _temporary(s: dict[str, str], role: str, create: bool) -> None:
         {
             "id": "impact-lab-" + s[role],
             "uuid": s[role],
-            "interface-name": AP if ap else STA,
+            "interface-name": s.get(role + "_dev", AP if ap else STA),
             "autoconnect": db.Boolean(False),
         }
     )
-    wifi["band"] = s["band"]
-    wifi["channel"] = db.UInt32(int(s["channel"]))
+    if "management" in s:
+        for key in (
+            "mac-address",
+            "cloned-mac-address",
+            "generate-mac-address-mask",
+            "bssid",
+            "band",
+            "channel",
+            "channel-width",
+        ):
+            wifi.pop(key, None)
+        data.pop("match", None)
+    if ap or "management" not in s:
+        wifi["band"] = s["band"]
+        wifi["channel"] = db.UInt32(int(s["channel"]))
     if ap:
         wifi.pop("channel-width", None)
     else:
         wifi.pop("mac-address", None)
         wifi.pop("cloned-mac-address", None)
-        wifi["bssid"] = db.ByteArray(bytes.fromhex(s["bssid"].replace(":", "")))
+        if "bssid" in s:
+            wifi["bssid"] = db.ByteArray(bytes.fromhex(s["bssid"].replace(":", "")))
         data["ipv4"] = db.Dictionary(
             {
                 "method": "auto",
@@ -205,67 +235,8 @@ def roles(count: int) -> bool:
     return CONFIG.exists() and f"CONFIG_IFACE_NUMBER = {count}" in CONFIG.read_text().splitlines()
 
 
-def preflight(ssh: str) -> dict[str, str]:
-    require(len(ssh.split()) == 4, "Pass the current SSH_CONNECTION from the management login")
-    peer, _, local, _ = ssh.split()
-    require(
-        not run("systemctl", "list-timers", "impact-wifi-rollback.timer", "--no-legend").strip(),
-        "Previous rollback timer active",
-    )
-    require(
-        set(run("nmcli", "-g", "TYPE", "con", "show", "--active").splitlines())
-        <= {"wifi", "802-11-wireless", "loopback"},
-        "Unexpected active connection type. Use the dedicated lab configuration.",
-    )
-    require(roles(1) and not (NET / STA).exists(), "Expected original single-interface module")
-    require(
-        (NET / AP / "device/driver/module").resolve().name == "8852cu"
-        and (NET / MGMT / "phy80211").resolve(strict=True)
-        != (NET / AP / "phy80211").resolve(strict=True),
-        "Radio mismatch",
-    )
-    rules = json.loads(run("ip", "-j", "-4", "rule"))
-    require(
-        [r["priority"] for r in rules] == [0, 32766, 32767]
-        and [r["table"] for r in rules] == ["local", "main", "default"],
-        "Policy routing present",
-    )
-    defaults = json.loads(run("ip", "-j", "-4", "route", "show", "default"))
-    require(
-        len(defaults) == 1 and defaults[0]["dev"] == MGMT and defaults[0].get("metric", 0) > 1,
-        "Expected one management default route",
-    )
-    require(
-        run("systemctl", "is-active", "impact-radio.service", optional=True) != "active",
-        "Stop trial planning while the production radio broker is active",
-    )
-    link = run("iw", "dev", MGMT, "link")
-    band, ch = channel(MGMT)
-    s = {
-        "peer": str(IPv4Address(peer)),
-        "local": str(IPv4Address(local)),
-        "original_ap": active(AP),
-        "original_sta": active(MGMT),
-        "channel": str(ch),
-        "band": band,
-        "bssid": link.split()[2],
-        "gateway": str(IPv4Address(defaults[0]["gateway"])),
-        "metric": str(int(defaults[0]["metric"])),
-        "ap": str(uuid4()),
-        "sta": str(uuid4()),
-        "usb": str((NET / AP / "device").resolve(strict=True)),
-        "address": field(AP, "IP4.ADDRESS"),
-        "unit": "impact-scc-" + uuid4().hex[:10],
-    }
-    require(
-        re.fullmatch(r"(?:[a-fA-F0-9]{2}:){5}[a-fA-F0-9]{2}", s["bssid"]), "Invalid upstream BSSID"
-    )
-    IPv4Interface(s["address"])
-    management(s)
-    require(field(MGMT, "IP4.GATEWAY") == s["gateway"], "Unexpected management gateway")
-    for role in ("ap", "sta"):
-        temporary(s, role, False)
-    return s
+def preflight(ssh: str, wired: dict[str, str] | None = None) -> dict[str, str]:
+    return dict(lab_helper().preflight(ssh, wired))
 
 
 def up(uid: str, dev: str) -> None:
@@ -280,6 +251,30 @@ def restore(s: dict[str, str]) -> None:
         name = run("nmcli", "-g", "connection.id", "connection", "show", "uuid", uid, optional=True)
         if name == "impact-lab-" + uid:
             run("nmcli", "connection", "delete", "uuid", uid, optional=True)
+    if "management" in s and roles(2):
+        # Never unload an unexpected radio or tear down an unrelated active profile.
+        for dev in (AP, STA):
+            if (NET / dev).exists():
+                require(
+                    str((NET / dev / "device").resolve(strict=True)) == s["usb"],
+                    "Unexpected trial device",
+                )
+                owner = active(dev)
+                require(
+                    owner in ("", "--", s["original_ap"], s["ap"], s["sta"]),
+                    "Unexpected active profile during recovery",
+                )
+                if owner == s["original_ap"]:
+                    run("nmcli", "con", "down", "uuid", owner)
+                for _ in range(10):
+                    if not (NET / dev).exists() or (
+                        active(dev) in ("", "--")
+                        and field(dev, "GENERAL.STATE").split()[0] in ("20", "30")
+                    ):
+                        break
+                    time.sleep(1)
+                else:
+                    raise RuntimeError("Trial radio did not finish deactivation")
     if not roles(1):
         if Path("/sys/module/8852cu").exists():
             run("modprobe", "-r", "8852cu")
@@ -290,48 +285,63 @@ def restore(s: dict[str, str]) -> None:
         if not roles(1) or not (NET / AP).exists():
             continue
         try:
-            if active(AP) != s["original_ap"]:
+            require(
+                str((NET / AP / "device").resolve(strict=True)) == s["usb"], "AP hardware changed"
+            )
+            owner = active(AP)
+            if owner != s["original_ap"]:
+                if owner not in ("", "--"):
+                    continue
+                if "management" in s and not field(AP, "GENERAL.STATE").startswith("30"):
+                    continue
                 up(s["original_ap"], AP)
             if active(AP) == s["original_ap"] and field(AP, "IP4.ADDRESS") == s["address"]:
+                if "management" in s and not field(AP, "GENERAL.STATE").startswith("100"):
+                    continue
                 require(
                     not {s["sta"], s["ap"]}.intersection(
                         run("nmcli", "-g", "UUID", "con", "show").splitlines()
                     ),
                     "Trial profiles remain",
                 )
+                if "management" in s:
+                    management(s)
+                    require(not (NET / STA).exists(), "Secondary interface remains")
+                    require(route(PROBE).get("dev") == s["management"], "Default route changed")
+                    if "test_ip" in s:
+                        require(
+                            route(s["test_ip"]).get("dev") == s["management"],
+                            "Trial host route remains",
+                        )
                 STATE.unlink()
                 run("systemctl", "stop", s["unit"] + ".timer", optional=True)
                 print("Original AP UUID and address restored")
                 return
-        except (RuntimeError, OSError):
+        except (RuntimeError, OSError, subprocess.TimeoutExpired):
             continue
     raise RuntimeError("Restoration incomplete. Inspect the AP from the recovery console.")
 
 
+@cache
+def lab_helper() -> Any:
+    # The isolated interpreter omits the script directory. Load only this sibling.
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("scc_lab", Path(__file__).with_name("scc_lab.py"))
+    if spec is None or spec.loader is None:
+        raise RuntimeError("Missing wired trial helper")
+    module: Any = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module.lab = sys.modules[__name__]
+    return module
+
+
 def check(s: dict[str, str]) -> None:
     management(s)
-    require(
-        active(STA) == s["sta"]
-        and active(AP) == s["ap"]
-        and field(AP, "IP4.ADDRESS") == s["address"],
-        "Trial profile mismatch",
-    )
-    require(channel(AP) == channel(STA) == (s["band"], int(s["channel"])), "Channel mismatch")
-    require(route(PROBE).get("dev") == STA, "Default path is not the trial client")
-    lan = IPv4Interface(s["address"])
-    client = lan.network.broadcast_address - 1
-    require(
-        route(PROBE, "from", str(client), "iif", AP).get("dev") == STA, "Forwarding lookup mismatch"
-    )
-    print(
-        "SSH via",
-        MGMT,
-        "| AP and client channel",
-        s["channel"],
-        "| IPv4 default and forwarded lookup via",
-        STA,
-    )
-    print(run("ip", "-s", "link", "show", "dev", STA))
+    if "management" in s:
+        lab_helper().status(s)
+        return
+    lab_helper().wireless_status(s)
 
 
 def start(s: dict[str, str], options: list[str]) -> None:
@@ -352,7 +362,9 @@ def start(s: dict[str, str], options: list[str]) -> None:
             "rollback",
             timer,
         )
-        run("systemctl", "is-active", timer + ".timer")
+        require(
+            run("systemctl", "is-active", timer + ".timer") == "active", "Rollback timer inactive"
+        )
     except Exception:
         STATE.unlink()
         raise
@@ -361,9 +373,16 @@ def start(s: dict[str, str], options: list[str]) -> None:
         management(s)
         require(active(AP) == s["original_ap"], "Original AP changed")
         print("Switching the AP driver", flush=True)
+        if "management" in s:
+            lab_helper().validate(s)
         run("nmcli", "con", "down", "uuid", s["original_ap"])
+        if "management" in s:
+            lab_helper().quiesce(s)
         run("modprobe", "-r", "8852cu")
         run("insmod", str(ART / MODULE), *options)
+        if "management" in s:
+            lab_helper().execute(s)
+            return
         for _ in range(30):
             time.sleep(1)
             if (
@@ -414,7 +433,8 @@ def start(s: dict[str, str], options: list[str]) -> None:
         )
         check(s)
     except BaseException:
-        restore(s)
+        if STATE.exists():
+            restore(s)
         raise
 
 
@@ -427,7 +447,15 @@ def main() -> None:
     with (RUN / "lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         action = sys.argv[1]
-        if action in ("preflight", "trial"):
+        if action in ("wired-preflight", "wired-trial"):
+            require(not STATE.exists(), "An experiment is already recorded")
+            args = lab_helper().parse(sys.argv[3:])
+            options = verify_module()
+            state = preflight(sys.argv[2], args)
+            print("Ethernet baseline verified. Live tests interrupt the AP.", flush=True)
+            if action == "wired-trial":
+                start(state, options)
+        elif action in ("preflight", "trial"):
             require(not STATE.exists(), "An experiment is already recorded")
             options = verify_module()
             state = preflight(sys.argv[2])
@@ -461,6 +489,7 @@ if __name__ == "__main__":
         IndexError,
         OSError,
         ImportError,
+        TypeError,
         subprocess.SubprocessError,
     ) as error:
         sys.exit("Trial failed: " + type(error).__name__)
