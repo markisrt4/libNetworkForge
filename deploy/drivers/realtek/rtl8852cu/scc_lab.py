@@ -3,8 +3,10 @@
 import importlib
 import json
 import re
+import subprocess
 import time
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from ipaddress import IPv4Address, IPv4Interface
 from typing import Any
 from uuid import UUID, uuid4
@@ -238,7 +240,8 @@ def execute(s: State) -> None:
         scan(s, sta)
         lab.restore(s)
         return
-    activate(s, "sta")
+    with kernel_stage("station_association"):
+        activate(s, "sta")
     band, ch = lab.channel(sta)
     s.update(band=band, channel=str(ch))
     if s["stage"] == "dual":
@@ -250,7 +253,8 @@ def execute(s: State) -> None:
             "Dual trial needs the same router as Ethernet and a separate AP subnet",
         )
         verify_role(sta, "managed")
-        activate(s, "ap")
+        with kernel_stage("ap_activation"):
+            activate(s, "ap")
         lab.require(
             lab.active(sta) == s["sta"]
             and lab.channel(sta) == lab.channel(s["ap_dev"]) == (band, ch),
@@ -398,7 +402,32 @@ def wireless_status(s: State) -> None:
     print(lab.run("ip", "-s", "link", "show", "dev", lab.STA))
 
 
-def summarize(lines: Iterable[str]) -> None:
+@contextmanager
+def kernel_stage(name: str) -> Iterator[None]:
+    """Collect a bounded journal interval without emitting raw messages."""
+    start = time.time()
+    try:
+        yield
+    finally:
+        try:
+            output = lab.run(
+                "journalctl",
+                "-k",
+                "-b",
+                "--no-pager",
+                "-o",
+                "cat",
+                "--since",
+                f"@{start:.6f}",
+                "--until",
+                f"@{time.time():.6f}",
+            )
+            summarize(output.splitlines(), name)
+        except (RuntimeError, OSError, subprocess.SubprocessError):
+            event("kernel", interval=name, available=False)
+
+
+def summarize(lines: Iterable[str], interval: str | None = None) -> None:
     """Emit counts only. Never forward kernel paths, commands, SSIDs or station identifiers."""
     counts = {
         "kernel_lines": 0,
@@ -426,7 +455,10 @@ def summarize(lines: Iterable[str]) -> None:
             counts["rf_errors"] += 1
         if re.search(r"Kernel panic|BUG:|Oops:|hung task", line):
             counts["kernel_faults"] += 1
-    event("kernel", **counts)
+    if interval is None:
+        event("kernel", **counts)
+    else:
+        event("kernel", interval=interval, available=True, **counts)
 
 
 if __name__ == "__main__":
