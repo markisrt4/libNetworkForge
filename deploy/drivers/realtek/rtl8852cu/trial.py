@@ -244,10 +244,13 @@ def up(uid: str, dev: str) -> None:
 
 
 def bound_interfaces() -> tuple[str, ...]:
-    return tuple(sorted(
-        node.name for node in NET.iterdir()
-        if (node / "device/driver/module").resolve().name == "8852cu"
-    ))
+    return tuple(
+        sorted(
+            node.name
+            for node in NET.iterdir()
+            if (node / "device/driver/module").resolve().name == "8852cu"
+        )
+    )
 
 
 def owned_interfaces(s: dict[str, str], expected: tuple[str, ...]) -> None:
