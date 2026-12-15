@@ -119,9 +119,7 @@ def ready(s: State) -> None:
     deadline = time.monotonic() + 45
     while time.monotonic() < deadline:
         time.sleep(1)
-        if not lab.roles(count) or not all(
-            (lab.NET / d / "phy80211").exists() for d in devices
-        ):
+        if not lab.roles(count) or not all((lab.NET / d / "phy80211").exists() for d in devices):
             continue
         guard(s)
         if lab.active(lab.AP) == s["original_ap"]:
