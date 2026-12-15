@@ -1,6 +1,7 @@
 """Lab trial tests. Never execute target commands or access the system bus."""
 
 import sys
+from itertools import count
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -19,7 +20,12 @@ def lab(tmp_path, monkeypatch):
         node.mkdir(parents=True)
         (node / "phy80211").symlink_to(tmp_path)
         (node / "device").symlink_to(tmp_path)
+    (tmp_path / "driver").mkdir()
+    (tmp_path / "driver/module").symlink_to(tmp_path / "8852cu")
+    clock = count()
     monkeypatch.setattr(trial.time, "sleep", lambda _: None)
+    monkeypatch.setattr(trial.time, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(trial, "ap_autoconnect", lambda: "yes")
     monkeypatch.setattr(
         trial,
         "run",
@@ -293,6 +299,7 @@ def test_wired_guard_timer_and_identity(lab, wired):
 
 def test_wired_failed_association_restores(lab, wired, monkeypatch):
     monkeypatch.setattr(wired, "validate", Mock())
+    monkeypatch.setattr(trial, "controlled_down", Mock())
     from uuid import uuid4
 
     lab.update(wired.parse(["dual", "primary", str(uuid4()), "93.184.216.34"]), management="eth0")
@@ -365,8 +372,11 @@ def test_wired_restore_waits_for_readiness(lab, monkeypatch):
     monkeypatch.setattr(
         trial, "field", lambda dev, k: next(states) if k == "GENERAL.STATE" else lab["address"]
     )
-    trial.active.side_effect = ["", "", "old"]
-    trial.run.side_effect = ["", "", "", ""]
+    owners = {trial.AP: ""}
+    trial.active.side_effect = owners.__getitem__
+    trial.up.side_effect = lambda uid, dev: owners.update({dev: uid})
+    trial.run.side_effect = None
+    trial.run.return_value = ""
     trial.restore(lab)
     trial.up.assert_called_once_with("old", "wlan1")
     assert not trial.STATE.exists()
@@ -408,7 +418,8 @@ def test_standalone_wired_recovery_copy(lab, monkeypatch):
     (trial.NET / trial.STA).rename(trial.NET / "gone")
     trial.STATE.write_text("{}")
     trial.active.return_value = "old"
-    trial.run.side_effect = ["", "", "", ""]
+    trial.run.side_effect = None
+    trial.run.return_value = ""
     for name in ("NET", "STATE", "active", "management", "run"):
         monkeypatch.setitem(restore.__globals__, name, getattr(trial, name))
     monkeypatch.setitem(restore.__globals__, "route", lambda ip: {"dev": "eth0"})
@@ -432,6 +443,7 @@ def test_ssh_fallback_rejected_before_mutation(lab, wired, monkeypatch):
 
 def test_recovery_retains_state_on_foreign_profile(lab):
     lab.update(management="eth0")
+    (trial.NET / trial.STA).rename(trial.NET / "gone")
     trial.STATE.write_text("{}")
     trial.active.return_value = "foreign"
     with pytest.raises(RuntimeError, match="Unexpected active profile"):
