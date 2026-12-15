@@ -500,7 +500,15 @@ def test_partial_module_rejects_foreign_interface(lab, monkeypatch):
     (trial.NET / trial.STA).rename(trial.NET / "foreign")
     with pytest.raises(RuntimeError, match="Unexpected radio interface name"):
         trial.restore(lab)
-    trial.run.assert_not_called()
+    trial.run.assert_called_once()
+    assert trial.run.call_args.args[:6] == (
+        "journalctl",
+        "-k",
+        "-b",
+        "--no-pager",
+        "-o",
+        "cat",
+    )
     assert trial.STATE.exists()
 
 
