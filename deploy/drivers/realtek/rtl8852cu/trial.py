@@ -329,6 +329,8 @@ def restore_baseline(s: dict[str, str]) -> None:
         controlled_down(s, bound_interfaces())
     if "management" in s and roles(1) and (NET / AP).exists():
         owned_interfaces(s, (AP,))
+    if s.get("stage") == "control" and roles(1) and active(AP) == s["sta"]:
+        controlled_down(s, (AP,))
     # Removing the trial device also removes its device-scoped default route.
     for role in ("ap", "sta"):
         uid = s[role]
@@ -453,7 +455,12 @@ def start(s: dict[str, str], options: list[str]) -> None:
     try:
         management(s)
         require(active(AP) == s["original_ap"], "Original AP changed")
-        print("Switching the AP driver", flush=True)
+        print(
+            "Preparing standard driver control"
+            if s.get("stage") == "control"
+            else "Switching the AP driver",
+            flush=True,
+        )
         if "management" in s:
             lab_helper().validate(s)
         if "management" in s:
@@ -542,7 +549,7 @@ def main() -> None:
         if action in ("wired-preflight", "wired-trial"):
             require(not STATE.exists(), "An experiment is already recorded")
             args = lab_helper().parse(sys.argv[3:])
-            options = verify_module()
+            options = [] if args["stage"] == "control" else verify_module()
             state = preflight(sys.argv[2], args)
             print("Ethernet baseline verified. Live tests interrupt the AP.", flush=True)
             if action == "wired-trial":
