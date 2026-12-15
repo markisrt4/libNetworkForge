@@ -243,40 +243,83 @@ def up(uid: str, dev: str) -> None:
     run("nmcli", "-w", "25", "connection", "up", "uuid", uid, "ifname", dev)
 
 
+def bound_interfaces() -> tuple[str, ...]:
+    return tuple(sorted(
+        node.name for node in NET.iterdir()
+        if (node / "device/driver/module").resolve().name == "8852cu"
+    ))
+
+
+def owned_interfaces(s: dict[str, str], expected: tuple[str, ...]) -> None:
+    """Validate every module-bound interface before changing any device."""
+    management(s)
+    require(set(bound_interfaces()) == set(expected), "Unexpected module-bound interface")
+    require(set(expected) <= {AP, STA}, "Unexpected radio interface name")
+    phys = set()
+    for dev in expected:
+        require(dev != s["management"], "Management interface protected")
+        node = NET / dev
+        require(
+            str((node / "device").resolve(strict=True)) == s["usb"],
+            "Unexpected USB identity",
+        )
+        phys.add((node / "phy80211").resolve(strict=True))
+        require(
+            active(dev) in ("", "--", s["original_ap"], s["ap"], s["sta"]),
+            "Unexpected active profile",
+        )
+    require(len(phys) <= 1, "Unexpected radio identity")
+
+
+def controlled_down(s: dict[str, str], expected: tuple[str, ...]) -> None:
+    """Prevent reactivation and verify kernel administrative flags."""
+    owned_interfaces(s, expected)
+    for dev in expected:
+        run("nmcli", "device", "set", dev, "autoconnect", "no")
+    owned_interfaces(s, expected)
+    for dev in expected:
+        owner = active(dev)
+        if owner not in ("", "--"):
+            run("nmcli", "con", "down", "uuid", owner)
+        run("nmcli", "device", "set", dev, "managed", "no")
+    for dev in expected:
+        for _ in range(15):
+            if active(dev) in ("", "--") and field(dev, "GENERAL.STATE").split()[0] == "10":
+                break
+            time.sleep(1)
+        else:
+            raise RuntimeError("Device did not become unmanaged")
+        run("ip", "link", "set", "dev", dev, "down")
+    owned_interfaces(s, expected)
+    for dev in expected:
+        require(
+            not int((NET / dev / "flags").read_text().strip(), 16) & 1,
+            "Interface remains administratively UP",
+        )
+
+
 def restore(s: dict[str, str]) -> None:
     print("Restoring original radio and AP", flush=True)
+    if "management" in s and not roles(1) and Path("/sys/module/8852cu").exists():
+        require(roles(2), "Unknown loaded driver configuration")
+        controlled_down(s, bound_interfaces())
     # Removing the trial device also removes its device-scoped default route.
     for role in ("ap", "sta"):
         uid = s[role]
         name = run("nmcli", "-g", "connection.id", "connection", "show", "uuid", uid, optional=True)
         if name == "impact-lab-" + uid:
             run("nmcli", "connection", "delete", "uuid", uid, optional=True)
-    if "management" in s and roles(2):
-        # Never unload an unexpected radio or tear down an unrelated active profile.
-        for dev in (AP, STA):
-            if (NET / dev).exists():
-                require(
-                    str((NET / dev / "device").resolve(strict=True)) == s["usb"],
-                    "Unexpected trial device",
-                )
-                owner = active(dev)
-                require(
-                    owner in ("", "--", s["original_ap"], s["ap"], s["sta"]),
-                    "Unexpected active profile during recovery",
-                )
-                if owner == s["original_ap"]:
-                    run("nmcli", "con", "down", "uuid", owner)
-                for _ in range(10):
-                    if not (NET / dev).exists() or (
-                        active(dev) in ("", "--")
-                        and field(dev, "GENERAL.STATE").split()[0] in ("20", "30")
-                    ):
-                        break
-                    time.sleep(1)
-                else:
-                    raise RuntimeError("Trial radio did not finish deactivation")
     if not roles(1):
         if Path("/sys/module/8852cu").exists():
+            if "management" in s:
+                require(roles(2), "Unknown loaded driver configuration")
+                bound = bound_interfaces()
+                owned_interfaces(s, bound)
+                for dev in bound:
+                    require(
+                        not int((NET / dev / "flags").read_text(), 16) & 1,
+                        "Interface remains administratively UP",
+                    )
             run("modprobe", "-r", "8852cu")
         run("modprobe", "8852cu")
     deadline = time.monotonic() + 120
@@ -288,6 +331,10 @@ def restore(s: dict[str, str]) -> None:
             require(
                 str((NET / AP / "device").resolve(strict=True)) == s["usb"], "AP hardware changed"
             )
+            if "management" in s:
+                owned_interfaces(s, (AP,))
+                run("nmcli", "device", "set", AP, "managed", "yes")
+                run("nmcli", "device", "set", AP, "autoconnect", s.get("ap_autoconnect", "yes"))
             owner = active(AP)
             if owner != s["original_ap"]:
                 if owner not in ("", "--"):
@@ -345,8 +392,12 @@ def check(s: dict[str, str]) -> None:
 
 
 def start(s: dict[str, str], options: list[str]) -> None:
+    if "management" in s:
+        s["ap_autoconnect"] = field(AP, "GENERAL.AUTOCONNECT")
+        require(s["ap_autoconnect"] in ("yes", "no"), "Unknown AP autoconnect setting")
     script = RUN / "restore.py"
     script.write_bytes(Path(__file__).read_bytes())
+    (RUN / "scc_lab.py").write_bytes(Path(__file__).with_name("scc_lab.py").read_bytes())
     timer = s["unit"]
     STATE.write_text(json.dumps(s))
     try:
@@ -375,9 +426,10 @@ def start(s: dict[str, str], options: list[str]) -> None:
         print("Switching the AP driver", flush=True)
         if "management" in s:
             lab_helper().validate(s)
-        run("nmcli", "con", "down", "uuid", s["original_ap"])
         if "management" in s:
-            lab_helper().quiesce(s)
+            controlled_down(s, (AP,))
+        else:
+            run("nmcli", "con", "down", "uuid", s["original_ap"])
         run("modprobe", "-r", "8852cu")
         run("insmod", str(ART / MODULE), *options)
         if "management" in s:
@@ -434,7 +486,10 @@ def start(s: dict[str, str], options: list[str]) -> None:
         check(s)
     except BaseException:
         if STATE.exists():
-            restore(s)
+            try:
+                restore(s)
+            except (RuntimeError, OSError, subprocess.SubprocessError) as recovery_error:
+                print("Recovery incomplete:", type(recovery_error).__name__, file=sys.stderr)
         raise
 
 
