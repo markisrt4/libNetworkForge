@@ -130,9 +130,38 @@ def ready(s: State) -> None:
     raise RuntimeError("Timed out waiting for both NetworkManager devices")
 
 
+def last_scan(dev: str) -> int:
+    """Read NetworkManager's monotonic timestamp of the last completed scan."""
+    db = importlib.import_module("dbus")
+    try:
+        bus = db.SystemBus()
+        service = "org.freedesktop.NetworkManager"
+        manager = db.Interface(bus.get_object(service, "/org/freedesktop/NetworkManager"), service)
+        path = manager.GetDeviceByIpIface(dev, timeout=4)
+        props = db.Interface(bus.get_object(service, path), "org.freedesktop.DBus.Properties")
+        return int(props.Get(service + ".Device.Wireless", "LastScan", timeout=4))
+    except db.DBusException:
+        raise RuntimeError("Cannot inspect scan completion") from None
+
+
+def fresh_scan(s: State, dev: str) -> bool:
+    before = last_scan(dev)
+    lab.run("nmcli", "dev", "wifi", "rescan", "ifname", dev)
+    deadline = time.monotonic() + 25
+    while time.monotonic() < deadline:
+        guard(s)
+        if last_scan(dev) > before:
+            return True
+        time.sleep(1)
+    return False
+
+
 def scan(s: State, dev: str) -> list[int]:
     guard(s)
     lab.require(lab.active(dev) in ("", "--"), "Scan device already in use")
+    if not fresh_scan(s, dev):
+        event("scan", device=dev, completed=False)
+        return []
     output = lab.run(
         "nmcli",
         "--escape",
@@ -146,7 +175,7 @@ def scan(s: State, dev: str) -> list[int]:
         "ifname",
         dev,
         "--rescan",
-        "yes",
+        "no",
     )
     rows = [line.partition(":") for line in output.splitlines()]
     lab.require(all(sep and ch.isdecimal() for ch, sep, _ in rows), "Malformed scan result")
@@ -156,16 +185,14 @@ def scan(s: State, dev: str) -> list[int]:
         "Unexpected activation during scan",
     )
     channels: list[int] = []
-    result: dict[str, object] = {"device": dev, "networks": len(rows)}
+    result: dict[str, object] = {"device": dev, "networks": len(rows), "completed": True}
     if s["original_sta"]:
         db = importlib.import_module("dbus")
         try:
             ssid = bytes(lab.profile(s["original_sta"]).GetSettings(timeout=4)[lab.WIFI]["ssid"])
         except db.DBusException:
             raise RuntimeError("Cannot inspect station profile") from None
-        channels = sorted(
-            {int(ch) for ch, _, name in rows if name.encode() == ssid}
-        )
+        channels = sorted({int(ch) for ch, _, name in rows if name.encode() == ssid})
         result["matching_channels"] = channels
     event("scan", **result)
     return channels
@@ -194,8 +221,17 @@ def activation_history(dev: str, started: float) -> None:
     """Report only structured NetworkManager state transitions."""
     try:
         output = lab.run(
-            "journalctl", "-u", "NetworkManager", "-b", "--no-pager", "-o", "cat",
-            "--since", f"@{started:.6f}",
+            "journalctl",
+            "-u",
+            "NetworkManager",
+            "-b",
+            "--no-pager",
+            "-o",
+            "cat",
+            "--since",
+            f"@{started:.6f}",
+            "--until",
+            f"@{time.time():.6f}",
         )
     except (RuntimeError, OSError, subprocess.SubprocessError):
         event("activation_history", device=dev, available=False)
@@ -210,8 +246,12 @@ def activation_history(dev: str, started: float) -> None:
         if match:
             kind, previous, current, reason = match.groups()
             event(
-                "activation_transition", device=dev, kind=kind,
-                previous=previous, current=current, reason=reason,
+                "activation_transition",
+                device=dev,
+                kind=kind,
+                previous=previous,
+                current=current,
+                reason=reason,
             )
 
 
@@ -289,6 +329,7 @@ def execute(s: State) -> None:
     band, ch = lab.channel(sta)
     s.update(band=band, channel=str(ch))
     if s["stage"] == "dual":
+        lab.require(ch in (*range(1, 12), 36, 40, 44, 48), "Unsupported concurrent channel")
         addr = IPv4Interface(lab.field(sta, "IP4.ADDRESS"))
         lab.require(
             IPv4Address(s["gateway"]) in addr.network
