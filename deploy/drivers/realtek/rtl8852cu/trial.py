@@ -316,6 +316,14 @@ def controlled_down(s: dict[str, str], expected: tuple[str, ...]) -> None:
 
 
 def restore(s: dict[str, str]) -> None:
+    if "management" in s and Path(__file__).with_name("scc_lab.py").exists():
+        with lab_helper().kernel_stage("baseline_restoration"):
+            restore_baseline(s)
+    else:
+        restore_baseline(s)
+
+
+def restore_baseline(s: dict[str, str]) -> None:
     print("Restoring original radio and AP", flush=True)
     if "management" in s and not roles(1) and LOADED.exists():
         controlled_down(s, bound_interfaces())
@@ -449,14 +457,17 @@ def start(s: dict[str, str], options: list[str]) -> None:
         if "management" in s:
             lab_helper().validate(s)
         if "management" in s:
-            controlled_down(s, (AP,))
-        else:
-            run("nmcli", "con", "down", "uuid", s["original_ap"])
-        run("modprobe", "-r", "8852cu")
-        run("insmod", str(ART / MODULE), *options)
-        if "management" in s:
+            with lab_helper().kernel_stage("baseline_shutdown"):
+                controlled_down(s, (AP,))
+            with lab_helper().kernel_stage("baseline_removal"):
+                run("modprobe", "-r", "8852cu")
+            with lab_helper().kernel_stage("trial_insertion"):
+                run("insmod", str(ART / MODULE), *options)
             lab_helper().execute(s)
             return
+        run("nmcli", "con", "down", "uuid", s["original_ap"])
+        run("modprobe", "-r", "8852cu")
+        run("insmod", str(ART / MODULE), *options)
         for _ in range(30):
             time.sleep(1)
             if (
