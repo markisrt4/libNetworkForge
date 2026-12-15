@@ -450,3 +450,55 @@ def test_recovery_retains_state_on_foreign_profile(lab):
         trial.restore(lab)
     assert trial.STATE.exists()
     assert not any(c.args[0] == "modprobe" or "delete" in c.args for c in trial.run.call_args_list)
+
+
+@pytest.mark.parametrize("interfaces", [(), ("wlan1",), ("wlan1", "wlan2")])
+def test_partial_module_recovery(lab, monkeypatch, interfaces):
+    lab.update(management="eth0", ap_autoconnect="no")
+    trial.STATE.write_text("{}")
+    loaded = trial.RUN / "loaded"
+    loaded.mkdir()
+    monkeypatch.setattr(trial, "LOADED", loaded)
+    for dev in (trial.AP, trial.STA):
+        if dev not in interfaces:
+            (trial.NET / dev).rename(trial.RUN / dev)
+        else:
+            (trial.NET / dev / "flags").write_text("0x0")
+    baseline = False
+
+    def run(*args, **kwargs):
+        nonlocal baseline
+        if args == ("modprobe", "-r", "8852cu"):
+            loaded.rmdir()
+        if args == ("modprobe", "8852cu"):
+            for dev in interfaces:
+                (trial.NET / dev).rename(trial.RUN / dev)
+            (trial.RUN / trial.AP).rename(trial.NET / trial.AP)
+            baseline = True
+        return ""
+
+    monkeypatch.setattr(trial, "roles", lambda n: baseline and n == 1)
+    monkeypatch.setattr(trial, "controlled_down", Mock())
+    monkeypatch.setattr(trial, "run", run)
+    monkeypatch.setattr(trial, "route", lambda ip: {"dev": "eth0"})
+    monkeypatch.setattr(
+        trial, "field", lambda dev, key: "100" if key == "GENERAL.STATE" else lab["address"]
+    )
+    trial.active.side_effect = lambda dev: "old" if baseline else ""
+    trial.restore(lab)
+    trial.controlled_down.assert_called_once_with(lab, interfaces)
+    assert not trial.STATE.exists()
+
+
+def test_partial_module_rejects_foreign_interface(lab, monkeypatch):
+    lab.update(management="eth0")
+    trial.STATE.write_text("{}")
+    loaded = trial.RUN / "loaded"
+    loaded.mkdir()
+    monkeypatch.setattr(trial, "LOADED", loaded)
+    monkeypatch.setattr(trial, "roles", lambda n: False)
+    (trial.NET / trial.STA).rename(trial.NET / "foreign")
+    with pytest.raises(RuntimeError, match="Unexpected radio interface name"):
+        trial.restore(lab)
+    trial.run.assert_not_called()
+    assert trial.STATE.exists()
