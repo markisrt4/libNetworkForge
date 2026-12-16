@@ -1,0 +1,25 @@
+[Unit]
+Description=NetworkForge OpenVPN server
+After=network-online.target nftables.service
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=notify
+NotifyAccess=main
+User=root
+RuntimeDirectory=networkforge-openvpn-server
+RuntimeDirectoryMode=0700
+ExecStart=/opt/networkforge/venv/bin/networkforge-openvpn-server serve
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=45
+TimeoutStopSec=30
+KillMode=mixed
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

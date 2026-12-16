@@ -25,8 +25,11 @@ router provisioning continues to use this libNetworkForge checkout.
 Install missing dependencies manually after reviewing the package transaction:
 
 ```bash
-sudo apt install python3 python3-venv network-manager iw iproute2 usbutils
+bash deploy/install-dependencies.sh --check
+sudo bash deploy/install-dependencies.sh --install
 ```
+
+The check is read-only. Installation skips apt entirely when all tools are present.
 
 Installing NetworkManager on an existing system may change network management.
 Do not proceed remotely without a recovery path. Firmware availability depends
@@ -63,7 +66,58 @@ sudo systemctl disable --now networkforge-router
 sudo /opt/networkforge/venv/bin/networkforge-provision --config /etc/networkforge/router.toml remove
 ```
 
+Both deployment installers require systemd-analyze and verify the installed
+service definitions against the actual deployment executable before their final
+daemon reload. Verification failures stop the installer; installed files remain
+for inspection. Neither installer enables or starts services.
+
 The installer does not enable NetworkManager, activate the hotspot or change
 the WAN configuration. The oneshot service represents explicit activation,
 not continuous health monitoring. Hardware and distribution compatibility
 must be verified locally.
+
+## Protected WireGuard client deployment
+
+Use a dedicated router with a local console. Do not enable the ordinary router
+service alongside the protected VPN service.
+
+```bash
+sudo bash deploy/install-dependencies.sh --install
+sudo bash deploy/renegade/install-vpn.sh
+sudoedit /etc/networkforge/vpn-service.env
+sudo sh -c 'umask 077; set -C; : > /etc/networkforge/wireguard.conf'
+sudoedit /etc/networkforge/wireguard.conf
+```
+
+Configure the router and Wi-Fi password as above. The WireGuard configuration
+must be private, use a numeric peer endpoint, and provide a default AllowedIPs
+route for each configured tunnel address family. Supply DNS explicitly through
+the VPN environment; do not include wg-quick hooks or DNS directives.
+
+For the example environment values, validate and install inactive profiles:
+
+```bash
+sudo /opt/networkforge/venv/bin/networkforge-vpn validate \
+    --router-config /etc/networkforge/router.toml \
+    --config /etc/networkforge/wireguard.conf \
+    --name travel --interface wg0 --dns 10.0.0.1 --table 1000 --priority 2000
+sudo /opt/networkforge/venv/bin/networkforge-vpn install --dedicated-host \
+    --router-config /etc/networkforge/router.toml \
+    --config /etc/networkforge/wireguard.conf \
+    --name travel --interface wg0 --dns 10.0.0.1 --table 1000 --priority 2000
+```
+
+Replace example values with those in the environment file. Disable the ordinary
+router service before manually starting the VPN service:
+
+```bash
+sudo systemctl disable --now networkforge-router.service
+sudo systemctl start networkforge-vpn.service
+sudo systemctl status networkforge-vpn.service
+sudo journalctl -u networkforge-vpn.service -n 50
+```
+
+Do not enable automatic VPN startup until boot-time isolation and real
+NetworkManager deployment have been qualified. Kernel integration tests cover
+encrypted IPv4 forwarding and route recovery, not the complete boot lifecycle.
+Stopping the VPN retains its protective firewall and terminal rejection rules.

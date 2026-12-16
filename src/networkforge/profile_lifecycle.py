@@ -1,6 +1,7 @@
 """! @brief Coordinate managed keyfiles with NetworkManager."""
 
 from collections.abc import Callable
+from dataclasses import replace
 from functools import wraps
 from pathlib import Path
 from typing import Concatenate, ParamSpec, TypeVar
@@ -16,6 +17,8 @@ from .nm_backend import (
 from .profile_store import ProfileStore
 from .provisioning import profile_uuid
 from .router_config import RouterConfig
+from .vpn_config import VpnProfileConfig
+from .vpn_provisioning import vpn_profile_uuid
 
 __all__ = ["LifecycleError", "ProfileLifecycle", "run_nmcli"]
 
@@ -53,14 +56,18 @@ class ProfileLifecycle(NetworkManagerBackend):
         self._lock = store.lifecycle_lock
 
     @_serialized
-    def install(self, config: RouterConfig) -> Path:
+    def install(self, config: RouterConfig | VpnProfileConfig) -> Path:
         """! @brief Install and load a profile, leaving activation explicit.
 
         @param self ProfileLifecycle instance.
-        @param config Validated router configuration.
+        @param config Validated router or VPN configuration.
         @return Path to the inactive managed keyfile.
         """
-        identifier = profile_uuid(config)
+        identifier = (
+            vpn_profile_uuid(config)
+            if isinstance(config, VpnProfileConfig)
+            else profile_uuid(config)
+        )
         if identifier in self._uuids(active=True):
             raise LifecycleError("Managed connection is active")
         path = self.store.path_for(config)
@@ -79,14 +86,18 @@ class ProfileLifecycle(NetworkManagerBackend):
         return path
 
     @_serialized
-    def remove(self, config: RouterConfig) -> bool:
+    def remove(self, config: RouterConfig | VpnProfileConfig) -> bool:
         """! @brief Remove an inactive profile and refresh NetworkManager.
 
         @param self ProfileLifecycle instance.
-        @param config Validated router configuration.
+        @param config Validated router or VPN configuration.
         @return Whether the managed keyfile was removed.
         """
-        identifier = profile_uuid(config)
+        identifier = (
+            vpn_profile_uuid(config)
+            if isinstance(config, VpnProfileConfig)
+            else profile_uuid(config)
+        )
         if identifier in self._uuids(active=True):
             raise LifecycleError("Stop the managed connection before removal")
         removed = self.store.remove(config)
@@ -94,34 +105,49 @@ class ProfileLifecycle(NetworkManagerBackend):
             self.reload_removed_profile(identifier)
         return removed
 
-    def _verify_owned(self, config: RouterConfig) -> str:
-        identifier = profile_uuid(config)
+    def _verify_owned(self, config: RouterConfig | VpnProfileConfig) -> str:
+        identifier = (
+            vpn_profile_uuid(config)
+            if isinstance(config, VpnProfileConfig)
+            else profile_uuid(config)
+        )
         path = self.store.path_for(config)
         filenames = self._filenames(identifier)
         require_owned_profile(filenames, path, self.store._existing)
         return identifier
 
-    def _verify_runtime(self, config: RouterConfig, identifier: str) -> None:
-        interface = config.lan_wifi.interface
+    def _verify_runtime(self, config: RouterConfig | VpnProfileConfig, identifier: str) -> None:
+        interface = (
+            config.interface if isinstance(config, VpnProfileConfig) else config.lan_wifi.interface
+        )
         require_active_interface(
             self._active_devices(),
             identifier,
             interface,
             error="Managed connection is not active on the LAN interface",
         )
+        if isinstance(config, VpnProfileConfig):
+            return
         addresses = self._run(["-g", "IP4.ADDRESS", "device", "show", interface]).splitlines()
         if str(config.lan_wifi.address) not in addresses:
             raise LifecycleError("Configured LAN IPv4 address is missing")
 
     @_serialized
-    def start(self, config: RouterConfig) -> None:
+    def start(self, config: RouterConfig | VpnProfileConfig) -> None:
         """! @brief Activate the managed profile and verify its active UUID.
 
         @param self ProfileLifecycle instance.
-        @param config Validated router configuration.
+        @param config Validated router or VPN configuration.
         """
         identifier = self._verify_owned(config)
         active = self._active_devices()
+        if isinstance(config, VpnProfileConfig):
+            raise LifecycleError("VPN activation requires verified routing and firewall policy")
+        if config.vpn.enabled or config.vpn.kill_switch:
+            raise LifecycleError("Protected hotspot requires VPN coordinator activation")
+        protected = replace(config, vpn=replace(config.vpn, enabled=True, kill_switch=True))
+        if self.store.path_for(protected).exists():
+            raise LifecycleError("Protected hotspot installed; ordinary activation refused")
         interface = config.lan_wifi.interface
         require_free_interface(
             active, identifier, interface, error="LAN interface is occupied by another connection"
@@ -134,11 +160,11 @@ class ProfileLifecycle(NetworkManagerBackend):
         )
 
     @_serialized
-    def stop(self, config: RouterConfig) -> None:
+    def stop(self, config: RouterConfig | VpnProfileConfig) -> None:
         """! @brief Deactivate only the managed connection.
 
         @param self ProfileLifecycle instance.
-        @param config Validated router configuration.
+        @param config Validated router or VPN configuration.
         """
         identifier = self._verify_owned(config)
         if identifier in self._uuids(active=True):

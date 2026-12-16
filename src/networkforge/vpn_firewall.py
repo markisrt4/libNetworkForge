@@ -1,0 +1,51 @@
+"""! @brief Render an isolated nftables forwarding guard for a VPN router."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from .dns_firewall import render_dns_guard
+from .firewall_rules import render_ipv4_masquerade, validate_interface
+
+
+@dataclass(frozen=True, slots=True)
+class VpnForwardPolicy:
+    """! @brief Dedicated LAN and tunnel interfaces for protected forwarding."""
+
+    lan_interface: str
+    tunnel_interface: str
+    protect_dns: bool = False
+    masquerade_ipv4: bool = False
+
+    def __post_init__(self) -> None:
+        """! @brief Reject unsafe or overlapping interface identifiers.
+
+        @param self Instance performing the operation.
+        """
+        for interface in (self.lan_interface, self.tunnel_interface):
+            validate_interface(interface)
+        if self.lan_interface == self.tunnel_interface:
+            raise ValueError("LAN and tunnel interfaces must differ")
+
+
+def render_forward_guard(policy: VpnForwardPolicy) -> str:
+    """! @brief Render a dual-stack forwarding guard with optional DNS isolation.
+    @param policy Protected LAN and tunnel interface configuration.
+    @return nftables ruleset for a dedicated table.
+    """
+    lan = policy.lan_interface
+    tunnel = policy.tunnel_interface
+    dns = render_dns_guard(lan, tunnel) if policy.protect_dns else ""
+    nat = ""
+    if policy.masquerade_ipv4:
+        nat = render_ipv4_masquerade(lan, tunnel, chain="vpn_nat")
+    return (
+        "table inet networkforge_vpn {\n"
+        "    chain forward_guard {\n"
+        "        type filter hook forward priority -10; policy accept;\n"
+        f'        iifname "{lan}" oifname != "{tunnel}" drop\n'
+        f'        oifname "{lan}" iifname != "{tunnel}" drop\n'
+        f'        oifname "{lan}" ct state != {{ established, related }} drop\n'
+        "    }\n"
+        f"{dns}{nat}}}\n"
+    )

@@ -46,3 +46,10 @@ def test_private_password_file(tmp_path):
     path.chmod(0o644)
     with pytest.raises(ProvisioningError):
         read_password(path)
+
+
+def test_protected_hotspot_identity():
+    config = RouterConfig.load(CONFIG)
+    protected = replace(config, vpn=replace(config.vpn, enabled=True, kill_switch=True))
+    assert profile_uuid(protected) != profile_uuid(config)
+    assert "autoconnect=false" in render_hotspot(protected, "test-password")

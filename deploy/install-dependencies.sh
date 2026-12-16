@@ -18,7 +18,7 @@ check_dependencies() {
     missing=()
     local entry tool package
     for entry in python3:python3 nmcli:network-manager ip:iproute2 \
-        nft:nftables dnsmasq:dnsmasq-base \
+        nft:nftables wg:wireguard-tools dnsmasq:dnsmasq-base \
         ping:iputils-ping sysctl:procps modprobe:kmod iw:iw ethtool:ethtool lsusb:usbutils; do
         tool=${entry%%:*}
         package=${entry#*:}
@@ -59,4 +59,4 @@ python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' || {
     exit 1
 }
 echo "All required userspace dependencies are available."
-echo "Kernel nftables and wireless capabilities require separate validation."
+echo "Kernel WireGuard, nftables and wireless capabilities require separate validation."
