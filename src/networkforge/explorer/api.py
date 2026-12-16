@@ -1,13 +1,12 @@
 """! @brief Versioned inspection and job API with same-origin local assets."""
 
 import asyncio
-import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from ipaddress import IPv4Network
 from pathlib import Path
 from threading import Event
-from typing import Annotated, TypeVar
+from typing import Annotated
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi import Path as Param
@@ -34,15 +33,15 @@ from ..discovery import (
 from ..discovery.diagnostics import _stop
 from ..discovery.inspection import is_vpn
 from ..discovery.local import connected_interface
-from .jobs import Diagnostic, Discovery, Job, Jobs, Kind, Result
+from .jobs import Diagnostic, Discovery, Job, Kind, Result
 from .security import Guard, Policy, error
+from .services import Services
 
 ROOT = Path(__file__).parent / "static"
 NET = "/api/v1/network"
 DISC = "/api/v1/discovery"
 DIAG = NET + "/diagnostics"
 Key = Annotated[str, Param(pattern="^[0-9a-f]{32}$")]
-T = TypeVar("T")
 
 
 class Routing(BaseModel):
@@ -92,56 +91,6 @@ def _eligible(data: Snapshot, policy: Policy) -> list[Subnet]:
     return result
 
 
-class Reads:
-    """! @brief Coalesce snapshot reads and bound outstanding thread operations."""
-
-    def __init__(self, workers: int) -> None:
-        """! @brief Create independent read and probe limits.
-
-        @param self Read manager.
-        @param workers Diagnostic worker count.
-        """
-        self.lock = asyncio.Lock()
-        self.cached: Snapshot | None = None
-        self.until = 0.0
-        self.slots = asyncio.Semaphore(workers + 1)
-        self.pending: set[asyncio.Task[object]] = set()
-
-    async def thread(self, fn: Callable[[], T]) -> T:
-        """! @brief Keep cancelled thread work charged until it actually stops.
-
-        @param self Read manager.
-        @param fn Bounded synchronous operation.
-        @return Worker result.
-        """
-        await self.slots.acquire()
-        task = asyncio.create_task(asyncio.to_thread(fn))
-        self.pending.add(task)
-
-        def done(t: asyncio.Task[object]) -> None:
-            self.pending.discard(t)
-            self.slots.release()
-            if not t.cancelled():
-                t.exception()
-
-        task.add_done_callback(done)
-        return await asyncio.shield(task)
-
-    async def read(self) -> Snapshot:
-        """! @brief Read the current snapshot with a short shared cache.
-
-        @param self Read manager.
-        @return Network observations.
-        """
-        async with asyncio.timeout(12), self.lock:
-            if self.cached is None or time.monotonic() >= self.until:
-                self.cached = await self.thread(lambda: snapshot())
-                self.until = time.monotonic() + 2
-            if self.cached is None:
-                raise RuntimeError("Missing snapshot")
-            return self.cached
-
-
 DEFAULT = Policy()
 
 
@@ -151,8 +100,9 @@ def create_app(policy: Policy = DEFAULT) -> FastAPI:
     @param policy Validated operator settings.
     @return ASGI application with local OpenAPI schema.
     """
-    jobs = Jobs(policy.workers, policy.capacity, policy.retention)
-    reads = Reads(policy.workers)
+    services = Services(policy, lambda: snapshot())
+    jobs = services.jobs
+    reads = services.reads
     guard = Guard(policy)
 
     @asynccontextmanager
@@ -160,8 +110,7 @@ def create_app(policy: Policy = DEFAULT) -> FastAPI:
         try:
             yield
         finally:
-            await jobs.close()
-            await asyncio.gather(*reads.pending, return_exceptions=True)
+            await services.close()
 
     app = FastAPI(
         title="NetworkForge Explorer",
