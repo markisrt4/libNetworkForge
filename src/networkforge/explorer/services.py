@@ -2,14 +2,43 @@
 
 import asyncio
 import time
-from collections.abc import Callable
-from typing import TypeVar
+from collections.abc import Awaitable, Callable
+from ipaddress import IPv4Network
+from threading import Event
+from typing import Protocol, TypeVar
 
-from ..discovery import Snapshot
-from .jobs import Jobs
+from ..discovery import Device, DiscoveryError, Report, Snapshot
+from ..discovery.diagnostics import _stop
+from ..discovery.local import connected_interface
+from .jobs import Diagnostic, Discovery, Job, Jobs, Kind, Result
 from .policy import Policy
 
 T = TypeVar("T")
+
+
+class OperationError(Exception):
+    """! @brief Safe transport-independent operation rejection."""
+
+    def __init__(self, status: int, message: str) -> None:
+        """! @brief Store a safe error description.
+
+        @param self Error instance.
+        @param status Transport-compatible status.
+        @param message Safe description.
+        """
+        super().__init__(message)
+        self.status = status
+
+
+class ScanProvider(Protocol):
+    """! @brief Typed discovery provider contract."""
+
+    def __call__(
+        self, cidr: str, *, authorized: bool, timeout: int, max_addresses: int,
+        mdns: bool, reverse_dns: bool, manufacturer: bool, expected_interface: str,
+    ) -> Awaitable[list[Device]]:
+        """! @brief Execute an authorized scan."""
+        ...
 
 
 class Reads:
@@ -64,7 +93,6 @@ class Reads:
             return self.cached
 
 
-
 class Services:
     """! @brief Own one bounded job registry and snapshot cache."""
 
@@ -75,6 +103,7 @@ class Services:
         @param policy Trusted operation limits.
         @param observe Snapshot provider.
         """
+        self.policy = policy
         self.jobs = Jobs(policy.workers, policy.capacity, policy.retention)
         self.reads = Reads(policy.workers, observe)
 
@@ -85,3 +114,73 @@ class Services:
         """
         await self.jobs.close()
         await asyncio.gather(*self.reads.pending, return_exceptions=True)
+
+    def find(self, key: str, kind: Kind) -> Job:
+        """! @brief Find a job of the requested kind.
+
+        @param self Shared services.
+        @param key Job identifier.
+        @param kind Expected operation kind.
+        @return Job record.
+        """
+        job = self.jobs.rows.get(key)
+        if not job or job.kind != kind:
+            raise OperationError(404, "Operation missing or expired.")
+        return job
+
+    async def start_diagnostics(
+        self, options: Diagnostic, probe: Callable[[Snapshot, str, str | None, int, int], Report]
+    ) -> Job:
+        """! @brief Submit bounded diagnostics.
+
+        @param self Shared services.
+        @param options Validated diagnostic options.
+        @param probe Diagnostic provider.
+        @return Job record.
+        """
+        async def run(stop: Event) -> Result:
+            state = await self.reads.read()
+            _stop.set(stop)
+            return await reads.thread(
+                lambda: probe(
+                    state,
+                    self.policy.hostname,
+                    policy.internet,
+                    options.probe_timeout,
+                    options.retries,
+                )
+            )
+
+        return self.jobs.submit(Job(kind="diagnostics"), options, run)
+
+    async def start_discovery(self, options: Discovery, scanner: ScanProvider) -> Job:
+        """! @brief Authorize and submit discovery.
+
+        @param self Shared services.
+        @param options Validated discovery options.
+        @param scanner Discovery provider.
+        @return Job record.
+        """
+        if not options.authorized or options.cidr not in self.policy.allowed:
+            raise OperationError(403, "Authorize an approved local network.")
+        try:
+            interface = connected_interface(await self.reads.read(), IPv4Network(options.cidr))
+        except DiscoveryError as exc:
+            raise HTTPException(409, "Network no longer connected.") from exc
+
+        async def run(_: Event) -> Result:
+            return await scanner(
+                options.cidr,
+                authorized=True,
+                timeout=options.timeout,
+                max_addresses=policy.max_addresses,
+                mdns=options.mdns,
+                reverse_dns=options.reverse_dns,
+                manufacturer=options.manufacturer,
+                expected_interface=interface,
+            )
+
+        return self.jobs.submit(
+            Job(kind="discovery", cidr=options.cidr, interface=interface), options, run
+        )
+

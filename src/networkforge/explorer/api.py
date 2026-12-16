@@ -5,10 +5,9 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from ipaddress import IPv4Network
 from pathlib import Path
-from threading import Event
 from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import FastAPI, Request, Response
 from fastapi import Path as Param
 from fastapi.exceptions import RequestValidationError, ResponseValidationError
 from fastapi.responses import FileResponse, JSONResponse
@@ -30,12 +29,12 @@ from ..discovery import (
     scan,
     snapshot,
 )
-from ..discovery.diagnostics import _stop
+from ..discovery.diagnostics import _stop as _stop
 from ..discovery.inspection import is_vpn
 from ..discovery.local import connected_interface
-from .jobs import Diagnostic, Discovery, Job, Kind, Result
+from .jobs import Diagnostic, Discovery, Job, Kind
 from .security import Guard, Policy, error
-from .services import Services
+from .services import OperationError, Services
 
 ROOT = Path(__file__).parent / "static"
 NET = "/api/v1/network"
@@ -149,6 +148,10 @@ def create_app(policy: Policy = DEFAULT) -> FastAPI:
     async def invalid(_: Request, exc: RequestValidationError) -> JSONResponse:
         return error(422, "Invalid request. Check fields, types and limits.")
 
+    @app.exception_handler(OperationError)
+    async def operation_error(_: Request, exc: OperationError) -> JSONResponse:
+        return error(exc.status, str(exc))
+
     @app.exception_handler(HTTPError)
     async def http_error(_: Request, exc: HTTPError) -> JSONResponse:
         return error(exc.status_code, str(exc.detail))
@@ -212,27 +215,16 @@ def create_app(policy: Policy = DEFAULT) -> FastAPI:
         return _eligible(await reads.read(), policy)
 
     def find(key: str, kind: Kind) -> Job:
-        job = jobs.rows.get(key)
-        if not job or job.kind != kind:
-            raise HTTPException(404, "Operation missing or expired.")
-        return job
+        return services.find(key, kind)
 
     @app.post(DIAG, status_code=202)
     async def start_diagnostics(options: Diagnostic) -> Job:
-        async def run(stop: Event) -> Result:
-            state = await reads.read()
-            _stop.set(stop)
-            return await reads.thread(
-                lambda: diagnose(
-                    state,
-                    policy.hostname,
-                    policy.internet,
-                    options.probe_timeout,
-                    retries=options.retries,
-                )
-            )
-
-        return jobs.submit(Job(kind="diagnostics"), options, run)
+        return await services.start_diagnostics(
+            options,
+            lambda state, host, internet, timeout, retries: diagnose(
+                state, host, internet, timeout, retries=retries
+            ),
+        )
 
     @app.get(DIAG + "/{id}")
     async def diagnostic(id: Key) -> Job:
@@ -244,28 +236,7 @@ def create_app(policy: Policy = DEFAULT) -> FastAPI:
 
     @app.post(DISC, status_code=202)
     async def start_discovery(options: Discovery) -> Job:
-        if not options.authorized or options.cidr not in policy.allowed:
-            raise HTTPException(403, "Authorize an approved local network.")
-        try:
-            interface = connected_interface(await reads.read(), IPv4Network(options.cidr))
-        except DiscoveryError as exc:
-            raise HTTPException(409, "Network no longer connected.") from exc
-
-        async def run(_: Event) -> Result:
-            return await scan(
-                options.cidr,
-                authorized=True,
-                timeout=options.timeout,
-                max_addresses=policy.max_addresses,
-                mdns=options.mdns,
-                reverse_dns=options.reverse_dns,
-                manufacturer=options.manufacturer,
-                expected_interface=interface,
-            )
-
-        return jobs.submit(
-            Job(kind="discovery", cidr=options.cidr, interface=interface), options, run
-        )
+        return await services.start_discovery(options, scan)
 
     @app.get(DISC)
     async def history() -> list[Job]:
