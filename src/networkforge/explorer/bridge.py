@@ -12,9 +12,7 @@ from .models import Overview, _eligible
 from .services import OperationError, Services
 
 
-async def dispatch(
-    services: Services, path: str, method: str, body: str
-) -> dict[str, Any]:
+async def dispatch(services: Services, path: str, method: str, body: str) -> dict[str, Any]:
     """! @brief Execute an explicitly allowed desktop operation.
 
     @param services Shared application services.

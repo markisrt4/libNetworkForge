@@ -7,7 +7,7 @@ import sys
 from concurrent.futures import TimeoutError as FutureTimeout
 from importlib import import_module
 from pathlib import Path
-from threading import BoundedSemaphore, Thread
+from threading import BoundedSemaphore, Lock, Thread
 from typing import Any
 
 from ..discovery import snapshot
@@ -28,6 +28,8 @@ class NativeBridge:
         self._loop = asyncio.new_event_loop()
         self._services = Services(policy, snapshot)
         self._slots = BoundedSemaphore(8)
+        self._gate = Lock()
+        self._closed = False
         self._thread = Thread(target=self._loop.run_forever, name="explorer-services")
         self._thread.start()
 
@@ -45,9 +47,12 @@ class NativeBridge:
         if not self._slots.acquire(blocking=False):
             return {"ok": False, "status": 429, "error": "Too many requests."}
         try:
-            future = asyncio.run_coroutine_threadsafe(
-                dispatch(self._services, path, method, body), self._loop
-            )
+            with self._gate:
+                if self._closed:
+                    return {"ok": False, "status": 503, "error": "Explorer is closing."}
+                future = asyncio.run_coroutine_threadsafe(
+                    dispatch(self._services, path, method, body), self._loop
+                )
             try:
                 return future.result(timeout=16)
             except FutureTimeout:
@@ -57,13 +62,27 @@ class NativeBridge:
             self._slots.release()
 
     def _close(self) -> None:
-        future = asyncio.run_coroutine_threadsafe(self._services.close(), self._loop)
+        with self._gate:
+            if self._closed:
+                return
+            self._closed = True
+        for _ in range(8):
+            self._slots.acquire()
+        future = asyncio.run_coroutine_threadsafe(self._shutdown(), self._loop)
         try:
             future.result()
         finally:
             self._loop.call_soon_threadsafe(self._loop.stop)
             self._thread.join()
             self._loop.close()
+            for _ in range(8):
+                self._slots.release()
+
+
+    async def _shutdown(self) -> None:
+        await self._services.close()
+        await self._loop.shutdown_asyncgens()
+        await self._loop.shutdown_default_executor()
 
 
 def main() -> int:

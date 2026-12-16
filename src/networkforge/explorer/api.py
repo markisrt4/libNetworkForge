@@ -16,10 +16,9 @@ from starlette.exceptions import HTTPException as HTTPError
 from ..discovery import (
     Address,
     AddressSummary,
-    DiscoveryError as DiscoveryError,  # noqa: PLC0414 - compatibility export
+    DiscoveryError,
     Link,
     Neighbor,
-    Route,
     address_summary,
     diagnose,
     scan,

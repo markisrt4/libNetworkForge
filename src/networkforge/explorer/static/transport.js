@@ -26,3 +26,14 @@ async function explorerRequest(path, method = "GET", body) {
   if (!reply.ok) throw Error(reply.error || "Local operation failed.");
   return reply.data;
 }
+
+// Native mode only permits in-document navigation from frontend links.
+if (document.documentElement.dataset.desktop === "true") {
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest?.("a");
+    if (link && (!link.getAttribute("href")?.startsWith("#") || link.target)) {
+      event.preventDefault();
+    }
+  }, true);
+  document.addEventListener("submit", (event) => event.preventDefault(), true);
+}
