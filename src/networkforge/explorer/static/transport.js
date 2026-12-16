@@ -12,7 +12,7 @@ async function webRequest(path, method = "GET", body) {
 }
 
 async function explorerRequest(path, method = "GET", body) {
-  if (location.protocol !== "file:") return webRequest(path, method, body);
+  if (document.documentElement.dataset.desktop !== "true") return webRequest(path, method, body);
   if (!window.pywebview?.api) {
     await new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(Error("Desktop bridge unavailable.")), 10000);
