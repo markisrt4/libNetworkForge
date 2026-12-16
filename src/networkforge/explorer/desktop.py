@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import os
 import re
 import sys
 from concurrent.futures import TimeoutError as FutureTimeout
@@ -78,7 +79,6 @@ class NativeBridge:
             for _ in range(8):
                 self._slots.release()
 
-
     async def _shutdown(self) -> None:
         await self._services.close()
         await self._loop.shutdown_asyncgens()
@@ -99,6 +99,12 @@ def main() -> int:
     except (ImportError, ValueError) as exc:
         print(f"Desktop unavailable: {exc}. Install libNetworkForge[desktop].", file=sys.stderr)
         return 1
+    if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        print("Desktop requires a graphical Linux session.", file=sys.stderr)
+        return 1
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    storage = config / "networkforge" / "explorer" / "webview"
+    storage.mkdir(mode=0o700, parents=True, exist_ok=True)
     root = Path(__file__).parent / "static"
     html = (root / "index.html").read_text(encoding="utf-8")
     for name in ("brand.css", "style.css"):
@@ -127,7 +133,7 @@ def main() -> int:
     bridge = NativeBridge(policy)
     try:
         webview.create_window("NetworkForge Explorer", html=html, js_api=bridge)
-        webview.start(http_server=False, debug=False)
+        webview.start(http_server=False, debug=False, private_mode=False, storage_path=str(storage))
     finally:
         bridge._close()
     return 0
