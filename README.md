@@ -75,3 +75,8 @@ IPv4 mode. It does not implement a DHCP server, firewall or VPN protocol.
 The existing upstream connection must already be configured; the initial
 implementation does not force traffic onto a particular WAN or prove internet
 reachability. A default route is only a routing indicator.
+
+## Network inspection
+
+See the [discovery API and CLI](docs/discovery.md) for read-only snapshots,
+resolver diagnostics and authorized local host discovery.

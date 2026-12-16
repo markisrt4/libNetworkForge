@@ -6,3 +6,4 @@ include deploy/common/verified-artifact.sh deploy/common/kernel-headers.sh deplo
 include deploy/drivers/realtek/rtl8852cu/install.sh
 include scripts/install_forge_ci.sh
 recursive-include products/impact-vpn/backend *.py
+include src/networkforge/py.typed docs/discovery.md
