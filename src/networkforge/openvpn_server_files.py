@@ -12,7 +12,14 @@ from .openvpn_server_state import SERVER_IDENTITY, OpenVpnEnrollment, OpenVpnSta
 
 
 def render_client(state: OpenVpnState, entry: OpenVpnEnrollment, host: str, port: int) -> str:
-    """! @brief Render an inline OpenVPN profile for an authorized enrollment."""
+    """! @brief Render an inline OpenVPN profile for an authorized enrollment.
+
+    @param state Current persistent server state.
+    @param entry Peer enrollment to use for export.
+    @param host Public hostname or IP address for the VPN listener.
+    @param port UDP port on the public endpoint.
+    @return Client profile with inline certificates and key material.
+    """
     certificate = entry.certificate
     if certificate is None:
         raise ValueError("Revoked peers cannot be exported")
@@ -89,7 +96,11 @@ def _render_server(state: OpenVpnState) -> str:
 
 
 def write_runtime_files(directory: Path, state: OpenVpnState) -> None:
-    """! @brief Materialize private daemon files and a default-deny CCD allowlist."""
+    """! @brief Materialize private daemon files and a default-deny CCD allowlist.
+
+    @param directory Directory used for private state or runtime resources.
+    @param state Current persistent server state.
+    """
     ccd = directory / "ccd"
     ccd.mkdir(mode=0o700)
     networks = {address.version: address for address in state.config.addresses}

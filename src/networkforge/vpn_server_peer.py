@@ -15,7 +15,10 @@ class VpnServerPeer:
     addresses: tuple[IPv4Address | IPv6Address, ...]
 
     def __post_init__(self) -> None:
-        """! @brief Validate peer identity and address types."""
+        """! @brief Validate peer identity and address types.
+
+        @param self Instance performing the operation.
+        """
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", self.name):
             raise ValueError("Invalid VPN peer name")
         if not self.addresses:
@@ -27,7 +30,11 @@ class VpnServerPeer:
 
 
 def validate_server_peers(server: VpnServerConfig, peers: tuple[VpnServerPeer, ...]) -> None:
-    """! @brief Reject duplicate identities, collisions and out-of-subnet addresses."""
+    """! @brief Reject duplicate identities, collisions and out-of-subnet addresses.
+
+    @param server Validated server configuration.
+    @param peers Existing peer allocations.
+    """
     names: set[str] = set()
     assigned: set[IPv4Address | IPv6Address] = set()
     for peer in peers:

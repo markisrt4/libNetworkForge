@@ -11,7 +11,10 @@ from .vpn_server_config import VpnServerConfig
 
 
 def verify_free_server_network(config: VpnServerConfig) -> None:
-    """! @brief Reject an existing interface or route overlapping the tunnel."""
+    """! @brief Reject an existing interface or route overlapping the tunnel.
+
+    @param config Validated configuration for the operation.
+    """
     try:
         socket.if_nametoindex(config.profile.interface)
     except OSError:
@@ -36,7 +39,10 @@ def verify_free_server_network(config: VpnServerConfig) -> None:
 
 
 def verify_server_forwarding(config: VpnServerConfig) -> None:
-    """! @brief Require host forwarding for enabled tunnel forwarding modes."""
+    """! @brief Require host forwarding for enabled tunnel forwarding modes.
+
+    @param config Validated configuration for the operation.
+    """
     if config.allow_lan or config.allow_internet or config.allow_peer_forwarding:
         settings = {4: "ipv4/ip_forward", 6: "ipv6/conf/all/forwarding"}
         for address in config.addresses:

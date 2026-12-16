@@ -19,22 +19,35 @@ class VpnServerIf(ABC):
 
     @abstractmethod
     def install(self) -> None:
-        """! @brief Install an inactive server."""
+        """! @brief Install an inactive server.
+
+        @param self Instance performing the operation.
+        """
 
     @abstractmethod
     def start(self) -> None:
-        """! @brief Start a server only after access policy is installed."""
+        """! @brief Start a server only after access policy is installed.
+
+        @param self Instance performing the operation.
+        """
 
     @abstractmethod
     def stop(self) -> None:
-        """! @brief Stop a managed server."""
+        """! @brief Stop a managed server.
+
+        @param self Instance performing the operation.
+        """
 
     @abstractmethod
     def remove(self) -> None:
-        """! @brief Remove an inactive managed server."""
+        """! @brief Remove an inactive managed server.
+
+        @param self Instance performing the operation.
+        """
 
     @abstractmethod
     def get_status(self) -> VpnServerStatus:
         """! @brief Inspect server state without modifying the host.
+        @param self Instance performing the operation.
         @return Observed server status.
         """

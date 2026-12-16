@@ -27,10 +27,19 @@ class OpenVpnAdmin:
     """! @brief Administer the persistent OpenVPN registry."""
 
     def __init__(self, store: ServerStore) -> None:
+        """! @brief Bind administration to the private OpenVPN registry.
+
+        @param self Instance performing the operation.
+        @param store Storage used by the administrative runtime.
+        """
         self.store = store
 
     def runtime_lock(self) -> AbstractContextManager[None]:
-        """! @brief Serialize writes against the foreground server's lifetime."""
+        """! @brief Serialize writes against the foreground server's lifetime.
+
+        @param self Instance performing the operation.
+        @return Context manager that holds the daemon lifecycle lock.
+        """
         directory = self.store.directory / "runtime"
         directory.mkdir(mode=0o700, exist_ok=True)
         if directory.is_symlink():
@@ -38,14 +47,23 @@ class OpenVpnAdmin:
         return lifecycle_lock(directory)
 
     def load(self) -> OpenVpnState:
-        """! @brief Read and validate the private registry under the state lock."""
+        """! @brief Read and validate the private registry under the state lock.
+
+        @param self Instance performing the operation.
+        @return Validated persistent server configuration and enrollments.
+        """
         try:
             return decode_openvpn_state(self.store.path, self.store.read())
         except (KeyError, TypeError, ValueError):
             raise VpnProvisioningError("Cannot read installed OpenVPN state") from None
 
     def install(self, config: VpnServerConfig, access: ServerAccess) -> None:
-        """! @brief Initialize a CA and server identity without starting a listener."""
+        """! @brief Initialize a CA and server identity without starting a listener.
+
+        @param self Instance performing the operation.
+        @param config Validated configuration for the operation.
+        @param access Explicit ingress and forwarding policy.
+        """
         access.validate(config)
         if not any(address.version == 4 for address in config.addresses):
             raise ValueError("OpenVPN requires an IPv4 tunnel subnet")
@@ -62,7 +80,12 @@ class OpenVpnAdmin:
             self.store.write(OpenVpnState(config, access, authority, certificate, tls_key).encode())
 
     def enroll(self, name: str) -> OpenVpnEnrollment:
-        """! @brief Allocate addresses and issue a fresh client certificate."""
+        """! @brief Allocate addresses and issue a fresh client certificate.
+
+        @param self Instance performing the operation.
+        @param name Persistent peer name.
+        @return New peer enrollment and assigned addresses.
+        """
         with self.store.lock(), self.runtime_lock():
             state = self.load()
             peer = allocate_peer(state.config, tuple(entry.peer for entry in state.peers), name)
@@ -75,7 +98,12 @@ class OpenVpnAdmin:
             return entry
 
     def change_peer(self, name: str, *, revoke: bool) -> None:
-        """! @brief Withdraw authorization and erase the server's copy of the client key."""
+        """! @brief Withdraw authorization and erase the server's copy of the client key.
+
+        @param self Instance performing the operation.
+        @param name Persistent peer name.
+        @param revoke Whether to retain the peer record with access disabled.
+        """
         with self.store.lock(), self.runtime_lock():
             state = self.load()
             entry = _find(state, name)
@@ -87,7 +115,12 @@ class OpenVpnAdmin:
             self.store.write(replace(state, peers=peers).encode())
 
     def renew_peer(self, name: str) -> OpenVpnEnrollment:
-        """! @brief Replace a peer certificate while retaining its assigned addresses."""
+        """! @brief Replace a peer certificate while retaining its assigned addresses.
+
+        @param self Instance performing the operation.
+        @param name Persistent peer name.
+        @return Updated enrollment with fresh credentials.
+        """
         with self.store.lock(), self.runtime_lock():
             state = self.load()
             entry = _find(state, name)
@@ -103,7 +136,10 @@ class OpenVpnAdmin:
             return updated
 
     def renew_server(self) -> None:
-        """! @brief Renew the server leaf while retaining existing client trust."""
+        """! @brief Renew the server leaf while retaining existing client trust.
+
+        @param self Instance performing the operation.
+        """
         with self.store.lock(), self.runtime_lock():
             state = self.load()
             certificate = issue_certificate(
@@ -112,7 +148,14 @@ class OpenVpnAdmin:
             self.store.write(replace(state, server=certificate).encode())
 
     def export(self, name: str, host: str, port: int | None, destination: Path) -> None:
-        """! @brief Write an authorized enrollment to a new private profile."""
+        """! @brief Write an authorized enrollment to a new private profile.
+
+        @param self Instance performing the operation.
+        @param name Persistent peer name.
+        @param host Public hostname or IP address for the VPN listener.
+        @param port UDP port on the public endpoint.
+        @param destination Path to publish the output.
+        """
         with self.store.lock():
             state = self.load()
             content = render_client(
@@ -121,7 +164,10 @@ class OpenVpnAdmin:
             write_private_no_replace(destination, content, prefix=".ovpn-client-")
 
     def remove(self) -> None:
-        """! @brief Remove the stopped server and its private registry."""
+        """! @brief Remove the stopped server and its private registry.
+
+        @param self Instance performing the operation.
+        """
         with self.store.lock(), self.runtime_lock():
             state = self.load()
             # A previous supervisor may have been killed without cleaning its table.

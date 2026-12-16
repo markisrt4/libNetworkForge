@@ -24,7 +24,10 @@ class ManagedTunnelRuntime:
         return self.lifecycle._verify_owned(self.config)
 
     def start(self) -> None:
-        """! @brief Activate only the owned UUID on its configured interface."""
+        """! @brief Activate only the owned UUID on its configured interface.
+
+        @param self Instance performing the operation.
+        """
         identifier = self._identifier()
         active = self.lifecycle._active_devices()
         require_free_interface(
@@ -40,13 +43,20 @@ class ManagedTunnelRuntime:
         self.verify()
 
     def verify(self) -> None:
-        """! @brief Verify managed connection identity and active interface."""
+        """! @brief Verify managed connection identity and active interface.
+
+        @param self Instance performing the operation.
+        """
         identifier = self._identifier()
         verify_loaded_settings(self.lifecycle._run, identifier, self.config.interface)
         self.lifecycle._verify_runtime(self.config, identifier)
 
     def is_active(self) -> bool:
-        """! @brief Inspect the owned connection without changing runtime state."""
+        """! @brief Inspect the owned connection without changing runtime state.
+
+        @param self Instance performing the operation.
+        @return Whether the owned tunnel is active.
+        """
         identifier = self._identifier()
         if identifier not in self.lifecycle._uuids(active=True):
             return False
@@ -54,6 +64,9 @@ class ManagedTunnelRuntime:
         return True
 
     def stop(self) -> None:
-        """! @brief Stop only the owned UUID and confirm deactivation."""
+        """! @brief Stop only the owned UUID and confirm deactivation.
+
+        @param self Instance performing the operation.
+        """
         identifier = self._identifier()
         self.lifecycle.deactivate(identifier, error="Managed VPN remains active")

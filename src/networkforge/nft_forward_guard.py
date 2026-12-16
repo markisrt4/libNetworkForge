@@ -27,11 +27,17 @@ class NftForwardGuard:
     """! @brief Install a dedicated guard without flushing unrelated firewall rules."""
 
     def __init__(self, runner: Callable[[str], None] = run_nft) -> None:
+        """! @brief Bind the forwarding guard to its nftables backend.
+
+        @param self Instance performing the operation.
+        @param runner Callback used to submit nftables commands.
+        """
         self._run = runner
 
     def install(self, policy: VpnForwardPolicy) -> None:
         """! @brief Create a new exclusive guard; reject an existing table.
         @param policy Protected forwarding configuration.
+        @param self Instance performing the operation.
         """
         rules = render_forward_guard(policy)
         _TABLE.install(rules, self._run)
@@ -61,6 +67,12 @@ class OwnedForwardGuard:
         runner: Callable[[str], None] = run_nft,
         reader: Callable[[], str] = read_guard,
     ) -> None:
+        """! @brief Bind the forwarding guard to its nftables backend.
+
+        @param self Instance performing the operation.
+        @param runner Callback used to submit nftables commands.
+        @param reader Callback used to read the current nftables inventory.
+        """
         self._run = runner
         self._read = reader
 
@@ -68,6 +80,7 @@ class OwnedForwardGuard:
         """! @brief Reject missing, foreign or modified forwarding rules.
         @param policy Expected forwarding policy.
         @param owner Expected managed profile identifier.
+        @param self Instance performing the operation.
         """
         verify_table(self._read, lambda raw: matches_guard(raw, policy, owner))
 
@@ -75,6 +88,7 @@ class OwnedForwardGuard:
         """! @brief Install exclusively and retain protection if verification fails.
         @param policy Forwarding policy.
         @param owner Persistent managed profile identifier.
+        @param self Instance performing the operation.
         """
         _TABLE.install(owned_rules(policy, owner), self._run)
         self.verify(policy, owner)

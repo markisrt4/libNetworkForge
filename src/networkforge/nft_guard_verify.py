@@ -9,7 +9,13 @@ from .vpn_firewall import VpnForwardPolicy
 
 
 def matches_guard(raw: str, policy: VpnForwardPolicy, owner: UUID) -> bool:
-    """! @brief Check the complete managed table against expected JSON semantics."""
+    """! @brief Check the complete managed table against expected JSON semantics.
+
+    @param raw Observed nftables inventory in JSON format.
+    @param policy Forwarding policy for the protected interfaces.
+    @param owner Identifier of the profile that owns the rules.
+    @return Whether the observed inventory matches the expected guard.
+    """
     common = {"family": "inet", "table": "networkforge_vpn"}
     lan = policy.lan_interface
     tunnel = policy.tunnel_interface

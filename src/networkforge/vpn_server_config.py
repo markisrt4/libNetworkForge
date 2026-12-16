@@ -18,7 +18,10 @@ class VpnServerConfig:
     allow_peer_forwarding: bool = False
 
     def __post_init__(self) -> None:
-        """! @brief Validate server intent before provisioning."""
+        """! @brief Validate server intent before provisioning.
+
+        @param self Instance performing the operation.
+        """
         if self.profile.role is not VpnRole.SERVER:
             raise ValueError("VPN server requires a server profile")
         if type(self.listen_port) is not int or not 1 <= self.listen_port <= 65535:

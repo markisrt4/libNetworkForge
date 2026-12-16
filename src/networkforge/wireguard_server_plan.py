@@ -8,7 +8,12 @@ from .wireguard_config import WireGuardConfig, parse_wireguard
 
 
 def validate_wireguard_server(server: VpnServerConfig, content: str) -> WireGuardConfig:
-    """! @brief Validate a private source snapshot and peer address ownership."""
+    """! @brief Validate a private source snapshot and peer address ownership.
+
+    @param server Validated server configuration.
+    @param content Configuration text, which may contain private credentials.
+    @return Parsed WireGuard tunnel after server policy validation.
+    """
     if server.profile.protocol is not VpnProtocol.WIREGUARD:
         raise VpnProvisioningError("WireGuard server requires WireGuard protocol")
     tunnel = parse_wireguard(content)
@@ -32,5 +37,9 @@ def validate_wireguard_server(server: VpnServerConfig, content: str) -> WireGuar
 
 
 def load_wireguard_server(server: VpnServerConfig) -> WireGuardConfig:
-    """! @brief Read and validate a private server configuration."""
+    """! @brief Read and validate a private server configuration.
+
+    @param server Validated server configuration.
+    @return Validated private WireGuard server configuration.
+    """
     return validate_wireguard_server(server, read_private_config(server.profile.config_file))

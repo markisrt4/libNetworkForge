@@ -36,7 +36,10 @@ class VpnProfileConfig:
     dns_servers: tuple[IPv4Address | IPv6Address, ...] = ()
 
     def __post_init__(self) -> None:
-        """! @brief Reject invalid profile identifiers and configuration paths."""
+        """! @brief Reject invalid profile identifiers and configuration paths.
+
+        @param self Instance performing the operation.
+        """
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", self.name):
             raise ValueError("Invalid VPN profile name")
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,14}", self.interface):

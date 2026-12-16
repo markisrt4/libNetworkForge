@@ -31,6 +31,13 @@ class WireGuardServerRuntime(NetworkManagerBackend, VpnServerIf):
     def __init__(
         self, state: WireGuardServerState, directory: Path, profiles: KeyfileStore
     ) -> None:
+        """! @brief Bind WireGuard runtime operations to an installed server.
+
+        @param self Instance performing the operation.
+        @param state Current persistent server state.
+        @param directory Directory used for private state or runtime resources.
+        @param profiles NetworkManager keyfile store for managed profiles.
+        """
         super().__init__()
         self.state = state
         self.profiles = profiles
@@ -69,7 +76,10 @@ class WireGuardServerRuntime(NetworkManagerBackend, VpnServerIf):
         verify_loaded_settings(self._run, self.identifier, self.profile.interface)
 
     def install(self) -> None:
-        """! @brief Load the inactive server under the shared profile lock."""
+        """! @brief Load the inactive server under the shared profile lock.
+
+        @param self Instance performing the operation.
+        """
         with self.profiles.lifecycle_lock():
             self._install()
 
@@ -142,7 +152,10 @@ class WireGuardServerRuntime(NetworkManagerBackend, VpnServerIf):
             raise LifecycleError("Kernel server settings differ from persistent state")
 
     def start(self) -> None:
-        """! @brief Recover stale resources and install policy before activation."""
+        """! @brief Recover stale resources and install policy before activation.
+
+        @param self Instance performing the operation.
+        """
         with self.profiles.lifecycle_lock():
             self._verify_owner()
             if self.identifier in self._uuids(active=True):
@@ -178,7 +191,10 @@ class WireGuardServerRuntime(NetworkManagerBackend, VpnServerIf):
             raise LifecycleError("Server activation verification failed") from exc
 
     def stop(self) -> None:
-        """! @brief Deactivate the server before removing its firewall."""
+        """! @brief Deactivate the server before removing its firewall.
+
+        @param self Instance performing the operation.
+        """
         with self.profiles.lifecycle_lock():
             self._verify_owner()
             self.deactivate(self.identifier, error="Server remains active")
@@ -186,7 +202,10 @@ class WireGuardServerRuntime(NetworkManagerBackend, VpnServerIf):
             self.fingerprint_path.unlink(missing_ok=True)
 
     def remove(self) -> None:
-        """! @brief Remove inactive owned runtime resources."""
+        """! @brief Remove inactive owned runtime resources.
+
+        @param self Instance performing the operation.
+        """
         with self.profiles.lifecycle_lock():
             self._verify_owner()
             self.deactivate(self.identifier, error="Server remains active")
@@ -196,7 +215,11 @@ class WireGuardServerRuntime(NetworkManagerBackend, VpnServerIf):
             self.reload_removed_profile(self.identifier)
 
     def get_status(self) -> VpnServerStatus:
-        """! @brief Report active service only after independent kernel verification."""
+        """! @brief Report active service only after independent kernel verification.
+
+        @param self Instance performing the operation.
+        @return Observed VPN lifecycle and policy status.
+        """
         try:
             self._verify_owner()
             if self.identifier not in self._uuids(active=True):

@@ -24,7 +24,10 @@ class OpenVpnEnrollment:
     certificate: Certificate | None = field(repr=False)
 
     def __post_init__(self) -> None:
-        """! @brief Keep certificate identities safe as CCD filenames."""
+        """! @brief Keep certificate identities safe as CCD filenames.
+
+        @param self Instance performing the operation.
+        """
         if not re.fullmatch(r"nf-[0-9a-f]{32}", self.identity):
             raise ValueError("Invalid OpenVPN certificate identity")
 
@@ -41,7 +44,10 @@ class OpenVpnState:
     peers: tuple[OpenVpnEnrollment, ...] = ()
 
     def __post_init__(self) -> None:
-        """! @brief Verify server addressing and enrollment ownership."""
+        """! @brief Verify server addressing and enrollment ownership.
+
+        @param self Instance performing the operation.
+        """
         self.access.validate(self.config)
         if self.config.profile.protocol is not VpnProtocol.OPENVPN:
             raise ValueError("Expected an OpenVPN profile")
@@ -52,7 +58,11 @@ class OpenVpnState:
             raise ValueError("Duplicate OpenVPN certificate identity")
 
     def encode(self) -> dict[str, Any]:
-        """! @brief Encode private server configuration and enrollment state."""
+        """! @brief Encode private server configuration and enrollment state.
+
+        @param self Instance performing the operation.
+        @return Serializable private server state.
+        """
         config = self.config
         return {
             "protocol": "openvpn",
@@ -85,7 +95,12 @@ class OpenVpnState:
 
 
 def decode_openvpn_state(path: Path, data: dict[str, Any]) -> OpenVpnState:
-    """! @brief Restore typed desired state from a private registry."""
+    """! @brief Restore typed desired state from a private registry.
+
+    @param path Path associated with the stored configuration.
+    @param data Decoded persistent state.
+    @return Validated OpenVPN server state.
+    """
     if data["protocol"] != "openvpn":
         raise ValueError("Expected OpenVPN server state")
     profile = VpnProfileConfig(

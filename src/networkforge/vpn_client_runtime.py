@@ -24,11 +24,19 @@ class ClientTunnel(Protocol):
 
     @property
     def config(self) -> VpnProfileConfig:
-        """! @brief Bound client configuration."""
+        """! @brief Bound client configuration.
+
+        @param self Instance performing the operation.
+        @return Configuration bound to the tunnel.
+        """
         ...
 
     def is_active(self) -> bool:
-        """! @brief Determine whether the owned tunnel is active."""
+        """! @brief Determine whether the owned tunnel is active.
+
+        @param self Instance performing the operation.
+        @return Whether the owned tunnel is active.
+        """
         ...
 
 
@@ -41,7 +49,12 @@ class ClientRuntime:
     owner: UUID
 
     def status(self, plan: ClientPlan) -> VpnStatus:
-        """! @brief Inspect connection and protection without changing the host."""
+        """! @brief Inspect connection and protection without changing the host.
+
+        @param self Instance performing the operation.
+        @param plan Verified tunnel protection and routing plan.
+        @return Observed client state and forwarding protection.
+        """
         with self.coordinator.lock():
             try:
                 active = self.tunnel.is_active()
@@ -80,7 +93,15 @@ def compose_client(
     routing: RouteExecutor,
     dhcp: DhcpRuntime | None = None,
 ) -> ClientRuntime:
-    """! @brief Bind the coordinator to the existing persistent profile lock."""
+    """! @brief Bind the coordinator to the existing persistent profile lock.
+
+    @param lifecycle NetworkManager profile lifecycle coordinator.
+    @param config Validated configuration for the operation.
+    @param firewall Managed tunnel forwarding guard.
+    @param routing Executor for the isolated routing policy.
+    @param dhcp Managed DHCP and DNS runtime.
+    @return WireGuard client bound to the protection coordinator.
+    """
     tunnel = ManagedTunnelRuntime(lifecycle, config)
     coordinator = ClientLifecycle(
         firewall,

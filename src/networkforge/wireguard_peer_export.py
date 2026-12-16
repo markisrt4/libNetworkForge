@@ -19,7 +19,17 @@ def render_client_profile(
     routes: tuple[IPv4Network | IPv6Network, ...],
     preshared_key: str | None = None,
 ) -> str:
-    """! @brief Render an enrollment profile with explicitly selected routes."""
+    """! @brief Render an enrollment profile with explicitly selected routes.
+
+    @param server Validated server configuration.
+    @param peer Validated peer identity and address allocation.
+    @param keys WireGuard peer key pair.
+    @param server_public_key Public key of the WireGuard server.
+    @param endpoint Public VPN endpoint supplied to the client.
+    @param routes Networks to route through the exported tunnel.
+    @param preshared_key Optional shared WireGuard secret.
+    @return WireGuard client configuration with assigned addresses.
+    """
     validate_server_peers(server, (peer,))
     if not routes:
         raise ValueError("Client requires explicit routes")
@@ -47,6 +57,10 @@ def render_client_profile(
 
 
 def export_client_profile(destination: Path, content: str) -> None:
-    """! @brief Publish a private enrollment profile without overwriting existing files."""
+    """! @brief Publish a private enrollment profile without overwriting existing files.
+
+    @param destination Path to publish the output.
+    @param content Configuration text, which may contain private credentials.
+    """
     parse_wireguard(content)
     write_private_no_replace(destination, content, prefix=".wg-client-")

@@ -23,12 +23,20 @@ class VpnSupervisor:
     grace_until: float = 0.0
 
     def __post_init__(self) -> None:
-        """! @brief Validate retry timing configuration."""
+        """! @brief Validate retry timing configuration.
+
+        @param self Instance performing the operation.
+        """
         if not 0 < self.initial_delay <= self.maximum_delay or self.handshake_grace < 0:
             raise ValueError("Invalid VPN retry timing")
 
     def tick(self, now: float) -> bool:
-        """! @brief Inspect protection and attempt recovery when retry is due."""
+        """! @brief Inspect protection and attempt recovery when retry is due.
+
+        @param self Instance performing the operation.
+        @param now Current Unix timestamp in seconds.
+        @return Whether the tunnel is healthy and protected.
+        """
         protected = self.verify_protection()
         if not protected:
             self.isolate()

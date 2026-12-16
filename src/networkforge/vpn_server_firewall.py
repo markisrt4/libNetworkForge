@@ -21,7 +21,14 @@ _NON_INTERNET = {
 def render_udp_server_firewall(
     table: NftTable, server: VpnServerConfig, access: ServerAccess, *, ipv4_listener: bool = False
 ) -> str:
-    """! @brief Render listener ingress, default-deny tunnel forwarding and scoped NAT."""
+    """! @brief Render listener ingress, default-deny tunnel forwarding and scoped NAT.
+
+    @param table Owned nftables table for the server.
+    @param server Validated server configuration.
+    @param access Explicit ingress and forwarding policy.
+    @param ipv4_listener Whether to scope listener filtering to IPv4.
+    @return nftables rules for listener and tunnel traffic.
+    """
     access.validate(server)
     udp = "meta nfproto ipv4 udp" if ipv4_listener else "udp"
     tunnel = server.profile.interface
@@ -84,20 +91,37 @@ class ServerFirewall:
     """! @brief Own and identify a dedicated kernel table for one server."""
 
     def __init__(self, owner: UUID) -> None:
+        """! @brief Derive the owned firewall table from the server identity.
+
+        @param self Instance performing the operation.
+        @param owner Identifier of the profile that owns the rules.
+        """
         self.owner = owner
         self.table = NftTable(f"networkforge_server_{owner.hex}")
 
     def install_rules(self, rules: str) -> str:
-        """! @brief Install policy exclusively and capture its kernel fingerprint."""
+        """! @brief Install policy exclusively and capture its kernel fingerprint.
+
+        @param self Instance performing the operation.
+        @param rules Rendered nftables ruleset.
+        @return Fingerprint of the installed rules.
+        """
         self.table.install(self.table.owned(rules, self.owner))
         return self.fingerprint()
 
     def fingerprint(self) -> str:
-        """! @brief Read and fingerprint the complete installed kernel table."""
+        """! @brief Read and fingerprint the complete installed kernel table.
+
+        @param self Instance performing the operation.
+        @return Digest of the observed firewall policy.
+        """
         return hashlib.sha256(self.table.read().encode()).hexdigest()
 
     def remove(self) -> None:
-        """! @brief Remove the dedicated table only if its ownership marker exists."""
+        """! @brief Remove the dedicated table only if its ownership marker exists.
+
+        @param self Instance performing the operation.
+        """
         try:
             output = subprocess.run(
                 ["nft", "--json", "list", "tables"],

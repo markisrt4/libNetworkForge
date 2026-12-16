@@ -7,7 +7,11 @@ from pathlib import Path
 
 
 def main(argv: list[str]) -> int:
-    """! @brief Fail closed for every learned route outside the peer's allocation."""
+    """! @brief Fail closed for every learned route outside the peer's allocation.
+
+    @param argv Command-line arguments excluding the program name.
+    @return Process exit status.
+    """
     if len(argv) == 2 and argv[0] == "delete":
         return 0
     if len(argv) != 3 or argv[0] not in {"add", "update"}:

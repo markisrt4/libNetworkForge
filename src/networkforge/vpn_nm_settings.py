@@ -8,7 +8,12 @@ from .profile_lifecycle import LifecycleError
 def verify_loaded_settings(
     runner: Callable[[list[str]], str], identifier: str, interface: str
 ) -> None:
-    """! @brief Reject loaded settings that conflict with managed routing."""
+    """! @brief Reject loaded settings that conflict with managed routing.
+
+    @param runner Callback used to submit nftables commands.
+    @param identifier Expected managed connection identifier.
+    @param interface Linux network interface name.
+    """
     expected = {
         "connection.uuid": identifier,
         "connection.type": "wireguard",

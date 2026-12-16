@@ -32,7 +32,10 @@ class WireGuardServerState:
     peers: tuple[Enrollment, ...] = ()
 
     def __post_init__(self) -> None:
-        """! @brief Validate the complete allocation and access policy."""
+        """! @brief Validate the complete allocation and access policy.
+
+        @param self Instance performing the operation.
+        """
         self.access.validate(self.config)
         if self.config.profile.protocol is not VpnProtocol.WIREGUARD:
             raise ValueError("Expected a WireGuard server profile")
@@ -44,7 +47,11 @@ class WireGuardServerState:
         validate_server_peers(self.config, tuple(entry.peer for entry in self.peers))
 
     def source(self) -> str:
-        """! @brief Render only active enrollments into the server configuration."""
+        """! @brief Render only active enrollments into the server configuration.
+
+        @param self Instance performing the operation.
+        @return WireGuard configuration for the active enrollments.
+        """
         lines = [
             "[Interface]",
             f"PrivateKey={self.keys.private_key}",
@@ -67,7 +74,11 @@ class WireGuardServerState:
         return "\n".join(lines) + "\n"
 
     def encode(self) -> dict[str, Any]:
-        """! @brief Encode the state for private storage."""
+        """! @brief Encode the state for private storage.
+
+        @param self Instance performing the operation.
+        @return Serializable private server state.
+        """
         config = self.config
         access = self.access
         return {
@@ -99,7 +110,12 @@ class WireGuardServerState:
 
 
 def decode_state(path: Path, data: dict[str, Any]) -> WireGuardServerState:
-    """! @brief Restore typed configuration from the private registry."""
+    """! @brief Restore typed configuration from the private registry.
+
+    @param path Path associated with the stored configuration.
+    @param data Decoded persistent state.
+    @return Validated WireGuard server state.
+    """
     profile = VpnProfileConfig(
         data["name"], data["interface"], VpnProtocol.WIREGUARD, VpnRole.SERVER, path
     )

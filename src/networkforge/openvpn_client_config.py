@@ -34,7 +34,13 @@ class OpenVpnClientConfig:
     credentials: tuple[tuple[str, str], ...] = field(repr=False)
 
     def render(self, interface: str, *, ipv6: bool) -> str:
-        """! @brief Render trusted options without applying server-pushed routes or DNS."""
+        """! @brief Render trusted options without applying server-pushed routes or DNS.
+
+        @param self Instance performing the operation.
+        @param interface Linux network interface name.
+        @param ipv6 Whether to configure IPv6 tunnel support.
+        @return Sanitized OpenVPN client configuration.
+        """
         validate_interface(interface)
         lines = [
             "client",
@@ -87,7 +93,11 @@ def _inline(name: str, rows: list[str], index: int) -> tuple[str, int]:
 
 
 def parse_openvpn_client(content: str) -> OpenVpnClientConfig:
-    """! @brief Import only the authenticated, self-contained profile format we export."""
+    """! @brief Import only the authenticated, self-contained profile format we export.
+
+    @param content Configuration text, which may contain private credentials.
+    @return Validated endpoint, server name and inline credentials.
+    """
     rows = [line.strip() for line in content.splitlines()]
     directives: dict[str, tuple[str, ...]] = {}
     credentials: dict[str, str] = {}

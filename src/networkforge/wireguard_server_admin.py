@@ -23,22 +23,42 @@ class WireGuardServerAdmin:
     """! @brief Coordinate persistent state with owned kernel and NetworkManager resources."""
 
     def __init__(self, store: ServerStore, profiles: KeyfileStore) -> None:
+        """! @brief Bind WireGuard administration to its state and profile stores.
+
+        @param self Instance performing the operation.
+        @param store Storage used by the administrative runtime.
+        @param profiles NetworkManager keyfile store for managed profiles.
+        """
         self.store = store
         self.profiles = profiles
 
     def load(self) -> WireGuardServerState:
-        """! @brief Load current desired state while the caller holds the state lock."""
+        """! @brief Load current desired state while the caller holds the state lock.
+
+        @param self Instance performing the operation.
+        @return Validated persistent server configuration and enrollments.
+        """
         try:
             return decode_state(self.store.path, self.store.read())
         except (ValueError, KeyError, TypeError):
             raise VpnProvisioningError("Invalid WireGuard server state") from None
 
     def runtime(self, state: WireGuardServerState) -> WireGuardServerRuntime:
-        """! @brief Bind a runtime to the current state snapshot."""
+        """! @brief Bind a runtime to the current state snapshot.
+
+        @param self Instance performing the operation.
+        @param state Current persistent server state.
+        @return Runtime bound to the desired server state.
+        """
         return WireGuardServerRuntime(state, self.store.directory, self.profiles)
 
     def install(self, config: VpnServerConfig, access: ServerAccess) -> None:
-        """! @brief Save the initial private state and provision an inactive connection."""
+        """! @brief Save the initial private state and provision an inactive connection.
+
+        @param self Instance performing the operation.
+        @param config Validated configuration for the operation.
+        @param access Explicit ingress and forwarding policy.
+        """
         access.validate(config)
         with self.store.lock():
             if self.store.path.exists() or self.store.path.is_symlink():
@@ -63,7 +83,12 @@ class WireGuardServerAdmin:
             runtime.install()
 
     def enroll(self, name: str) -> Enrollment:
-        """! @brief Allocate both address families and issue a new enrollment."""
+        """! @brief Allocate both address families and issue a new enrollment.
+
+        @param self Instance performing the operation.
+        @param name Persistent peer name.
+        @return New peer enrollment and assigned addresses.
+        """
         with self.store.lock():
             state = self.load()
             peer = allocate_peer(state.config, tuple(entry.peer for entry in state.peers), name)
@@ -72,7 +97,12 @@ class WireGuardServerAdmin:
             return entry
 
     def change_peer(self, name: str, *, revoke: bool) -> None:
-        """! @brief Revoke a credential or delete its record and release its allocation."""
+        """! @brief Revoke a credential or delete its record and release its allocation.
+
+        @param self Instance performing the operation.
+        @param name Persistent peer name.
+        @param revoke Whether to retain the peer record with access disabled.
+        """
         with self.store.lock():
             state = self.load()
             entry = _find(state, name)
@@ -97,7 +127,15 @@ class WireGuardServerAdmin:
         *,
         qr: bool,
     ) -> None:
-        """! @brief Publish a client profile or SVG QR code as a private file."""
+        """! @brief Publish a client profile or SVG QR code as a private file.
+
+        @param self Instance performing the operation.
+        @param name Persistent peer name.
+        @param endpoint Public VPN endpoint supplied to the client.
+        @param routes Networks to route through the exported tunnel.
+        @param destination Path to publish the output.
+        @param qr Whether to export a QR image.
+        """
         with self.store.lock():
             state = self.load()
             entry = _find(state, name)

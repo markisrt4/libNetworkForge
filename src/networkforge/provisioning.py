@@ -37,7 +37,11 @@ def read_password(path: Path) -> str:
 
 
 def profile_uuid(config: RouterConfig) -> str:
-    """Return a stable identifier for the managed connection."""
+    """! @brief Return a stable identifier for the managed connection.
+
+    @param config Validated configuration for the operation.
+    @return Deterministic identifier for the router profile.
+    """
     prefix = "networkforge-vpn-hotspot:" if config.vpn.enabled else "networkforge:"
     return str(uuid.uuid5(uuid.NAMESPACE_URL, prefix + config.router.name))
 

@@ -55,7 +55,12 @@ class ProfileStore(KeyfileStore):
         return self.install_keyfile(self._identifier(config), content)
 
     def verify_vpn_content(self, config: VpnProfileConfig, content: str) -> None:
-        """! @brief Verify installed keyfile against the private source snapshot."""
+        """! @brief Verify installed keyfile against the private source snapshot.
+
+        @param self Instance performing the operation.
+        @param config Validated configuration for the operation.
+        @param content Configuration text, which may contain private credentials.
+        """
         if not self.verify_keyfile(self._identifier(config), render_wireguard(config, content)):
             raise ProvisioningError("Installed VPN profile differs from source configuration")
 

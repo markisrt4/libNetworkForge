@@ -21,12 +21,20 @@ RUNTIME = Path("/run/networkforge-openvpn-server")
 
 
 def firewall_for(state: OpenVpnState) -> ServerFirewall:
-    """! @brief Resolve the protocol-specific firewall owner."""
+    """! @brief Resolve the protocol-specific firewall owner.
+
+    @param state Current persistent server state.
+    @return Firewall table manager bound to the server identity.
+    """
     return ServerFirewall(UUID(vpn_profile_uuid(state.config.profile)))
 
 
 def unit_command(operation: str) -> int:
-    """! @brief Operate the managed systemd service via its existing unit."""
+    """! @brief Operate the managed systemd service via its existing unit.
+
+    @param operation Requested systemd operation.
+    @return Exit status from systemctl.
+    """
     return subprocess.run(["systemctl", operation, UNIT], check=False, timeout=120).returncode
 
 
@@ -70,7 +78,10 @@ def _stop_process(process: subprocess.Popen[bytes]) -> None:
 
 
 def serve(state: OpenVpnState) -> None:
-    """! @brief Guard and supervise OpenVPN while the caller holds the runtime lock."""
+    """! @brief Guard and supervise OpenVPN while the caller holds the runtime lock.
+
+    @param state Current persistent server state.
+    """
     stopping = Event()
     signal.signal(signal.SIGTERM, lambda *_: stopping.set())
     signal.signal(signal.SIGINT, lambda *_: stopping.set())

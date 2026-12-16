@@ -41,7 +41,11 @@ def _read(directory: Path, stem: str) -> Certificate:
 
 
 def create_authority(parent: Path) -> tuple[Certificate, str]:
-    """! @brief Generate a dedicated CA and TLS control-channel key."""
+    """! @brief Generate a dedicated CA and TLS control-channel key.
+
+    @param parent Private directory for temporary credential files.
+    @return CA certificate and key together with the control-channel secret.
+    """
     with TemporaryDirectory(prefix=".pki-", dir=parent) as temporary:
         directory = Path(temporary)
         _run(
@@ -75,7 +79,14 @@ def create_authority(parent: Path) -> tuple[Certificate, str]:
 def issue_certificate(
     parent: Path, authority: Certificate, identity: str, *, server: bool
 ) -> Certificate:
-    """! @brief Issue an EC leaf with a random serial and role-specific key usage."""
+    """! @brief Issue an EC leaf with a random serial and role-specific key usage.
+
+    @param parent Private directory for temporary credential files.
+    @param authority CA certificate and signing key.
+    @param identity Certificate common name.
+    @param server Whether to issue a server certificate.
+    @return Signed leaf certificate and private key.
+    """
     if not re.fullmatch(r"[A-Za-z0-9-]{1,64}", identity):
         raise ValueError("Invalid OpenVPN certificate common name")
     with TemporaryDirectory(prefix=".pki-", dir=parent) as temporary:

@@ -35,7 +35,10 @@ class OpenVpnTunnel:
     _ifindex: int | None = field(default=None, init=False)
 
     def start(self) -> None:
-        """! @brief Wait for authenticated initialization before enabling LAN routes."""
+        """! @brief Wait for authenticated initialization before enabling LAN routes.
+
+        @param self Instance performing the operation.
+        """
         if self._process is not None:
             raise LifecycleError("OpenVPN process is already owned")
         try:
@@ -118,7 +121,11 @@ class OpenVpnTunnel:
             subprocess.run(command, check=True, capture_output=True, timeout=5)
 
     def is_active(self) -> bool:
-        """! @brief Inspect the owned process and original kernel interface identity."""
+        """! @brief Inspect the owned process and original kernel interface identity.
+
+        @param self Instance performing the operation.
+        @return Whether the owned tunnel is active.
+        """
         if self._process is None or self._process.poll() is not None or self._ifindex is None:
             return False
         try:
@@ -127,7 +134,10 @@ class OpenVpnTunnel:
             return False
 
     def verify(self) -> None:
-        """! @brief Confirm TLS initialization and requested tunnel address families."""
+        """! @brief Confirm TLS initialization and requested tunnel address families.
+
+        @param self Instance performing the operation.
+        """
         if not self.is_active():
             raise LifecycleError("OpenVPN client is inactive")
         result = subprocess.run(
@@ -149,7 +159,11 @@ class OpenVpnTunnel:
             raise LifecycleError("OpenVPN tunnel addresses do not match configured families")
 
     def health(self) -> HandshakeHealth:
-        """! @brief Combine OpenVPN keepalive liveness and observed interface health."""
+        """! @brief Combine OpenVPN keepalive liveness and observed interface health.
+
+        @param self Instance performing the operation.
+        @return Observed tunnel health.
+        """
         try:
             self.verify()
         except (LifecycleError, OSError, subprocess.SubprocessError):
@@ -157,7 +171,10 @@ class OpenVpnTunnel:
         return HandshakeHealth(None, True)
 
     def stop(self) -> None:
-        """! @brief Stop only the supervisor-owned OpenVPN child."""
+        """! @brief Stop only the supervisor-owned OpenVPN child.
+
+        @param self Instance performing the operation.
+        """
         process = self._process
         if process is not None and process.poll() is None:
             process.terminate()
@@ -177,7 +194,15 @@ def compose_openvpn_client(
     source: str,
     dhcp: DhcpRuntime,
 ) -> ClientRuntime:
-    """! @brief Use the same protected coordinator and profile lock as WireGuard."""
+    """! @brief Use the same protected coordinator and profile lock as WireGuard.
+
+    @param lifecycle NetworkManager profile lifecycle coordinator.
+    @param tunnel Bound or parsed tunnel configuration.
+    @param plan Verified tunnel protection and routing plan.
+    @param source Private configuration snapshot bound to the runtime.
+    @param dhcp Managed DHCP and DNS runtime.
+    @return OpenVPN client bound to the protection coordinator.
+    """
 
     def verify_plan(candidate: ClientPlan) -> None:
         if candidate != plan or read_private_config(tunnel.config.config_file) != source:

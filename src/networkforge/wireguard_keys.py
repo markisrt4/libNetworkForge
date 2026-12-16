@@ -36,11 +36,17 @@ def _run_key_command(operation: str, secret: str | None = None) -> str:
 
 
 def generate_key_pair() -> WireGuardKeyPair:
-    """! @brief Generate a private key and derive its public key."""
+    """! @brief Generate a private key and derive its public key.
+
+    @return WireGuard private key and derived public key.
+    """
     private_key = _run_key_command("genkey")
     return WireGuardKeyPair(private_key, _run_key_command("pubkey", private_key))
 
 
 def generate_preshared_key() -> str:
-    """! @brief Generate a WireGuard preshared key."""
+    """! @brief Generate a WireGuard preshared key.
+
+    @return Generated WireGuard preshared secret.
+    """
     return _run_key_command("genpsk")

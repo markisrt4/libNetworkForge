@@ -9,7 +9,13 @@ from .vpn_server_peer import VpnServerPeer, validate_server_peers
 def allocate_peer(
     server: VpnServerConfig, peers: tuple[VpnServerPeer, ...], name: str
 ) -> VpnServerPeer:
-    """! @brief Allocate the first available host address in each configured family."""
+    """! @brief Allocate the first available host address in each configured family.
+
+    @param server Validated server configuration.
+    @param peers Existing peer allocations.
+    @param name Persistent peer name.
+    @return Peer identity with an available address in each family.
+    """
     validate_server_peers(server, peers)
     if any(peer.name == name for peer in peers):
         raise ValueError("Duplicate VPN peer name")

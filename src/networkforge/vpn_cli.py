@@ -32,7 +32,11 @@ from .wireguard_config import parse_wireguard
 
 
 def main(argv: list[str] | None = None) -> int:
-    """! @brief Execute explicit VPN operations without exposing credentials."""
+    """! @brief Execute explicit VPN operations without exposing credentials.
+
+    @param argv Command-line arguments excluding the program name.
+    @return Process exit status.
+    """
     parser = argparse.ArgumentParser(description="Manage a protected VPN router")
     parser.add_argument(
         "action",

@@ -131,7 +131,11 @@ def _lifecycle(action: str, admin: WireGuardServerAdmin) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """! @brief Parse and execute an administrative operation."""
+    """! @brief Parse and execute an administrative operation.
+
+    @param argv Command-line arguments excluding the program name.
+    @return Process exit status.
+    """
     parser = _parser()
     args = parser.parse_args(argv)
     try:

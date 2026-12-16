@@ -31,7 +31,15 @@ def plan_protected_client(
     table: int,
     priority: int,
 ) -> ClientPlan:
-    """! @brief Require explicit DNS and a numeric endpoint before protected activation."""
+    """! @brief Require explicit DNS and a numeric endpoint before protected activation.
+
+    @param profile VPN profile configuration.
+    @param tunnel Bound or parsed tunnel configuration.
+    @param lan Interface serving the protected LAN.
+    @param table Reserved Linux policy routing table number.
+    @param priority First reserved Linux routing rule priority.
+    @return Verified WireGuard routing and protection plan.
+    """
     routes = plan_client_routes(profile, tunnel)
     endpoint = tunnel.peers[0].endpoint
     if endpoint is None:
@@ -49,7 +57,15 @@ def plan_protected_client(
 def plan_protected_openvpn(
     profile: VpnProfileConfig, lan: str, table: int, priority: int, *, ipv6: bool
 ) -> ClientPlan:
-    """! @brief Plan explicit OpenVPN policy routes independently of server push."""
+    """! @brief Plan explicit OpenVPN policy routes independently of server push.
+
+    @param profile VPN profile configuration.
+    @param lan Interface serving the protected LAN.
+    @param table Reserved Linux policy routing table number.
+    @param priority First reserved Linux routing rule priority.
+    @param ipv6 Whether to configure IPv6 tunnel support.
+    @return Verified OpenVPN routing and protection plan.
+    """
     if profile.protocol is not VpnProtocol.OPENVPN or profile.role is not VpnRole.CLIENT:
         raise VpnProvisioningError("Expected an OpenVPN client")
     networks = ("0.0.0.0/0", "::/0") if ipv6 else ("0.0.0.0/0",)

@@ -30,7 +30,10 @@ RUNTIME_ERRORS = (
 
 
 def isolate(runtime: ClientRuntime) -> None:
-    """! @brief Stop hotspot and tunnel under the shared lock."""
+    """! @brief Stop hotspot and tunnel under the shared lock.
+
+    @param runtime Managed client runtime.
+    """
     coordinator = runtime.coordinator
     with coordinator.lock():
         try:
@@ -41,7 +44,11 @@ def isolate(runtime: ClientRuntime) -> None:
 
 
 def initialize(runtime: ClientRuntime, plan: ClientPlan) -> None:
-    """! @brief Start fresh or recover an already verified owned guard."""
+    """! @brief Start fresh or recover an already verified owned guard.
+
+    @param runtime Managed client runtime.
+    @param plan Verified tunnel protection and routing plan.
+    """
     coordinator = runtime.coordinator
     if not plan.firewall.protect_dns:
         raise ValueError("Protected activation requires DNS isolation")
@@ -78,7 +85,11 @@ def initialize(runtime: ClientRuntime, plan: ClientPlan) -> None:
 
 
 def recover_protection(runtime: ClientRuntime, plan: ClientPlan) -> None:
-    """! @brief Restore a missing guard while isolated, then reconcile routing."""
+    """! @brief Restore a missing guard while isolated, then reconcile routing.
+
+    @param runtime Managed client runtime.
+    @param plan Verified tunnel protection and routing plan.
+    """
     if not plan.firewall.protect_dns:
         raise ValueError("Recovery requires DNS isolation")
     isolate(runtime)
@@ -109,7 +120,13 @@ def run_service(
     *,
     health: Callable[[], HandshakeHealth] | None = None,
 ) -> None:
-    """! @brief Initialize and supervise a protected client."""
+    """! @brief Initialize and supervise a protected client.
+
+    @param runtime Managed client runtime.
+    @param plan Verified tunnel protection and routing plan.
+    @param interval Health polling interval in seconds.
+    @param health Optional callback that inspects tunnel health.
+    """
     if interval <= 0:
         raise ValueError("Polling interval must be positive")
     stopped = Event()

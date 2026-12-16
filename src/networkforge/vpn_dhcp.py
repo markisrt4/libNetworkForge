@@ -8,7 +8,11 @@ from .vpn_provisioning import VpnProvisioningError
 
 
 def render_dhcp_dns(plan: ClientPlan) -> str:
-    """! @brief Advertise verified IPv4 DNS servers directly to LAN clients."""
+    """! @brief Advertise verified IPv4 DNS servers directly to LAN clients.
+
+    @param plan Verified tunnel protection and routing plan.
+    @return DHCP and DNS configuration for the protected LAN.
+    """
     if not plan.firewall.protect_dns:
         raise VpnProvisioningError("DHCP DNS requires protected client routing")
     servers = tuple(server for server in plan.dns_servers if isinstance(server, IPv4Address))

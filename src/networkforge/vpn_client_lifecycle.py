@@ -30,7 +30,12 @@ class ClientLifecycle:
             self.verify_plan(plan)
 
     def start(self, plan: ClientPlan, owner: UUID) -> None:
-        """! @brief Start a fresh protected client; retain guards on failure."""
+        """! @brief Start a fresh protected client; retain guards on failure.
+
+        @param self Instance performing the operation.
+        @param plan Verified tunnel protection and routing plan.
+        @param owner Identifier of the profile that owns the rules.
+        """
         if not plan.firewall.protect_dns:
             raise ValueError("Protected activation requires DNS isolation")
         with self.lock():
@@ -44,7 +49,12 @@ class ClientLifecycle:
             self._activate(plan, owner)
 
     def resume(self, plan: ClientPlan, owner: UUID) -> None:
-        """! @brief Resume only from a verified protected inactive routing state."""
+        """! @brief Resume only from a verified protected inactive routing state.
+
+        @param self Instance performing the operation.
+        @param plan Verified tunnel protection and routing plan.
+        @param owner Identifier of the profile that owns the rules.
+        """
         if not plan.firewall.protect_dns:
             raise ValueError("Protected activation requires DNS isolation")
         with self.lock():
@@ -84,7 +94,12 @@ class ClientLifecycle:
             raise
 
     def stop(self, plan: ClientPlan, owner: UUID) -> None:
-        """! @brief Stop a verified active client without removing protective guards."""
+        """! @brief Stop a verified active client without removing protective guards.
+
+        @param self Instance performing the operation.
+        @param plan Verified tunnel protection and routing plan.
+        @param owner Identifier of the profile that owns the rules.
+        """
         with self.lock():
             try:
                 if self.dhcp is not None:
@@ -100,7 +115,12 @@ class ClientLifecycle:
             self.firewall.verify(plan.firewall, owner)
 
     def recover(self, plan: ClientPlan, owner: UUID) -> None:
-        """! @brief Reconcile verified routing to a protected inactive state."""
+        """! @brief Reconcile verified routing to a protected inactive state.
+
+        @param self Instance performing the operation.
+        @param plan Verified tunnel protection and routing plan.
+        @param owner Identifier of the profile that owns the rules.
+        """
         if not plan.firewall.protect_dns:
             raise ValueError("Recovery requires DNS isolation")
         with self.lock():

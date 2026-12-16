@@ -18,7 +18,11 @@ class ServerAccess:
     masquerade: bool = False
 
     def validate(self, server: VpnServerConfig) -> None:
-        """! @brief Reject contradictory policies and overlapping tunnel prefixes."""
+        """! @brief Reject contradictory policies and overlapping tunnel prefixes.
+
+        @param self Instance performing the operation.
+        @param server Validated server configuration.
+        """
         if not isinstance(self.masquerade, bool):
             raise TypeError("Masquerade permission must be boolean")
         validate_interface(self.ingress)

@@ -16,11 +16,20 @@ class ServerStore:
     """! @brief Serialize all administration of a server under a private directory."""
 
     def __init__(self, directory: Path) -> None:
+        """! @brief Bind the server registry to its private directory.
+
+        @param self Instance performing the operation.
+        @param directory Directory used for private state or runtime resources.
+        """
         self.directory = directory
         self.path = directory / "state.json"
 
     def lock(self) -> AbstractContextManager[None]:
-        """! @brief Require a private directory before acquiring its lifecycle lock."""
+        """! @brief Require a private directory before acquiring its lifecycle lock.
+
+        @param self Instance performing the operation.
+        @return Context manager that holds the registry lock.
+        """
         if not self.directory.is_absolute():
             raise ValueError("Server state directory must be absolute")
         for parent in reversed(self.directory.parents):
@@ -32,7 +41,11 @@ class ServerStore:
         return lifecycle_lock(self.directory)
 
     def read(self) -> dict[str, Any]:
-        """! @brief Read the current state from a single private snapshot."""
+        """! @brief Read the current state from a single private snapshot.
+
+        @param self Instance performing the operation.
+        @return Current persistent registry fields.
+        """
         try:
             document = json.loads(read_private_config(self.path))
             if not isinstance(document, dict) or document.get("version") != 1:
@@ -42,7 +55,11 @@ class ServerStore:
         return document
 
     def write(self, document: dict[str, Any]) -> None:
-        """! @brief Durably publish versioned state while holding the lifecycle lock."""
+        """! @brief Durably publish versioned state while holding the lifecycle lock.
+
+        @param self Instance performing the operation.
+        @param document State fields to persist.
+        """
         content = json.dumps({"version": 1, **document}, indent=2) + "\n"
         if len(content.encode("utf-8")) > 256 * 1024:
             raise VpnProvisioningError("VPN server state capacity exceeded")

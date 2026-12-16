@@ -62,7 +62,11 @@ def write_private_no_replace(destination: Path, content: str, *, prefix: str) ->
 
 
 def replace_private(destination: Path, content: str) -> None:
-    """! @brief Atomically replace an owned file in a trusted directory and sync it."""
+    """! @brief Atomically replace an owned file in a trusted directory and sync it.
+
+    @param destination Path to publish the output.
+    @param content Configuration text, which may contain private credentials.
+    """
     fd, name = tempfile.mkstemp(prefix=".networkforge-", dir=destination.parent)
     temporary = Path(name)
     try:

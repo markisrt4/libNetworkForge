@@ -15,6 +15,13 @@ class ProtectedClientBackend(VpnIf):
     def __init__(
         self, lifecycle: ProfileLifecycle, runtime: ClientRuntime, plan: ClientPlan
     ) -> None:
+        """! @brief Bind the backend to the protected client and its plan.
+
+        @param self Instance performing the operation.
+        @param lifecycle NetworkManager profile lifecycle coordinator.
+        @param runtime Managed client runtime.
+        @param plan Verified tunnel protection and routing plan.
+        """
         self._lifecycle = lifecycle
         self._runtime = runtime
         self._plan = plan
@@ -24,25 +31,41 @@ class ProtectedClientBackend(VpnIf):
             raise LifecycleError("VPN configuration does not match bound client")
 
     def install(self, config: VpnProfileConfig) -> None:
-        """! @brief Install the bound inactive tunnel profile."""
+        """! @brief Install the bound inactive tunnel profile.
+
+        @param self Instance performing the operation.
+        @param config Validated configuration for the operation.
+        """
         self._require_bound(config)
         with service_lock():
             self._lifecycle.install(config)
 
     def start(self, config: VpnProfileConfig) -> None:
-        """! @brief Initialize or recover protected activation."""
+        """! @brief Initialize or recover protected activation.
+
+        @param self Instance performing the operation.
+        @param config Validated configuration for the operation.
+        """
         self._require_bound(config)
         with service_lock():
             initialize(self._runtime, self._plan)
 
     def stop(self, config: VpnProfileConfig) -> None:
-        """! @brief Reconcile to protected inactive state."""
+        """! @brief Reconcile to protected inactive state.
+
+        @param self Instance performing the operation.
+        @param config Validated configuration for the operation.
+        """
         self._require_bound(config)
         with service_lock():
             self._runtime.coordinator.recover(self._plan, self._runtime.owner)
 
     def remove(self, config: VpnProfileConfig) -> None:
-        """! @brief Remove an inactive tunnel profile while retaining protective guards."""
+        """! @brief Remove an inactive tunnel profile while retaining protective guards.
+
+        @param self Instance performing the operation.
+        @param config Validated configuration for the operation.
+        """
         self._require_bound(config)
         with service_lock():
             status = self._runtime.status(self._plan)
@@ -52,6 +75,11 @@ class ProtectedClientBackend(VpnIf):
             self._lifecycle.remove(config)
 
     def get_status(self, config: VpnProfileConfig) -> VpnStatus:
-        """! @brief Inspect the bound client without changing host state."""
+        """! @brief Inspect the bound client without changing host state.
+
+        @param self Instance performing the operation.
+        @param config Validated configuration for the operation.
+        @return Observed VPN lifecycle and policy status.
+        """
         self._require_bound(config)
         return self._runtime.status(self._plan)

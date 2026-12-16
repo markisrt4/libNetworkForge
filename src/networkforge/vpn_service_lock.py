@@ -12,7 +12,11 @@ from .vpn_provisioning import VpnProvisioningError
 
 @contextmanager
 def service_lock(directory: Path = Path("/run")) -> Iterator[None]:
-    """! @brief Hold a nonblocking exclusive process lock for supervision."""
+    """! @brief Hold a nonblocking exclusive process lock for supervision.
+
+    @param directory Directory used for private state or runtime resources.
+    @return Context manager that holds the supervisor lock.
+    """
     info = directory.lstat()
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o022:
         raise VpnProvisioningError("Untrusted VPN service lock directory")

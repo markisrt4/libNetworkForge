@@ -18,7 +18,10 @@ class VpnForwardPolicy:
     masquerade_ipv4: bool = False
 
     def __post_init__(self) -> None:
-        """! @brief Reject unsafe or overlapping interface identifiers."""
+        """! @brief Reject unsafe or overlapping interface identifiers.
+
+        @param self Instance performing the operation.
+        """
         for interface in (self.lan_interface, self.tunnel_interface):
             validate_interface(interface)
         if self.lan_interface == self.tunnel_interface:

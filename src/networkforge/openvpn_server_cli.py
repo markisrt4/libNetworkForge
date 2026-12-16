@@ -98,7 +98,11 @@ def _run(args: argparse.Namespace, admin: OpenVpnAdmin) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """! @brief Parse and execute a managed OpenVPN operation."""
+    """! @brief Parse and execute a managed OpenVPN operation.
+
+    @param argv Command-line arguments excluding the program name.
+    @return Process exit status.
+    """
     parser = _parser()
     args = parser.parse_args(argv)
     try:
