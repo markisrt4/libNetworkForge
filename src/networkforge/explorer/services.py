@@ -34,8 +34,16 @@ class ScanProvider(Protocol):
     """! @brief Typed discovery provider contract."""
 
     def __call__(
-        self, cidr: str, *, authorized: bool, timeout: int, max_addresses: int,
-        mdns: bool, reverse_dns: bool, manufacturer: bool, expected_interface: str,
+        self,
+        cidr: str,
+        *,
+        authorized: bool,
+        timeout: int,
+        max_addresses: int,
+        mdns: bool,
+        reverse_dns: bool,
+        manufacturer: bool,
+        expected_interface: str,
     ) -> Awaitable[list[Device]]:
         """! @brief Execute an authorized scan."""
         ...
@@ -141,11 +149,11 @@ class Services:
         async def run(stop: Event) -> Result:
             state = await self.reads.read()
             _stop.set(stop)
-            return await reads.thread(
+            return await self.reads.thread(
                 lambda: probe(
                     state,
                     self.policy.hostname,
-                    policy.internet,
+                    self.policy.internet,
                     options.probe_timeout,
                     options.retries,
                 )
@@ -166,14 +174,14 @@ class Services:
         try:
             interface = connected_interface(await self.reads.read(), IPv4Network(options.cidr))
         except DiscoveryError as exc:
-            raise HTTPException(409, "Network no longer connected.") from exc
+            raise OperationError(409, "Network no longer connected.") from exc
 
         async def run(_: Event) -> Result:
             return await scanner(
                 options.cidr,
                 authorized=True,
                 timeout=options.timeout,
-                max_addresses=policy.max_addresses,
+                max_addresses=self.policy.max_addresses,
                 mdns=options.mdns,
                 reverse_dns=options.reverse_dns,
                 manufacturer=options.manufacturer,
@@ -183,4 +191,3 @@ class Services:
         return self.jobs.submit(
             Job(kind="discovery", cidr=options.cidr, interface=interface), options, run
         )
-
