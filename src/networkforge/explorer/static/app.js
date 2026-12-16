@@ -1,6 +1,5 @@
 "use strict";
 const $ = (s) => document.querySelector(s),
-  base = "/api/v1/",
   net = "network/",
   paths = { diagnostics: net + "diagnostics", discovery: "discovery" };
 const pages = {
@@ -94,15 +93,7 @@ const isVPN = (l) => tunnels.includes(l.name);
 const note = (s) => ($("#note").textContent = s);
 const fail = (e) => ($("#error").textContent = e.message || String(e));
 async function api(path, method = "GET", body) {
-  const r = await fetch(base + path, {
-    method,
-    headers: { "X-NetworkForge": "1", "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(16000),
-  });
-  const data = await r.json();
-  if (!r.ok) throw Error(data.error?.message || "Service unavailable.");
-  return data;
+  return explorerRequest(path, method, body);
 }
 function metric(k, title, value, desc, color) {
   return `<section class="card metric"><div class="line"><span class="square ${color}">${icon(k)}</span>${title}</div><b>${esc(value)}</b><small>${esc(desc)}</small></section>`;

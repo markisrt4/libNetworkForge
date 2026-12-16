@@ -3,7 +3,6 @@
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from ipaddress import IPv4Network
 from pathlib import Path
 from typing import Annotated
 
@@ -12,18 +11,15 @@ from fastapi import Path as Param
 from fastapi.exceptions import RequestValidationError, ResponseValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
 from starlette.exceptions import HTTPException as HTTPError
 
 from ..discovery import (
     Address,
     AddressSummary,
-    DiscoveryError,
+    DiscoveryError as DiscoveryError,  # noqa: PLC0414 - compatibility export
     Link,
     Neighbor,
     Route,
-    Rule,
-    Snapshot,
     address_summary,
     diagnose,
     scan,
@@ -31,8 +27,8 @@ from ..discovery import (
 )
 from ..discovery.diagnostics import _stop as _stop  # noqa: PLC0414 - compatibility re-export
 from ..discovery.inspection import is_vpn
-from ..discovery.local import connected_interface
 from .jobs import Diagnostic, Discovery, Job, Kind
+from .models import Health, Overview, Routing, Servers, Subnet, _eligible
 from .security import Guard, Policy, error
 from .services import OperationError, Services
 
@@ -41,53 +37,6 @@ NET = "/api/v1/network"
 DISC = "/api/v1/discovery"
 DIAG = NET + "/diagnostics"
 Key = Annotated[str, Param(pattern="^[0-9a-f]{32}$")]
-
-
-class Routing(BaseModel):
-    """! @brief All next hops and routing policy."""
-
-    routes: list[Route]
-    defaults: list[Route]
-    rules: list[Rule]
-
-
-class Servers(BaseModel):
-    """! @brief Visible resolver addresses."""
-
-    configured: list[str]
-    upstream: list[str]
-
-
-class Subnet(BaseModel):
-    """! @brief Operator-approved directly connected range."""
-
-    cidr: str
-    interface: str
-
-
-class Overview(BaseModel):
-    """! @brief Consolidated snapshot and interface roles."""
-
-    snapshot: Snapshot
-    summary: AddressSummary
-    vpn_interfaces: list[str]
-    subnets: list[Subnet]
-
-
-class Health(BaseModel):
-    """! @brief Process readiness independent of network connectivity."""
-
-    ready: bool = True
-
-
-def _eligible(data: Snapshot, policy: Policy) -> list[Subnet]:
-    result = []
-    for cidr in policy.allowed:
-        try:
-            result.append(Subnet(cidr=cidr, interface=connected_interface(data, IPv4Network(cidr))))
-        except DiscoveryError:
-            continue
-    return result
 
 
 DEFAULT = Policy()
