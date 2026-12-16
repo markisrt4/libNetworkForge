@@ -56,7 +56,7 @@ let prefs = {
   mdns: false,
   vendor: true,
   retention: 600,
-  theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light",
+  theme: "dark",
 };
 try {
   Object.assign(prefs, JSON.parse(localStorage.getItem("nf-settings") || "{}"));

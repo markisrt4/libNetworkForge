@@ -1,0 +1,19 @@
+:root {
+  --forge-blue-rgb: 10, 109, 255;
+  --forge-blue: #0A6DFF;
+  --forge-accent-rgb: 10, 109, 255;
+  --forge-accent: #0A6DFF;
+  --forge-accent-dark: #153D77;
+  --forge-hotmetal-rgb: 245, 184, 65;
+  --forge-hotmetal: #F5B841;
+  --forge-hotmetal-light: #FFC65A;
+  --forge-hotmetal-deep: #DFA12C;
+  --forge-text: #dfe6f0;
+  --forge-subtext: #aab4c7;
+  --term-cursor: #4db8ff;
+  --term-command: #4db8ff;
+  --term-comment: #ffea70;
+  --term-prompt: #00ff66;
+  --forge-container-pad: 1rem;
+  --forge-container-max: 1200px;
+}
