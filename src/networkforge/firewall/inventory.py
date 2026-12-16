@@ -5,7 +5,12 @@ from typing import Any
 
 
 def matches_inventory(raw: str, expected: list[tuple[str, dict[str, Any]]]) -> bool:
-    """! @brief Compare observed kernel JSON with a caller-supplied inventory."""
+    """! @brief Compare observed kernel JSON with a caller-supplied inventory.
+
+    @param raw JSON inventory read from nftables.
+    @param expected Expected nftables objects and their semantic attributes.
+    @return Whether the observed and expected inventories match.
+    """
     try:
         document = json.loads(raw)
     except ValueError:

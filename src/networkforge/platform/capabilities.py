@@ -17,14 +17,22 @@ class PlatformCapabilities:
 
     @property
     def router_candidate(self) -> bool:
-        """! @brief Indicate whether basic Linux deployment prerequisites exist."""
+        """! @brief Indicate whether basic Linux deployment prerequisites exist.
+
+        @param self PlatformCapabilities instance.
+        @return Whether the detected platform meets the basic router prerequisites.
+        """
         return (
             self.platform == "linux" and not self.android and self.root and not self.missing_tools
         )
 
 
 def inspect_platform(tools: tuple[str, ...] = ("ip", "nft", "nmcli")) -> PlatformCapabilities:
-    """! @brief Inspect prerequisites without invoking networking commands."""
+    """! @brief Inspect prerequisites without invoking networking commands.
+
+    @param tools Names of the operating-system executables to locate.
+    @return Snapshot of available tools and Linux platform capabilities.
+    """
     android = (
         sys.platform == "android"
         or bool(os.environ.get("TERMUX_VERSION"))

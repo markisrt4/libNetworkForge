@@ -1,0 +1,34 @@
+# Technician template. Select actual interfaces and regulatory country.
+[router]
+name = "impact-vpn-ap"
+profile = "impact-vpn"
+
+[wan]
+connection_type = "ethernet"
+interface = "eth0"
+
+[lan_wifi]
+enabled = true
+interface = "wlan1"
+driver = "rtl8852cu"
+usb_id = "0bda:c832"
+ssid = "Impact VPN"
+country = "US"
+band = "5ghz"
+channel = 36
+address = "192.168.50.1/24"
+security = "wpa2"
+password_file = "/etc/impact-vpn/wifi-password"
+
+[lan_ethernet]
+enabled = false
+interface = ""
+
+[dns]
+mode = "auto"
+servers = []
+
+[vpn]
+enabled = false
+interface = "wg0"
+kill_switch = true

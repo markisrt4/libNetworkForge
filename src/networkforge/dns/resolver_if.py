@@ -14,6 +14,10 @@ class DnsResolverConfig:
     servers: tuple[IPv4Address | IPv6Address, ...]
 
     def __post_init__(self) -> None:
+        """! @brief Validate the configured upstream DNS server addresses.
+
+        @param self DnsResolverConfig instance.
+        """
         validate_dns_servers(self.servers)
 
 
@@ -25,6 +29,7 @@ class DnsResolverIf(ABC):
         """! @brief Apply the requested upstream configuration.
 
         @param config Requested upstream DNS configuration.
+        @param self DnsResolverIf instance.
         """
 
     @abstractmethod
@@ -32,8 +37,12 @@ class DnsResolverIf(ABC):
         """! @brief Raise if effective upstream configuration differs.
 
         @param config Expected upstream DNS configuration.
+        @param self DnsResolverIf instance.
         """
 
     @abstractmethod
     def clear(self) -> None:
-        """! @brief Remove only configuration owned by this resolver backend."""
+        """! @brief Remove only configuration owned by this resolver backend.
+
+        @param self DnsResolverIf instance.
+        """

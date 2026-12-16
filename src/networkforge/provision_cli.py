@@ -1,4 +1,4 @@
-"""Explicit router provisioning and activation commands."""
+"""! @brief Explicit router provisioning and activation commands."""
 
 import argparse
 import os
@@ -14,8 +14,14 @@ from .router_manager import RouterManager, RouterManagerError
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Validate, install or remove a managed router profile."""
-    parser = argparse.ArgumentParser(description=__doc__)
+    """! @brief Validate, install or remove a managed router profile.
+
+    @param argv CLI arguments excluding the executable, or None to use the process arguments.
+    @return Exit status for the requested command.
+    """
+    parser = argparse.ArgumentParser(
+        description=__doc__.removeprefix("! @brief ") if __doc__ else None
+    )
     parser.add_argument("action", choices=("validate", "install", "remove", "start", "stop"))
     parser.add_argument("--config", required=True, type=Path)
     args = parser.parse_args(argv)

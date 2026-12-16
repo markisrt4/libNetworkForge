@@ -1,0 +1,106 @@
+name: Renegade experimental kernel
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [combined, foundation]
+        default: combined
+      revision:
+        type: choice
+        options: [r1, r2]
+        default: r1
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Fetch pinned builder and kernel source
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/forge-builder"
+          git -C "$RUNNER_TEMP/forge-builder" fetch --depth=1 https://github.com/markisrt4/forge-ci.git 51dd064c91eac98d590ba864dd0dc10b1100febb
+          git -C "$RUNNER_TEMP/forge-builder" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/forge-builder" rev-parse HEAD)" = 51dd064c91eac98d590ba864dd0dc10b1100febb
+          git init "$RUNNER_TEMP/kernel-source"
+          git -C "$RUNNER_TEMP/kernel-source" fetch --depth=1 https://github.com/libre-computer-project/libretech-linux.git 6b2d05eda9163695b46215049050e745090ef1c9
+          git -C "$RUNNER_TEMP/kernel-source" checkout --detach FETCH_HEAD
+      - name: Build and certify pinned builder recipe
+        run: |
+          set -euo pipefail
+          context="$RUNNER_TEMP/forge-builder/development/containers/kernel"
+          docker build --platform linux/amd64 -f "$context/Containerfile" -t forge-kernel:local "$context"
+          docker build --platform linux/amd64 -t forge-kernel:packaging - <<'EOF'
+          FROM forge-kernel:local
+          RUN dpkg --add-architecture arm64 && apt-get update && apt-get install -y --no-install-recommends build-essential gcc-aarch64-linux-gnu libc6-dev-arm64-cross libc6-dev:arm64 libssl-dev:arm64 && rm -rf /var/lib/apt/lists/*
+          EOF
+          docker run --rm --network none --user "$(id -u):$(id -g)" -v "$context:/certify:ro" forge-kernel:packaging bash /certify/certify.sh
+          docker run --rm --network none forge-kernel:packaging bash -ec 'printf "#include <stdio.h>\n#include <sys/types.h>\nint main(void){return 0;}\n" | aarch64-linux-gnu-gcc-14 -x c - -o /tmp/header-probe; readelf -h /tmp/header-probe | grep AArch64'
+          image=$(docker image inspect --format '{{.Id}}' forge-kernel:packaging)
+          printf 'KERNEL_BUILDER=%s\n' "$image" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/kernel-ccache
+          key: kernel-ccache-v1-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            kernel-ccache-v1-${{ runner.os }}-
+      - name: Compile kernel and modules
+        env:
+          BUILD_DEB: "1"
+          KERNEL_MODE: ${{ inputs.mode }}
+          FOUNDATION_REVISION: ${{ inputs.revision }}
+          KERNEL_CCACHE_DIR: ${{ runner.temp }}/kernel-ccache
+        run: |
+          set -euo pipefail
+          recipe="$GITHUB_WORKSPACE/deploy/kernels/libre-computer/rk3328/6.12"
+          bash "$recipe/build.sh" "$KERNEL_BUILDER" "$RUNNER_TEMP/kernel-source" "$recipe/bundle" "$RUNNER_TEMP/kernel-output" 2>&1 | tee "$RUNNER_TEMP/kernel-build.log"
+      - name: Validate module staging
+        if: ${{ !cancelled() }}
+        id: raw
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/kernel-output"
+          release=$(cat kernel.release)
+          test -s "module-stage/lib/modules/$release/modules.dep"
+          test -s module-inventory.txt
+          python3 "$GITHUB_WORKSPACE/deploy/kernels/libre-computer/rk3328/6.12/validate-artifacts.py" "$PWD"
+      - name: Collect experimental build artifacts
+        if: ${{ !cancelled() && steps.raw.outcome == 'success' }}
+        id: archive
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/kernel-output"
+          sha256sum -c SHA256SUMS
+          mapfile -t files < <(cut -c 67- SHA256SUMS)
+          tar -czf "$RUNNER_TEMP/renegade-kernel.tar.gz" "${files[@]}" SHA256SUMS builder.image input.SHA256SUMS module-stage module-inventory.txt
+          cd "$RUNNER_TEMP"
+          sha256sum renegade-kernel.tar.gz > renegade-kernel.sha256
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.archive.outcome == 'success' }}
+        with:
+          name: renegade-experimental-kernel
+          path: |
+            ${{ runner.temp }}/renegade-kernel.tar.gz
+            ${{ runner.temp }}/renegade-kernel.sha256
+          if-no-files-found: error
+      - name: Validate Debian packages
+        if: ${{ !cancelled() }}
+        id: debs
+        run: python3 deploy/kernels/libre-computer/rk3328/6.12/validate-artifacts.py "$RUNNER_TEMP/kernel-output" --require-debs
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.debs.outcome == 'success' }}
+        with:
+          name: renegade-experimental-debs
+          path: ${{ runner.temp }}/kernel-output/packages/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: renegade-kernel-build-log
+          path: ${{ runner.temp }}/kernel-build.log
+          if-no-files-found: ignore

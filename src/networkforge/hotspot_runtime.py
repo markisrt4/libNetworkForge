@@ -15,7 +15,11 @@ class ManagedHotspotRuntime:
     config: RouterConfig
 
     def is_active(self) -> bool:
-        """! @brief Verify ownership and inspect hotspot activation."""
+        """! @brief Verify ownership and inspect hotspot activation.
+
+        @param self ManagedHotspotRuntime instance.
+        @return Whether the owned hotspot is active on its configured interface.
+        """
         identifier = self.lifecycle._verify_owned(self.config)
         if identifier not in self.lifecycle._uuids(active=True):
             return False
@@ -23,7 +27,10 @@ class ManagedHotspotRuntime:
         return True
 
     def start(self) -> None:
-        """! @brief Activate the owned hotspot on its configured LAN interface."""
+        """! @brief Activate the owned hotspot on its configured LAN interface.
+
+        @param self ManagedHotspotRuntime instance.
+        """
         identifier = self.lifecycle._verify_owned(self.config)
         interface = self.config.lan_wifi.interface
         active = self.lifecycle._active_devices()
@@ -33,6 +40,9 @@ class ManagedHotspotRuntime:
         self.lifecycle._verify_runtime(self.config, identifier)
 
     def stop(self) -> None:
-        """! @brief Stop the owned hotspot even if runtime verification fails."""
+        """! @brief Stop the owned hotspot even if runtime verification fails.
+
+        @param self ManagedHotspotRuntime instance.
+        """
         identifier = self.lifecycle._verify_owned(self.config)
         self.lifecycle.deactivate(identifier, error="Managed hotspot remains active")

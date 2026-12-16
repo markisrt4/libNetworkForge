@@ -147,3 +147,11 @@ enrollment, the shared server policy, and the systemd-managed TUN process.
 
 The [managed VPN client guide](vpn-clients.md) covers protected WireGuard and
 OpenVPN router setup and qualification.
+
+## Python documentation
+
+Forge CI checks Doxygen docstrings recursively under `src/networkforge`,
+including the command-line component tests. Document declarations using
+`"""! @brief`, include `@param` for each declared parameter (including
+`self` and `cls`), and use `@return` for annotated value returns. The
+interface-contract gate checks interface documentation independently.

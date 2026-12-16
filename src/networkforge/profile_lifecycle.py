@@ -1,4 +1,4 @@
-"""Coordinate managed keyfiles with NetworkManager."""
+"""! @brief Coordinate managed keyfiles with NetworkManager."""
 
 from collections.abc import Callable
 from dataclasses import replace
@@ -38,20 +38,31 @@ def _serialized(
 
 
 class ProfileLifecycle(NetworkManagerBackend):
-    """Load and remove managed profiles without activating them."""
+    """! @brief Load and remove managed profiles without activating them."""
 
     def __init__(
         self,
         store: ProfileStore,
         runner: Callable[[list[str]], str] = run_nmcli,
     ) -> None:
+        """! @brief Bind the keyfile store and NetworkManager runner for hotspot lifecycle operations.
+
+        @param self ProfileLifecycle instance.
+        @param store Store for the managed hotspot keyfiles and lifecycle lock.
+        @param runner Callable used to execute backend commands.
+        """
         self.store = store
         super().__init__(runner)
         self._lock = store.lifecycle_lock
 
     @_serialized
     def install(self, config: RouterConfig | VpnProfileConfig) -> Path:
-        """Install and load a profile, leaving activation explicit."""
+        """! @brief Install and load a profile, leaving activation explicit.
+
+        @param self ProfileLifecycle instance.
+        @param config Validated router or VPN configuration.
+        @return Path to the inactive managed keyfile.
+        """
         identifier = (
             vpn_profile_uuid(config)
             if isinstance(config, VpnProfileConfig)
@@ -76,7 +87,12 @@ class ProfileLifecycle(NetworkManagerBackend):
 
     @_serialized
     def remove(self, config: RouterConfig | VpnProfileConfig) -> bool:
-        """Remove an inactive profile and refresh NetworkManager."""
+        """! @brief Remove an inactive profile and refresh NetworkManager.
+
+        @param self ProfileLifecycle instance.
+        @param config Validated router or VPN configuration.
+        @return Whether the managed keyfile was removed.
+        """
         identifier = (
             vpn_profile_uuid(config)
             if isinstance(config, VpnProfileConfig)
@@ -118,7 +134,11 @@ class ProfileLifecycle(NetworkManagerBackend):
 
     @_serialized
     def start(self, config: RouterConfig | VpnProfileConfig) -> None:
-        """Activate the managed profile and verify its active UUID."""
+        """! @brief Activate the managed profile and verify its active UUID.
+
+        @param self ProfileLifecycle instance.
+        @param config Validated router or VPN configuration.
+        """
         identifier = self._verify_owned(config)
         active = self._active_devices()
         if isinstance(config, VpnProfileConfig):
@@ -141,7 +161,11 @@ class ProfileLifecycle(NetworkManagerBackend):
 
     @_serialized
     def stop(self, config: RouterConfig | VpnProfileConfig) -> None:
-        """Deactivate only the managed connection."""
+        """! @brief Deactivate only the managed connection.
+
+        @param self ProfileLifecycle instance.
+        @param config Validated router or VPN configuration.
+        """
         identifier = self._verify_owned(config)
         if identifier in self._uuids(active=True):
             self._run(["connection", "down", "uuid", identifier])

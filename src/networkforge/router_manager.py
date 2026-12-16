@@ -1,4 +1,4 @@
-"""Router subsystem orchestration."""
+"""! @brief Router subsystem orchestration."""
 
 from __future__ import annotations
 
@@ -12,11 +12,11 @@ from .router_status import RouterStatus
 
 
 class RouterManagerError(RuntimeError):
-    """Raised when router orchestration fails."""
+    """! @brief Raised when router orchestration fails."""
 
 
 class RouterManager:
-    """Coordinates router configuration, validation, and runtime control."""
+    """! @brief Coordinates router configuration, validation, and runtime control."""
 
     def __init__(
         self,
@@ -25,6 +25,13 @@ class RouterManager:
         interface_probe: InterfaceProbe | None = None,
         router: RouterIf | None = None,
     ) -> None:
+        """! @brief Bind router settings, interface discovery, and the runtime backend.
+
+        @param self RouterManager instance.
+        @param config Validated router configuration.
+        @param interface_probe Optional Linux interface discovery implementation.
+        @param router Optional router control backend.
+        """
         self._config = config
         self._interface_probe = interface_probe or InterfaceProbe()
         self._router = router or self._create_router(config)
@@ -37,7 +44,14 @@ class RouterManager:
         interface_probe: InterfaceProbe | None = None,
         router: RouterIf | None = None,
     ) -> RouterManager:
-        """Create a manager from a TOML configuration file."""
+        """! @brief Create a manager from a TOML configuration file.
+
+        @param cls RouterManager class used to construct the result.
+        @param path Path to the router TOML file.
+        @param interface_probe Optional Linux interface discovery implementation.
+        @param router Optional router control backend.
+        @return Router manager configured from TOML.
+        """
 
         return cls(
             RouterConfig.load(path),
@@ -47,18 +61,30 @@ class RouterManager:
 
     @property
     def config(self) -> RouterConfig:
-        """Return the active router configuration."""
+        """! @brief Return the active router configuration.
+
+        @param self RouterManager instance.
+        @return Configuration retained by the manager.
+        """
 
         return self._config
 
     @property
     def router(self) -> RouterIf:
-        """Return the managed router implementation."""
+        """! @brief Return the managed router implementation.
+
+        @param self RouterManager instance.
+        @return Backend implementing router lifecycle operations.
+        """
 
         return self._router
 
     def validate(self) -> None:
-        """Validate configured interfaces and required files."""
+        """! @brief Validate configured interfaces and required files.
+
+        @param self RouterManager instance.
+        @exception RouterManagerError If the configured interfaces or files fail validation.
+        """
 
         wifi_config = self._config.lan_wifi
         wan_config = self._config.wan
@@ -112,27 +138,43 @@ class RouterManager:
                 raise RouterManagerError("WAN and wired LAN interfaces cannot be the same")
 
     def start(self) -> RouterStatus:
-        """Validate and start the configured router."""
+        """! @brief Validate and start the configured router.
+
+        @param self RouterManager instance.
+        @return Status read from the backend after startup.
+        """
 
         self.validate()
         self._router.start_router()
         return self._router.get_status()
 
     def stop(self) -> RouterStatus:
-        """Stop the configured router."""
+        """! @brief Stop the configured router.
+
+        @param self RouterManager instance.
+        @return Status read from the backend after shutdown.
+        """
 
         self._router.stop_router()
         return self._router.get_status()
 
     def restart(self) -> RouterStatus:
-        """Validate and restart the configured router."""
+        """! @brief Validate and restart the configured router.
+
+        @param self RouterManager instance.
+        @return Status read from the backend after restart.
+        """
 
         self.validate()
         self._router.restart_router()
         return self._router.get_status()
 
     def get_status(self) -> RouterStatus:
-        """Return the current router status."""
+        """! @brief Return the current router status.
+
+        @param self RouterManager instance.
+        @return Current status reported by the backend.
+        """
 
         return self._router.get_status()
 

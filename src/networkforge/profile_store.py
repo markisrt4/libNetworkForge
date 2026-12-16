@@ -1,4 +1,4 @@
-"""Install and remove exclusively managed NetworkManager keyfiles."""
+"""! @brief Install and remove exclusively managed NetworkManager keyfiles."""
 
 from pathlib import Path
 
@@ -22,7 +22,7 @@ def _publish_no_replace(source: Path, destination: Path) -> None:
 
 
 class ProfileStore(KeyfileStore):
-    """Render router and VPN profiles for the common keyfile store."""
+    """! @brief Render router and VPN profiles for the common keyfile store."""
 
     def _identifier(self, config: RouterConfig | VpnProfileConfig) -> str:
         return (
@@ -32,11 +32,21 @@ class ProfileStore(KeyfileStore):
         )
 
     def path_for(self, config: RouterConfig | VpnProfileConfig) -> Path:
-        """Return the dedicated managed profile path."""
+        """! @brief Return the dedicated managed profile path.
+
+        @param self ProfileStore instance.
+        @param config Validated router or VPN configuration.
+        @return Path to the managed hotspot keyfile.
+        """
         return self.keyfile_path(self._identifier(config))
 
     def install(self, config: RouterConfig | VpnProfileConfig) -> Path:
-        """Render and install an inactive profile."""
+        """! @brief Render and publish an inactive router profile.
+
+        @param self ProfileStore instance.
+        @param config Validated router or VPN configuration.
+        @return Path to the installed or already matching keyfile.
+        """
         self._check_directory()
         if isinstance(config, VpnProfileConfig):
             content = render_wireguard(config, read_private_config(config.config_file))
@@ -50,5 +60,10 @@ class ProfileStore(KeyfileStore):
             raise ProvisioningError("Installed VPN profile differs from source configuration")
 
     def remove(self, config: RouterConfig | VpnProfileConfig) -> bool:
-        """Remove an owned keyfile; caller must first ensure it is inactive."""
+        """! @brief Remove an owned inactive profile.
+
+        @param self ProfileStore instance.
+        @param config Validated router or VPN configuration.
+        @return Whether the managed hotspot keyfile was removed.
+        """
         return self.remove_keyfile(self._identifier(config))

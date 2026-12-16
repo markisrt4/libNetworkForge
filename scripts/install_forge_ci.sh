@@ -2,10 +2,19 @@
 # SPDX-License-Identifier: MIT
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-version=0.10.0
+version=0.11.0
+if [[ "${1:-}" == --version && "$#" == 1 ]]; then
+    printf '%s\n' "$version"
+    exit 0
+fi
+if [[ "$#" != 0 ]]; then
+    echo 'Usage: bash scripts/install_forge_ci.sh [--version]' >&2
+    exit 2
+fi
 artifact_dir="$(mktemp -d)"
 trap 'rm -rf "$artifact_dir"' EXIT
-base="https://github.com/markisrt4/forge-ci-dist/releases/download/v$version"
+export FORGE_CI_DIST_REPOSITORY="${FORGE_CI_DIST_REPOSITORY:-markisrt4/forge-ci-dist}"
+base="https://github.com/$FORGE_CI_DIST_REPOSITORY/releases/download/v$version"
 for asset in bootstrap_quality.sh SHA256SUMS; do
     curl --fail --silent --show-error --location \
         "$base/$asset" --output "$artifact_dir/$asset"

@@ -8,7 +8,12 @@ class RouteExecutionError(RuntimeError):
 
 
 def run_ip(command: tuple[str, ...]) -> str:
-    """! @brief Execute an iproute2 operation with bounded runtime."""
+    """! @brief Execute an iproute2 operation with bounded runtime.
+
+    @param command Complete iproute2 command, including the executable.
+    @return Standard output from a successful command.
+    @exception RouteExecutionError If the command fails or exceeds ten seconds.
+    """
     try:
         result = subprocess.run(command, capture_output=True, text=True, timeout=10, check=True)
     except (OSError, subprocess.SubprocessError) as exc:

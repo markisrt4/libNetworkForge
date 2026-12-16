@@ -2,6 +2,38 @@
 # Prepare deployment without enabling or starting networking services.
 set -euo pipefail
 
+driver_recipe_path() {
+    local source_root recipe
+    source_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+    recipe="${NETWORKFORGE_PLATFORM_ROOT:-$source_root}/deploy/drivers/realtek/rtl8852cu/install.sh"
+    if [[ ! -f "$recipe" ]]; then
+        printf 'Missing RTL8852CU recipe at %s\n' "$recipe" >&2
+        return 1
+    fi
+    printf '%s\n' "$recipe"
+}
+
+case "${1:-}" in
+    --plan)
+        recipe=$(driver_recipe_path)
+        bash "$recipe" --plan
+        echo "Router preparation is separate; no hotspot is activated."
+        exit 0
+        ;;
+    --drivers-only)
+        shift
+        recipe=$(driver_recipe_path)
+        exec bash "$recipe" "$@"
+        ;;
+    "")
+        [[ $# == 0 ]] || exit 2
+        ;;
+    *)
+        echo "Usage: install.sh [--plan | --drivers-only GCC_ARCHIVE GCC_SHA256 DRIVER_DEB DRIVER_SHA256 COUNTRY]" >&2
+        exit 2
+        ;;
+esac
+
 if [[ $(id -u) != 0 ]]; then
     echo "Run as root from a trusted checkout." >&2
     exit 1

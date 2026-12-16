@@ -1,0 +1,6 @@
+# DNS-only fragment for the existing LAN DNS service.
+# Do not start a second DNS or DHCP server.
+local=/impact.vpn/
+local=/impact.home.arpa/
+address=/impact.vpn/192.168.50.1
+address=/impact.home.arpa/192.168.50.1

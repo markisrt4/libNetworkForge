@@ -18,12 +18,20 @@ class ForwardInterfaces(Protocol):
 
     @property
     def lan_interface(self) -> str:
-        """! @brief Incoming interface."""
+        """! @brief Incoming interface.
+
+        @param self ForwardInterfaces instance.
+        @return Linux interface name used for incoming LAN traffic.
+        """
         ...
 
     @property
     def tunnel_interface(self) -> str:
-        """! @brief Selected egress interface."""
+        """! @brief Selected egress interface.
+
+        @param self ForwardInterfaces instance.
+        @return Linux interface name used for routed egress.
+        """
         ...
 
 
@@ -32,7 +40,11 @@ class RouteDestinations(Protocol):
 
     @property
     def destinations(self) -> Iterable[IPv4Network | IPv6Network]:
-        """! @brief Configured network destinations."""
+        """! @brief Configured network destinations.
+
+        @param self RouteDestinations instance.
+        @return IP networks included in the routing policy.
+        """
         ...
 
 
@@ -46,7 +58,12 @@ class RouteExecutor:
     runner: Callable[[tuple[str, ...]], str] = run_ip
 
     def require_unused(self, table: int, priority: int) -> None:
-        """! @brief Reject existing routes and reserved priority collisions."""
+        """! @brief Reject existing routes and reserved priority collisions.
+
+        @param self RouteExecutor instance.
+        @param table Dedicated kernel routing table identifier.
+        @param priority First priority in the reserved policy-rule range.
+        """
         if not 1000 <= table <= 2147483647 or not 1000 <= priority <= 32764:
             raise ValueError("Invalid routing identifiers")
         for family in ("-4", "-6"):
@@ -73,17 +90,29 @@ class RouteExecutor:
                     raise RouteExecutionError("Dedicated routing table is referenced")
 
     def prepare(self, plan: PolicyRouteCommands) -> None:
-        """! @brief Install terminal rejection rules before tunnel activation."""
+        """! @brief Install terminal rejection rules before tunnel activation.
+
+        @param self RouteExecutor instance.
+        @param plan Staged prepare, activate, and deactivate commands for isolated routes.
+        """
         for command in plan.prepare:
             self.runner(command)
 
     def activate(self, plan: PolicyRouteCommands) -> None:
-        """! @brief Install tunnel routes; preserve rejection rules on failure."""
+        """! @brief Install tunnel routes; preserve rejection rules on failure.
+
+        @param self RouteExecutor instance.
+        @param plan Staged prepare, activate, and deactivate commands for isolated routes.
+        """
         for command in plan.activate:
             self.runner(command)
 
     def deactivate(self, plan: PolicyRouteCommands) -> None:
-        """! @brief Remove tunnel routing while retaining terminal rejection rules."""
+        """! @brief Remove tunnel routing while retaining terminal rejection rules.
+
+        @param self RouteExecutor instance.
+        @param plan Staged prepare, activate, and deactivate commands for isolated routes.
+        """
         for command in plan.deactivate:
             self.runner(command)
 
@@ -96,7 +125,15 @@ class RouteExecutor:
         *,
         active: bool,
     ) -> None:
-        """! @brief Inspect both address families and verify dedicated routing state."""
+        """! @brief Inspect both address families and verify dedicated routing state.
+
+        @param self RouteExecutor instance.
+        @param policy Expected LAN and tunnel interfaces for forwarding.
+        @param routes Configured destination networks used to derive the address families.
+        @param table Dedicated kernel routing table identifier.
+        @param priority First priority in the reserved policy-rule range.
+        @param active Whether the isolated tunnel routes should be installed.
+        """
         families = {network.version for network in routes.destinations}
         for version in (4, 6):
             family = f"-{version}"
@@ -130,7 +167,15 @@ class RouteExecutor:
         table: int,
         priority: int,
     ) -> None:
-        """! @brief Remove verified residual routing while retaining terminal rejection."""
+        """! @brief Remove verified residual routing while retaining terminal rejection.
+
+        @param self RouteExecutor instance.
+        @param plan Staged prepare, activate, and deactivate commands for isolated routes.
+        @param policy Expected LAN and tunnel interfaces for forwarding.
+        @param routes Configured destination networks used to derive the address families.
+        @param table Dedicated kernel routing table identifier.
+        @param priority First priority in the reserved policy-rule range.
+        """
         families = {network.version for network in routes.destinations}
         pending: list[tuple[str, ...]] = []
         missing: list[tuple[str, ...]] = []
@@ -183,7 +228,15 @@ class RouteExecutor:
         table: int,
         priority: int,
     ) -> None:
-        """! @brief Activate prepared routing and reverse successful additions on failure."""
+        """! @brief Activate prepared routing and reverse successful additions on failure.
+
+        @param self RouteExecutor instance.
+        @param plan Staged prepare, activate, and deactivate commands for isolated routes.
+        @param policy Expected LAN and tunnel interfaces for forwarding.
+        @param routes Configured destination networks used to derive the address families.
+        @param table Dedicated kernel routing table identifier.
+        @param priority First priority in the reserved policy-rule range.
+        """
         self.verify(policy, routes, table, priority, active=False)
         applied: list[tuple[str, ...]] = []
         try:

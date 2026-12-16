@@ -11,7 +11,13 @@ class AtomicPublicationError(RuntimeError):
 
 
 def publish_no_replace(source: Path, destination: Path) -> None:
-    """Publish atomically without replacing an existing destination."""
+    """! @brief Publish atomically without replacing an existing destination.
+
+    @param source Staged file on the destination filesystem.
+    @param destination Final path, which must be absent for publication.
+    @exception AtomicPublicationError If atomic no-replace publication is unavailable.
+    @exception OSError If publication fails, including when the destination already exists.
+    """
     link = getattr(os, "link", None)
     if link is not None:
         link(source, destination)
@@ -37,7 +43,12 @@ def publish_no_replace(source: Path, destination: Path) -> None:
 
 
 def write_private_no_replace(destination: Path, content: str, *, prefix: str) -> None:
-    """! @brief Publish private UTF-8 content without replacing an existing file."""
+    """! @brief Publish private UTF-8 content without replacing an existing file.
+
+    @param destination Final path, which must be absent for publication.
+    @param content Text to encode as UTF-8 in the private file.
+    @param prefix Prefix for the temporary filename in the destination directory.
+    """
     fd, name = tempfile.mkstemp(prefix=prefix, dir=destination.parent)
     temporary = Path(name)
     try:

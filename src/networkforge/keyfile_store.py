@@ -15,18 +15,33 @@ MARKER = "# Managed by libNetworkForge\n"
 
 
 class KeyfileStore:
-    """Manage inactive NetworkManager keyfiles in a trusted directory."""
+    """! @brief Manage inactive NetworkManager keyfiles in a trusted directory."""
 
     def __init__(self, directory: Path = DEFAULT_DIRECTORY) -> None:
+        """! @brief Retain the directory for managed NetworkManager keyfiles.
+
+        @param self KeyfileStore instance.
+        @param directory Trusted directory storing managed profiles.
+        """
         self.directory = directory
 
     def lifecycle_lock(self) -> AbstractContextManager[None]:
-        """Serialize lifecycle operations in the trusted profile directory."""
+        """! @brief Serialize lifecycle operations in the trusted profile directory.
+
+        @param self KeyfileStore instance.
+        @return Context manager holding the lock for the profile directory.
+        """
         self._check_directory()
         return lifecycle_lock(self.directory)
 
     def keyfile_path(self, identifier: str) -> Path:
-        """Return a managed keyfile path for a canonical UUID."""
+        """! @brief Return a managed keyfile path for a canonical UUID.
+
+        @param self KeyfileStore instance.
+        @param identifier Canonical UUID of the managed NetworkManager connection.
+        @return Path for the UUID in the managed profile directory.
+        @exception ProvisioningError If the identifier is invalid.
+        """
         if str(UUID(identifier)) != identifier:
             raise ProvisioningError("Invalid profile identifier")
         return self.directory / f"networkforge-{identifier}.nmconnection"
@@ -57,7 +72,13 @@ class KeyfileStore:
         return content
 
     def install_keyfile(self, identifier: str, content: str) -> Path:
-        """Publish rendered keyfile content without replacing existing profiles."""
+        """! @brief Publish rendered keyfile content without replacing existing profiles.
+
+        @param self KeyfileStore instance.
+        @param identifier Canonical UUID of the managed NetworkManager connection.
+        @param content Rendered NetworkManager keyfile without the ownership marker.
+        @return Path to the installed or already matching keyfile.
+        """
         self._check_directory()
         path = self.keyfile_path(identifier)
         content = MARKER + content
@@ -73,12 +94,23 @@ class KeyfileStore:
         return path
 
     def verify_keyfile(self, identifier: str, content: str) -> bool:
-        """Compare an owned keyfile against rendered content."""
+        """! @brief Compare an owned keyfile against rendered content.
+
+        @param self KeyfileStore instance.
+        @param identifier Canonical UUID of the managed NetworkManager connection.
+        @param content Rendered NetworkManager keyfile without the ownership marker.
+        @return Whether the existing managed keyfile matches the rendered content.
+        """
         self._check_directory()
         return self._existing(self.keyfile_path(identifier)) == MARKER + content
 
     def remove_keyfile(self, identifier: str) -> bool:
-        """Remove an owned keyfile; caller must ensure it is inactive."""
+        """! @brief Remove an owned keyfile; caller must ensure it is inactive.
+
+        @param self KeyfileStore instance.
+        @param identifier Canonical UUID of the managed NetworkManager connection.
+        @return Whether an owned keyfile was removed.
+        """
         self._check_directory()
         path = self.keyfile_path(identifier)
         if self._existing(path) is None:

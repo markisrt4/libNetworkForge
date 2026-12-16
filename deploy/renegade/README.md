@@ -4,7 +4,25 @@ Initial target: Debian or Ubuntu with Python 3.11+, systemd, NetworkManager,
 Ethernet WAN and a USB Wi-Fi adapter supporting AP mode. Run from a trusted
 checkout on the router, not Termux. Keep a wired or local console available.
 
-Check dependencies first, then install only missing packages after reviewing the transaction:
+For the BrosTrend AXE5400 Realtek adapter, follow the
+[driver recipe](../drivers/realtek/rtl8852cu/README.md) first.
+The existing router configuration defaults to the MediaTek adapter; for
+the observed Realtek hardware set interface to wlan1, driver to rtl8852cu,
+USB ID to 0bda:c832 and channel to 36 after verifying actual interface identity.
+
+To inspect the recipe from an independently verified Forge Platform checkout,
+run:
+
+```bash
+NETWORKFORGE_PLATFORM_ROOT=/path/to/forge-platform bash deploy/renegade/install.sh --plan
+```
+
+The same setting selects the provider for `--drivers-only`. Set it only to a
+trusted checkout pinned to a revision approved for the target kernel. Without
+the setting, the installer uses the checked-in compatibility recipe. Regular
+router provisioning continues to use this libNetworkForge checkout.
+
+Install missing dependencies manually after reviewing the package transaction:
 
 ```bash
 bash deploy/install-dependencies.sh --check
