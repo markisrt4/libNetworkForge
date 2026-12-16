@@ -29,22 +29,45 @@ def main() -> int:
         sub = commands.add_parser(name)
         sub.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
         if name == "diagnose":
+            sub.add_argument("--retries", type=int, default=0)
+            sub.add_argument("--include-upstream", action="store_true")
             sub.add_argument("--hostname", default="example.com")
             sub.add_argument("--internet", help="IPv4 echo target")
             sub.add_argument("--timeout", type=float, default=3)
         if name == "scan":
             sub.add_argument("cidr")
+            sub.add_argument("--reverse-dns", action="store_true")
+            sub.add_argument("--mdns", action="store_true")
+            sub.add_argument("--max-addresses", type=int, default=256)
+            sub.add_argument("--lookup-timeout", type=float, default=1)
             sub.add_argument("--authorized", action="store_true")
             sub.add_argument("--timeout", type=float, default=30)
     args = parser.parse_args()
     result: object
     try:
         if args.command == "scan":
-            result = asyncio.run(scan(args.cidr, authorized=args.authorized, timeout=args.timeout))
+            result = asyncio.run(
+                scan(
+                    args.cidr,
+                    authorized=args.authorized,
+                    timeout=args.timeout,
+                    reverse_dns=args.reverse_dns,
+                    mdns=args.mdns,
+                    max_addresses=args.max_addresses,
+                    lookup_timeout=args.lookup_timeout,
+                )
+            )
         else:
             state = snapshot()
             if args.command == "diagnose":
-                result = diagnose(state, args.hostname, args.internet, args.timeout)
+                result = diagnose(
+                    state,
+                    args.hostname,
+                    args.internet,
+                    args.timeout,
+                    retries=args.retries,
+                    include_upstream=args.include_upstream,
+                )
             elif args.command == "status":
                 result = state
             elif args.command == "routes":

@@ -7,3 +7,4 @@ include deploy/drivers/realtek/rtl8852cu/install.sh
 include scripts/install_forge_ci.sh
 recursive-include products/impact-vpn/backend *.py
 include src/networkforge/py.typed docs/discovery.md
+include scripts/provision_discovery.sh ci/setup_quality_env.sh

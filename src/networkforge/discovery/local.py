@@ -3,15 +3,19 @@
 import asyncio
 from datetime import UTC, datetime
 from ipaddress import IPv4Address, IPv4Network
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 from xml.etree import ElementTree
 
+from .identity import _identity, _lookup, _vendors
 from .inspection import Neighbor, snapshot
 
 
 class Device(TypedDict):
     """! @brief Live address and optional link identity."""
 
+    is_local: NotRequired[bool]
+    is_gateway: NotRequired[bool]
+    locally_administered: NotRequired[bool | None]
     ip: str
     hostname: str | None
     mac: str | None
@@ -60,34 +64,54 @@ def parse_hosts(xml: bytes, network: IPv4Network, neighbors: list[Neighbor]) -> 
                 ip, Device(ip=ip, mac=cache.get(ip), vendor=None, hostname=None, observed_at=now)
             )
             if mac is not None:
+                if mac.get("addr") and mac.get("addr") != device["mac"]:
+                    device["vendor"] = None
                 device["mac"] = mac.get("addr") or device["mac"]
                 device["vendor"] = mac.get("vendor") or device["vendor"]
             if name is not None:
                 device["hostname"] = name.get("name") or device["hostname"]
+    for record in seen.values():
+        record["locally_administered"], record["vendor"] = _identity(
+            record["mac"], {}, record["vendor"]
+        )
     return list(seen.values())
 
 
-async def scan(cidr: str, *, authorized: bool = False, timeout: float = 30) -> list[Device]:
+async def scan(
+    cidr: str,
+    *,
+    authorized: bool = False,
+    timeout: float = 30,
+    max_addresses: int = 256,
+    reverse_dns: bool = False,
+    mdns: bool = False,
+    lookup_timeout: float = 1,
+) -> list[Device]:
     """! @brief Discover hosts on one connected private Ethernet network.
 
     @param cidr Canonical RFC1918 subnet with at most 256 addresses.
     @param authorized Explicit caller attestation for this subnet.
     @param timeout Nmap runtime limit in seconds.
+    @param max_addresses Per-request limit from one to 256 addresses.
+    @param reverse_dns Enable PTR queries for missing names.
+    @param mdns Enable optional Avahi fallback.
+    @param lookup_timeout Per-query budget in seconds.
     @return Live devices on the selected interface.
     """
     network = IPv4Network(cidr)
     if (
         authorized is not True
         or not 0 < timeout <= 120
-        or network.prefixlen < 24
+        or type(max_addresses) is not int
+        or not 1 <= max_addresses <= 256
+        or network.num_addresses > max_addresses
+        or not 0 < lookup_timeout <= 5
         or not any(
             network.subnet_of(IPv4Network(block))
             for block in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
         )
     ):
-        raise DiscoveryError(
-            "Require authorization, private /24 or smaller and timeout up to 120 seconds"
-        )
+        raise DiscoveryError("Check authorization, private subnet size, address limit and timeouts")
     state = await asyncio.to_thread(snapshot)
     active = {
         link["name"]
@@ -134,6 +158,41 @@ async def scan(cidr: str, *, authorized: bool = False, timeout: float = 30) -> l
     if proc.returncode:
         raise DiscoveryError("Nmap failed. Check ARP privileges and interface availability.")
     refreshed = await asyncio.to_thread(snapshot)
-    return parse_hosts(
+    devices = parse_hosts(
         xml, network, [n for n in refreshed["neighbors"] if n["interface"] == interface]
     )
+
+    local_ips = {a["ip"] for a in refreshed["addresses"] if a["interface"] == interface}
+    gateways = {r["gateway"] for r in refreshed["defaults"] if r["interface"] == interface}
+    own_mac = next(
+        (link.get("mac") for link in refreshed["interfaces"] if link["name"] == interface), None
+    )
+    vendors = await asyncio.to_thread(_vendors)
+    for device in devices:
+        device["is_local"] = device["ip"] in local_ips
+        device["is_gateway"] = device["ip"] in gateways
+        if device["is_local"] and own_mac:
+            device["mac"] = own_mac
+            device["vendor"] = None
+        device["locally_administered"], device["vendor"] = _identity(
+            device["mac"], vendors, device["vendor"]
+        )
+
+    if reverse_dns or mdns:
+        limit = asyncio.Semaphore(4)
+
+        async def resolve(item: Device) -> None:
+            async with limit:
+                if reverse_dns and not item["hostname"]:
+                    item["hostname"] = await _lookup(item["ip"], False, lookup_timeout)
+                if mdns and not item["hostname"]:
+                    item["hostname"] = await _lookup(item["ip"], True, lookup_timeout)
+
+        try:
+            async with asyncio.timeout(min(timeout, 10)):
+                async with asyncio.TaskGroup() as group:
+                    for item in devices:
+                        group.create_task(resolve(item))
+        except TimeoutError:
+            pass
+    return devices

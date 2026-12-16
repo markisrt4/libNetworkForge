@@ -4,9 +4,10 @@ import json
 import os
 import socket
 import subprocess
+from datetime import UTC, datetime
 from ipaddress import IPv4Address, IPv4Interface, ip_address
 from pathlib import Path
-from typing import Any, TypedDict
+from typing import Any, NotRequired, TypedDict
 
 from ..interface_probe import InterfaceProbe
 from ..platform.capabilities import inspect_platform
@@ -15,6 +16,7 @@ from ..platform.capabilities import inspect_platform
 class Link(TypedDict):
     """! @brief Operational and administrative link state."""
 
+    mac: NotRequired[str | None]
     name: str
     state: str
     up: bool
@@ -63,6 +65,10 @@ class Neighbor(TypedDict):
 class Snapshot(TypedDict):
     """! @brief Independent observations and unavailable data sources."""
 
+    observed_at: NotRequired[str]
+    lan: NotRequired[str | None]
+    vpn: NotRequired[str | None]
+    upstream_dns: NotRequired[list[str]]
     interfaces: list[Link]
     addresses: list[Address]
     routes: list[Route]
@@ -109,11 +115,14 @@ def _read(args: str, warnings: list[str]) -> list[dict[str, Any]]:
     return []
 
 
-def _dns(warnings: list[str]) -> list[str]:
+_RESOLVED = Path("/run/systemd/resolve/resolv.conf")
+
+
+def _dns(warnings: list[str], *, upstream: bool = False) -> list[str]:
     paths = [Path("/etc/resolv.conf")]
     if prefix := os.getenv("PREFIX"):
         paths.insert(0, Path(prefix) / "etc/resolv.conf")
-    for path in paths:
+    for path in [_RESOLVED] if upstream else paths:
         try:
             lines = path.read_text(errors="replace").splitlines()
         except OSError:
@@ -128,8 +137,42 @@ def _dns(warnings: list[str]) -> list[str]:
                     warnings.append("Invalid nameserver address.")
         if servers:
             return list(dict.fromkeys(servers))
+    if upstream:
+        return []
     warnings.append("No visible resolv.conf nameservers. Check system resolver settings.")
     return []
+
+
+def _select(
+    links: list[Link],
+    addresses: list[Address],
+    defaults: list[Route],
+    preferred: str | None,
+    *,
+    vpn: bool,
+) -> str | None:
+    eligible = set()
+    for link in links:
+        kind = link["kind"]
+        tunnel = kind in {"tun", "wireguard", "xfrm", "vti", "ipip", "gre", "tap", "ppp"} or (
+            kind in {"none", "unknown", "ether"}
+            and link["name"].startswith(("tun", "wg", "tailscale", "ppp", "tap"))
+        )
+        if not link["up"] or link["state"] not in ("UP", "UNKNOWN"):
+            continue
+        if tunnel == vpn and (
+            vpn or kind in {"ether", "bridge", "vlan", "bond", "wifi", "wlan", "wireless"}
+        ):
+            eligible.add(link["name"])
+    ranked = []
+    for a in addresses:
+        name = a["interface"]
+        ip = IPv4Address(a["ip"])
+        if name not in eligible or ip.is_loopback or ip.is_unspecified or ip.is_multicast:
+            continue
+        metric = min((r["metric"] for r in defaults if r["interface"] == name), default=2**32)
+        ranked.append((str(ip) != preferred, ip.is_link_local, metric, name, int(ip), str(ip)))
+    return min(ranked)[-1] if ranked else None
 
 
 def snapshot() -> Snapshot:
@@ -152,6 +195,7 @@ def snapshot() -> Snapshot:
         links.append(
             Link(
                 name=name,
+                mac=row.get("address"),
                 state=row.get("operstate", "UNKNOWN"),
                 up="UP" in row.get("flags", []),
                 virtual=virtual,
@@ -203,14 +247,19 @@ def snapshot() -> Snapshot:
         for n in _read("-4 neigh show", warnings)
         if "dev" in n and "dst" in n
     ]
+    preferred = preferred_ipv4()
     return Snapshot(
+        observed_at=datetime.now(UTC).isoformat(),
+        lan=_select(links, addresses, defaults, preferred, vpn=False),
+        vpn=_select(links, addresses, defaults, preferred, vpn=True),
+        upstream_dns=[s for s in _dns(warnings, upstream=True) if not ip_address(s).is_loopback],
         interfaces=links,
         addresses=addresses,
         routes=routes,
         rules=rules,
         defaults=defaults,
         gateways=list(dict.fromkeys(g for r in defaults if (g := r["gateway"]))),
-        preferred=preferred_ipv4(),
+        preferred=preferred,
         neighbors=neighbors,
         dns=_dns(warnings),
         missing_tools=list(inspect_platform(("ip", "ping", "dig", "nmap")).missing_tools),
