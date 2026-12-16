@@ -105,6 +105,23 @@ def main() -> int:
     config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
     storage = config / "networkforge" / "explorer" / "webview"
     storage.mkdir(mode=0o700, parents=True, exist_ok=True)
+    html = desktop_html()
+    bridge = NativeBridge(policy)
+    try:
+        webview.settings["ALLOW_DOWNLOADS"] = False
+        webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = False
+        webview.create_window("NetworkForge Explorer", html=html, js_api=bridge)
+        webview.start(http_server=False, debug=False, private_mode=False, storage_path=str(storage))
+    finally:
+        bridge._close()
+    return 0
+
+
+def desktop_html() -> str:
+    """! @brief Render packaged frontend without external asset requests.
+
+    @return Self-contained native document.
+    """
     root = Path(__file__).parent / "static"
     html = (root / "index.html").read_text(encoding="utf-8")
     for name in ("brand.css", "style.css"):
@@ -130,10 +147,4 @@ def main() -> int:
     scripts = re.findall(r"<script>.*?</script>", head, flags=re.DOTALL)
     head = re.sub(r"<script>.*?</script>", "", head, flags=re.DOTALL)
     html = head + "</head>" + body.replace("</body>", "\n".join(scripts) + "</body>")
-    bridge = NativeBridge(policy)
-    try:
-        webview.create_window("NetworkForge Explorer", html=html, js_api=bridge)
-        webview.start(http_server=False, debug=False, private_mode=False, storage_path=str(storage))
-    finally:
-        bridge._close()
-    return 0
+    return html

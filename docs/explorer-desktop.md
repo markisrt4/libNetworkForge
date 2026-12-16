@@ -21,3 +21,18 @@ Desktop webview storage is placed under
 `$XDG_CONFIG_HOME/networkforge/explorer/webview` (default: ~/.config).
 Preferences are not trusted scan policy. Persistence depends on the selected
 webview backend and must be verified on target. No HTTP server is requested.
+
+## Qualification checklist
+
+- Run full Forge CI validation, including strict typing and installed-package checks.
+- Launch on Debian and Ubuntu graphical sessions; verify X11 and Wayland separately.
+- Compare listening sockets before and during launch using `ss -lntup`.
+- Confirm external links, downloads and unauthorized operations are rejected.
+- Exercise scan cancellation and close the window while diagnostics are running.
+- Restart and verify theme and preferences persist without granting scan authority.
+- Verify browser mode remains compatible and desktop mode requires no web extra.
+
+The current branding uses official palette values and a text wordmark fallback.
+Official logo and licensed local font files are not yet bundled. Native backend
+navigation enforcement and preference persistence require runtime qualification.
+Do not mark Phase 3.1 complete until these outstanding requirements are resolved.
