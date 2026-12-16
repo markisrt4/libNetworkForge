@@ -64,4 +64,3 @@ class Policy:
         """
         suffix = "" if self.port == (443 if self.tls else 80) else f":{self.port}"
         return ("https://" if self.tls else "http://") + self.host + suffix
-

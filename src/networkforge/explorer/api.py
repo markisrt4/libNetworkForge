@@ -29,7 +29,7 @@ from ..discovery import (
     scan,
     snapshot,
 )
-from ..discovery.diagnostics import _stop as _stop
+from ..discovery.diagnostics import _stop as _stop  # noqa: PLC0414 - compatibility re-export
 from ..discovery.inspection import is_vpn
 from ..discovery.local import connected_interface
 from .jobs import Diagnostic, Discovery, Job, Kind

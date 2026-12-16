@@ -8,8 +8,7 @@ from collections import deque
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
-from .policy import Policy as Policy
-
+from .policy import Policy as Policy  # noqa: PLC0414 - compatibility re-export
 
 
 def error(status: int, message: str) -> JSONResponse:

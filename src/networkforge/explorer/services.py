@@ -146,6 +146,7 @@ class Services:
         @param probe Diagnostic provider.
         @return Job record.
         """
+
         async def run(stop: Event) -> Result:
             state = await self.reads.read()
             _stop.set(stop)
