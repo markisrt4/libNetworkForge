@@ -179,3 +179,30 @@ VPN selection and optional iputils-ping, dnsutils and Nmap permissions in an
 authorized lab. On Termux verify restricted netlink and sysfs behavior and
 the prefix-specific resolv.conf. Android system DNS may be invisible. Confirm
 partial snapshots and local address selection independently of these tools.
+
+## OpenRoadCode Settings integration
+
+The optional [Explorer service](explorer.md) consumes the same library.
+A Settings screen needs only the core package. For a single routed address
+use preferred_ipv4(). For additional fields in a GUI event loop use the
+following coroutine from a background task.
+
+```python
+from networkforge.discovery import AddressSummary, async_address_summary
+
+
+async def read_settings() -> AddressSummary:
+    return await async_address_summary()
+```
+
+Alternatively use `address_summary(state, report)` with matching observations.
+No probe runs automatically. The result contains nullable preferred, lan, vpn
+and interface fields, local (connected, offline or unknown), internet
+(confirmed, unconfirmed, untested or unavailable) and UTC observed_at.
+The interface follows the selected routed address, then LAN or VPN.
+Connected means an eligible local address exists. Display failed echoes as
+unconfirmed. Refresh on network changes and discard stale reports.
+
+Discovery accepts optional expected_interface and manufacturer keywords.
+A mismatch rejects the operation before Nmap. Setting manufacturer=False
+omits vendor labels and skips the offline prefix database.

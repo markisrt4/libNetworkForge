@@ -9,3 +9,4 @@ recursive-include products/impact-vpn/backend *.py
 include src/networkforge/py.typed docs/discovery.md
 include scripts/provision_discovery.sh ci/setup_quality_env.sh
 include deploy/networkforge-explorer.service docs/explorer.md
+include ci/check_explorer_package.sh

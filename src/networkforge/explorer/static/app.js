@@ -127,19 +127,21 @@ function overview() {
     .filter((l) => up(l) && isVPN(l))
     .flatMap(addresses);
   const health =
-    report?.health === "degraded"
-      ? "Degraded"
-      : report?.connectivity === "internet"
-        ? "Online"
-        : report?.connectivity === "offline"
-          ? "Offline"
-          : report?.connectivity === "local"
-            ? "Local only"
-            : local === "offline"
-              ? "Offline"
-              : local === "unknown"
-                ? "Unavailable"
-                : "Untested";
+    report?.health === "untested"
+      ? "Unavailable"
+      : report?.health === "degraded"
+        ? "Degraded"
+        : report?.connectivity === "internet"
+          ? "Online"
+          : report?.connectivity === "offline"
+            ? "Offline"
+            : report?.connectivity === "local"
+              ? "Local only"
+              : local === "offline"
+                ? "Offline"
+                : local === "unknown"
+                  ? "Unavailable"
+                  : "Untested";
   const dnsLabel = !dns.length
     ? report
       ? "Unavailable"
@@ -214,6 +216,30 @@ function map(compact = false) {
     H = Math.max(220, list.length * 94 + 20);
   const node = (x, y, a, b) =>
     `<g transform="translate(${x},${y})"><title>${esc(a)} · ${esc(b)}</title><rect x="-77" y="-31" width="154" height="62" rx="11"/><text y="-4">${esc(String(a || "Unknown").slice(0, 18))}</text><text class="sub" y="16">${esc(b)}</text></g>`;
+  const vertical =
+    innerWidth < 700 || (compact && innerWidth < 1410 && innerWidth > 1050);
+  if (vertical) {
+    const groups = list
+      .map(([name, role, subnet, label, ip], i) => {
+        const y = 50 + i * 186;
+        return (
+          `<path d="M173 ${y} H215 M292 ${y + 31} v30"/><path stroke-dasharray="5 5" d="M215 ${y + 92} H173"/>` +
+          node(
+            96,
+            y,
+            role === "Historical" ? "Past observation" : "This device",
+            role === "Historical"
+              ? "Link unknown"
+              : state.preferred || "No routed IP",
+          ) +
+          node(292, y, name, role) +
+          node(292, y + 92, "Subnet", subnet || "Unknown") +
+          node(96, y + 92, label, ip)
+        );
+      })
+      .join("");
+    return `<div class="map scroll" tabindex="0"><svg viewBox="0 0 388 ${list.length * 186}" text-anchor="middle" role="img" aria-label="Logical network associations">${groups}</svg></div><small>Dashed lines show inferred or historical associations, not physical connections.</small>`;
+  }
   let edges = "",
     nodes = "";
   list.forEach(([name, role, subnet, label, ip], i) => {
@@ -499,6 +525,17 @@ async function refresh() {
       api(net + "status"),
       api(paths.discovery),
     ]);
+    if (
+      state &&
+      !active(diag) &&
+      JSON.stringify([state.addresses, state.defaults, state.dns]) !==
+        JSON.stringify([
+          status.snapshot.addresses,
+          status.snapshot.defaults,
+          status.snapshot.dns,
+        ])
+    )
+      diag = null;
     state = status.snapshot;
     summary = status.summary;
     tunnels = status.vpn_interfaces;
@@ -526,6 +563,7 @@ async function watch(job) {
   try {
     while (active(job)) {
       await new Promise((resolve) => setTimeout(resolve, 1200));
+      if ((job.kind === "discovery" ? scanJob : diag)?.id !== job.id) return;
       job = await api(paths[job.kind] + "/" + job.id);
       if (job.kind === "discovery") scanJob = job;
       else diag = job;

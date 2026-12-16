@@ -357,7 +357,7 @@ tr:last-child td {
 .map svg {
   display: block;
   width: 100%;
-  min-width: 560px;
+  min-width: 0;
 }
 .map rect {
   fill: var(--surface);
@@ -468,7 +468,7 @@ form input[type="number"] {
     padding: 9px;
   }
   .map svg {
-    min-width: 510px;
+    min-width: 0;
   }
   .pair {
     flex-wrap: wrap;

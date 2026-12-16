@@ -11,7 +11,7 @@ from typing import Annotated, TypeVar
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi import Path as Param
-from fastapi.exceptions import RequestValidationError
+from fastapi.exceptions import RequestValidationError, ResponseValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -177,11 +177,14 @@ def create_app(policy: Policy = DEFAULT) -> FastAPI:
     ) -> Response:
         response: Response
         try:
-            response = guard.reject(request) or await call(request)
+            async with asyncio.timeout(15):
+                response = guard.reject(request) or await call(request)
         except TimeoutError:
             response = error(504, "Inspection timed out.")
         except OverflowError:
             response = error(429, "Queue full. Try later.")
+        except (ResponseValidationError, OSError, ValueError, RuntimeError, KeyError, TypeError):
+            response = error(500, "Local operation failed. Check host capabilities.")
         response.headers.update(
             {
                 "Cache-Control": "no-store",

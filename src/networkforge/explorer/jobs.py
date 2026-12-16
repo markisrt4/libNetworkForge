@@ -44,6 +44,7 @@ class Diagnostic(Options):
 class Job(BaseModel):
     """! @brief Public lifecycle and terminal result."""
 
+    model_config = ConfigDict(validate_assignment=True)
     id: str = Field(default_factory=lambda: uuid4().hex)
     kind: Kind
     state: Literal["queued", "running", "completed", "failed", "cancelled", "timed_out"] = "queued"
@@ -122,6 +123,9 @@ class Jobs:
             job.state = "failed"
             job.error = "Operation failed. Check local tools and permissions."
         finally:
+            if job.state in ("queued", "running"):
+                job.state = "failed"
+                job.error = "Unexpected operation error."
             stop.set()
             if not job.finished_at:
                 self._finish(job, ttl)

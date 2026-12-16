@@ -80,3 +80,11 @@ reachability. A default route is only a routing indicator.
 
 See the [discovery API and CLI](docs/discovery.md) for read-only snapshots,
 resolver diagnostics and authorized local host discovery.
+
+## NetworkForge Explorer
+
+Install the optional local interface with `python -m pip install -e '.[web]'`
+and start `networkforge-discover serve`. Open <http://127.0.0.1:8080>.
+The service inspects local configuration on request. Active diagnostics and
+discovery require explicit actions. See the [Explorer operator and API guide](docs/explorer.md)
+for Debian setup, subnet approval, HTTPS, tests and deployment.
