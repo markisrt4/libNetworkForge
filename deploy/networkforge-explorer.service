@@ -1,0 +1,17 @@
+[Unit]
+Description=NetworkForge Explorer on loopback
+After=network.target
+
+[Service]
+DynamicUser=yes
+ExecStart=/opt/networkforge/bin/networkforge-discover serve
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

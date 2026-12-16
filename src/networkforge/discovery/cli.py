@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import json
+from importlib import import_module
 
 from . import DiscoveryError, diagnose, scan, snapshot
 
@@ -42,9 +43,36 @@ def main() -> int:
             sub.add_argument("--lookup-timeout", type=float, default=1)
             sub.add_argument("--authorized", action="store_true")
             sub.add_argument("--timeout", type=float, default=30)
+    server = commands.add_parser("serve", help="Launch the optional NetworkForge Explorer")
+    server.add_argument("--host", default="127.0.0.1")
+    server.add_argument("--port", type=int, default=8080)
+    server.add_argument("--open-browser", action="store_true")
+    server.add_argument(
+        "--remote", action="store_true", help="Require TLS and NETWORKFORGE_PASSWORD"
+    )
+    server.add_argument("--cert")
+    server.add_argument("--key")
+    server.add_argument(
+        "--allow-subnet", action="append", default=[], help="Approve one private on-link CIDR"
+    )
+    server.add_argument("--max-addresses", type=int, default=256)
+    server.add_argument("--workers", type=int, default=2, help="Concurrent background jobs")
+    server.add_argument("--capacity", type=int, default=16)
+    server.add_argument("--retention", type=int, default=900, help="Maximum retention in seconds")
+    server.add_argument("--internet", help="Fixed external IPv4 echo target")
+    server.add_argument("--hostname", default="example.com", help="Fixed DNS check name")
     args = parser.parse_args()
     result: object
     try:
+        if args.command == "serve":
+            try:
+                return int(import_module("networkforge.explorer.launcher").serve(args))
+            except ImportError as exc:
+                raise ValueError(
+                    "Install Explorer with python -m pip install 'libNetworkForge[web]'"
+                ) from exc
+            except OSError as exc:
+                raise ValueError("Check bind address and TLS configuration.") from exc
         if args.command == "scan":
             result = asyncio.run(
                 scan(
