@@ -143,6 +143,19 @@ def _dns(warnings: list[str], *, upstream: bool = False) -> list[str]:
     return []
 
 
+def is_vpn(link: Link) -> bool:
+    """! @brief Identify tunnel-like links using kernel type and common names.
+
+    @param link Observed interface.
+    @return Whether the link appears to be a tunnel.
+    """
+    kind = link["kind"]
+    return kind in {"tun", "wireguard", "xfrm", "vti", "ipip", "gre", "tap", "ppp"} or (
+        kind in {"none", "unknown", "ether"}
+        and link["name"].startswith(("tun", "wg", "tailscale", "ppp", "tap"))
+    )
+
+
 def _select(
     links: list[Link],
     addresses: list[Address],
@@ -154,10 +167,7 @@ def _select(
     eligible = set()
     for link in links:
         kind = link["kind"]
-        tunnel = kind in {"tun", "wireguard", "xfrm", "vti", "ipip", "gre", "tap", "ppp"} or (
-            kind in {"none", "unknown", "ether"}
-            and link["name"].startswith(("tun", "wg", "tailscale", "ppp", "tap"))
-        )
+        tunnel = is_vpn(link)
         if not link["up"] or link["state"] not in ("UP", "UNKNOWN"):
             continue
         if tunnel == vpn and (
