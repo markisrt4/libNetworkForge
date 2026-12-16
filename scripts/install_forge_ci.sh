@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-version=0.11.0
+version=0.11.1
 if [[ "${1:-}" == --version && "$#" == 1 ]]; then
     printf '%s\n' "$version"
     exit 0
@@ -24,3 +24,9 @@ done
     grep -E '^[0-9a-f]{64}  bootstrap_quality[.]sh$' SHA256SUMS | sha256sum -c -
 )
 bash "$artifact_dir/bootstrap_quality.sh" "$version" "$PWD"
+
+installed="$("$PWD/.venv-quality/bin/python" -I -c 'from importlib.metadata import version; print(version("forge-ci"))')"
+if [[ "$installed" != "$version" ]]; then
+    printf 'Forge CI version mismatch: expected %s, installed %s\n' "$version" "$installed" >&2
+    exit 1
+fi
