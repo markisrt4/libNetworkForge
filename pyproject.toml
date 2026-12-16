@@ -12,7 +12,8 @@ requires-python = ">=3.11"
 Repository = "https://github.com/markisrt4/libNetworkForge"
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff==0.17.6", "mypy>=1.11"]
+web = ["fastapi>=0.115,<1","uvicorn>=0.30,<1","pydantic>=2.9,<3"]
+dev = ["pytest>=8", "ruff==0.17.6", "mypy>=1.11", "fastapi>=0.115,<1", "uvicorn>=0.30,<1", "httpx>=0.27,<0.29","pydantic>=2.9,<3"]
 
 [project.scripts]
 networkforge-discover = "networkforge.discovery.cli:main"
@@ -35,3 +36,6 @@ files = ["src/networkforge"]
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+
+[tool.setuptools.package-data]
+"networkforge.explorer" = ["static/*"]

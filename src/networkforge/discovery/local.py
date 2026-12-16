@@ -3,11 +3,12 @@
 import asyncio
 from datetime import UTC, datetime
 from ipaddress import IPv4Address, IPv4Network
-from typing import NotRequired, TypedDict
+from typing import NotRequired
 from xml.etree import ElementTree
 
+from ._types import TypedDict
 from .identity import _identity, _lookup, _vendors
-from .inspection import Neighbor, snapshot
+from .inspection import Neighbor, Snapshot, snapshot
 
 
 class Device(TypedDict):
@@ -77,6 +78,28 @@ def parse_hosts(xml: bytes, network: IPv4Network, neighbors: list[Neighbor]) -> 
     return list(seen.values())
 
 
+def connected_interface(state: Snapshot, network: IPv4Network) -> str:
+    """! @brief Require a single active on-link interface.
+
+    @param state Current observations.
+    @param network Candidate subnet.
+    @return Verified interface name.
+    """
+    active = {
+        link["name"]
+        for link in state["interfaces"]
+        if link["up"] and link["state"] == "UP" and link["kind"] in ("ether", "vlan", "bridge")
+    }
+    matches = {
+        a["interface"]
+        for a in state["addresses"]
+        if a["interface"] in active and network.subnet_of(IPv4Network(a["subnet"]))
+    }
+    if len(matches) != 1:
+        raise DiscoveryError("Require one active, directly connected Ethernet subnet")
+    return matches.pop()
+
+
 async def scan(
     cidr: str,
     *,
@@ -86,6 +109,8 @@ async def scan(
     reverse_dns: bool = False,
     mdns: bool = False,
     lookup_timeout: float = 1,
+    manufacturer: bool = True,
+    expected_interface: str | None = None,
 ) -> list[Device]:
     """! @brief Discover hosts on one connected private Ethernet network.
 
@@ -96,6 +121,8 @@ async def scan(
     @param reverse_dns Enable PTR queries for missing names.
     @param mdns Enable optional Avahi fallback.
     @param lookup_timeout Per-query budget in seconds.
+    @param manufacturer Enable offline registrant hints.
+    @param expected_interface Require a particular interface if supplied.
     @return Live devices on the selected interface.
     """
     network = IPv4Network(cidr)
@@ -113,19 +140,9 @@ async def scan(
     ):
         raise DiscoveryError("Check authorization, private subnet size, address limit and timeouts")
     state = await asyncio.to_thread(snapshot)
-    active = {
-        link["name"]
-        for link in state["interfaces"]
-        if link["up"] and link["state"] == "UP" and link["kind"] in ("ether", "vlan", "bridge")
-    }
-    matches = {
-        a["interface"]
-        for a in state["addresses"]
-        if a["interface"] in active and network.subnet_of(IPv4Network(a["subnet"]))
-    }
-    if len(matches) != 1:
-        raise DiscoveryError("Require one active, directly connected Ethernet subnet")
-    interface = matches.pop()
+    interface = connected_interface(state, network)
+    if expected_interface is not None and expected_interface != interface:
+        raise DiscoveryError("Network interface changed")
     try:
         proc = await asyncio.create_subprocess_exec(
             "nmap",
@@ -167,7 +184,7 @@ async def scan(
     own_mac = next(
         (link.get("mac") for link in refreshed["interfaces"] if link["name"] == interface), None
     )
-    vendors = await asyncio.to_thread(_vendors)
+    vendors = await asyncio.to_thread(_vendors) if manufacturer else {}
     for device in devices:
         device["is_local"] = device["ip"] in local_ips
         device["is_gateway"] = device["ip"] in gateways
@@ -175,7 +192,7 @@ async def scan(
             device["mac"] = own_mac
             device["vendor"] = None
         device["locally_administered"], device["vendor"] = _identity(
-            device["mac"], vendors, device["vendor"]
+            device["mac"], vendors, device["vendor"] if manufacturer else None
         )
 
     if reverse_dns or mdns:

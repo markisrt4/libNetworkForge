@@ -3,10 +3,13 @@
 import re
 import subprocess
 import time
+from contextvars import ContextVar
 from enum import StrEnum
 from ipaddress import IPv4Address, ip_address
-from typing import NotRequired, TypedDict
+from threading import Event
+from typing import NotRequired
 
+from ._types import TypedDict
 from .inspection import Snapshot
 
 
@@ -75,7 +78,12 @@ class Report(TypedDict):
     advice: list[str]
 
 
+_stop: ContextVar[Event | None] = ContextVar("stop", default=None)
+
+
 def _attempt(target: str, timeout: float, hostname: str) -> Attempt:
+    if (stop := _stop.get()) and stop.is_set():
+        raise InterruptedError
     start = time.monotonic()
     answers: list[str] = []
     protocol = None

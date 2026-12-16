@@ -7,10 +7,11 @@ import subprocess
 from datetime import UTC, datetime
 from ipaddress import IPv4Address, IPv4Interface, ip_address
 from pathlib import Path
-from typing import Any, NotRequired, TypedDict
+from typing import Any, NotRequired
 
 from ..interface_probe import InterfaceProbe
 from ..platform.capabilities import inspect_platform
+from ._types import TypedDict
 
 
 class Link(TypedDict):

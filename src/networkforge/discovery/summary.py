@@ -2,8 +2,9 @@
 
 import asyncio
 from datetime import UTC, datetime
-from typing import Literal, TypedDict
+from typing import Literal
 
+from ._types import TypedDict
 from .diagnostics import Report
 from .inspection import Snapshot, snapshot
 
