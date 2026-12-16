@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>NetworkForge Explorer</title>
+    <link rel="stylesheet" href="/assets/style.css" />
+    <script src="/assets/app.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <aside>
+      <div class="brand">
+        <svg viewBox="0 0 40 40" aria-hidden="true">
+          <rect width="40" height="40" rx="11" fill="#08796e" />
+          <path
+            d="M10 28V12l20 16V12M10 20l10-8M20 28l10-8"
+            stroke="white"
+            stroke-width="3.5"
+            stroke-linejoin="round"
+            fill="none"
+          />
+        </svg>
+        <div>NetworkForge<small>Explorer</small></div>
+      </div>
+      <nav aria-label="Main"></nav>
+      <footer>
+        <span class="dot"></span> Local service
+        <small>NetworkForge · API v1</small>
+      </footer>
+    </aside>
+    <main id="main" tabindex="-1">
+      <header>
+        <div>
+          <small id="stamp">Loading snapshot…</small>
+          <h1>Overview</h1>
+        </div>
+        <div class="buttons">
+          <button id="theme" aria-label="Toggle theme"></button
+          ><button id="refresh">Refresh</button>
+        </div>
+      </header>
+      <div role="alert" id="error"></div>
+      <div id="note" role="status"></div>
+      <div id="page">Loading local observations…</div>
+    </main>
+  </body>
+</html>
