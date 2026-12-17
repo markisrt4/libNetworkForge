@@ -12,7 +12,6 @@ from threading import BoundedSemaphore, Lock, Thread
 from typing import Any
 
 from ..discovery import snapshot
-from .bridge import dispatch
 from .policy import Policy
 from .services import Services
 
@@ -26,6 +25,9 @@ class NativeBridge:
         @param self Bridge instance.
         @param policy Trusted operator settings.
         """
+        from .bridge import dispatch
+
+        self._dispatch = dispatch
         self._loop = asyncio.new_event_loop()
         self._services = Services(policy, snapshot)
         self._slots = BoundedSemaphore(8)
@@ -52,7 +54,7 @@ class NativeBridge:
                 if self._closed:
                     return {"ok": False, "status": 503, "error": "Explorer is closing."}
                 future = asyncio.run_coroutine_threadsafe(
-                    dispatch(self._services, path, method, body), self._loop
+                    self._dispatch(self._services, path, method, body), self._loop
                 )
             try:
                 return future.result(timeout=16)
@@ -96,6 +98,7 @@ def main() -> int:
     try:
         policy = Policy(allowed=tuple(args.allow))
         webview = import_module("webview")
+        import_module("pydantic")
     except (ImportError, ValueError) as exc:
         print(f"Desktop unavailable: {exc}. Install libNetworkForge[desktop].", file=sys.stderr)
         return 1
@@ -140,7 +143,7 @@ def desktop_html() -> str:
         '<head><meta http-equiv="Content-Security-Policy" '
         'content="default-src \'none\'; script-src \'unsafe-inline\'; '
         "style-src 'unsafe-inline'; img-src data:; connect-src 'none'; "
-        "object-src 'none'; base-uri 'none'; form-action 'none'\">",
+        "object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'\">",
     )
     # Inline packaged scripts execute after the body is available.
     head, body = html.split("</head>", 1)
