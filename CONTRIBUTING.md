@@ -44,3 +44,6 @@ The wheel installs the Python library and command-line tools. The Python
 source distribution includes the fixtures and support scripts used by its
 pytest suite. Use a Git checkout for appliance provisioning, portal assets,
 kernel builds and hardware acceptance.
+
+After provisioning and pushing the reviewed branch, use `ci/forge open-pr --draft`
+to find an existing pull request or create a draft.

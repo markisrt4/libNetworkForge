@@ -12,11 +12,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-if __package__:
-    from ci import quality_gate
-else:
-    import quality_gate
-
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -116,23 +111,19 @@ def main(argv: list[str] | None = None, *, root: Path = ROOT) -> int:
             report_path = root / report_path
         save_report(report_path, report)
         before = snapshot(root)
-        ruff = quality_gate.ruff_executable()
-        if ruff is None:
-            raise RuntimeError("Ruff is missing; run bash ci/setup_quality_env.sh")
         paths = args.paths or ["."]
-        lint = run([ruff, "check", "--fix", "--", *paths], root).returncode
-        formatting = run([ruff, "format", "--", *paths], root).returncode
+        correction = run(["ci/forge", "fix", "--", *paths], root).returncode
         after = snapshot(root)
         report["files"] = sorted(
             name for name in before.keys() | after.keys() if before.get(name) != after.get(name)
         )
-        report["status"] = "fixed" if not (lint or formatting) else "fix_failed"
+        report["status"] = "fixed" if not correction else "fix_failed"
         save_report(report_path, report)
         print(f"[*] Ruff changed {len(report['files'])} file(s):", flush=True)
         for name in report["files"]:
             print(f"    {name}", flush=True)
         print(f"[*] Change record: {report_path}", flush=True)
-        if lint or formatting:
+        if correction:
             return 1
         if args.format_only:
             return 0
