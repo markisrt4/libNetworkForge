@@ -15,7 +15,7 @@ python -m pytest
 bash ci/dev_check.sh
 ```
 
-Hosted validation is provided by centralized Forge CI (`markisrt4/forge-ci`).
+Hosted validation is provided by centralized Forge CI (`markisrt4/ForgeMetalWare`).
 The `Forge CI / validation` commit status reports the exact tested revision.
 Python 3.11, 3.12 and 3.13 unit, type and package checks run on GitHub-hosted
 Ubuntu; shared static checks run on the isolated quality runner. Local commands
