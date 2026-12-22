@@ -24,7 +24,7 @@ jobs:
         run: |
           set -euo pipefail
           git init "$RUNNER_TEMP/forge-builder"
-          git -C "$RUNNER_TEMP/forge-builder" fetch --depth=1 https://github.com/markisrt4/forge-ci.git 51dd064c91eac98d590ba864dd0dc10b1100febb
+          git -C "$RUNNER_TEMP/forge-builder" fetch --depth=1 https://github.com/markisrt4/ForgeMetalWare.git 51dd064c91eac98d590ba864dd0dc10b1100febb
           git -C "$RUNNER_TEMP/forge-builder" checkout --detach FETCH_HEAD
           test "$(git -C "$RUNNER_TEMP/forge-builder" rev-parse HEAD)" = 51dd064c91eac98d590ba864dd0dc10b1100febb
           git init "$RUNNER_TEMP/kernel-source"
