@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-version=0.12.2
+version=0.12.3
 if [[ "${1:-}" == --version && "$#" == 1 ]]; then
     printf '%s\n' "$version"
     exit 0
